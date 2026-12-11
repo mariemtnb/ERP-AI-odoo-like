@@ -295,7 +295,29 @@ def build_tools(token: str) -> list:
         if date_to:
             params["to"] = date_to
         result = _fmt(http.get("/owner/profit", params=params))
-        return result.get("summary", result) if isinstance(result, dict) else result
+        s = result.get("summary", result) if isinstance(result, dict) else result
+        if not isinstance(s, dict) or "revenue" not in s:
+            return s
+        # Labels spell out what each figure contains, so the model cannot
+        # subtract the cost of goods sold twice (it is already in gross profit).
+        operating = s.get("operating_expenses", round(s["salaries"] + s["other_expenses"], 3))
+        return {
+            "period": {"from": s.get("date_from"), "to": s.get("date_to")},
+            "revenue": s["revenue"],
+            "cost_of_goods_sold": s["cost_of_goods_sold"],
+            "gross_profit": s["gross_profit"],
+            "gross_margin_pct": s["gross_margin_pct"],
+            "operating_expenses_excluding_cost_of_goods": operating,
+            "operating_expenses_detail": {
+                "salaries": s["salaries"],
+                "other_expenses": s["other_expenses"],
+            },
+            "net_profit": s["net_profit"],
+            "net_margin_pct": s["net_margin_pct"],
+            "formula": "gross_profit = revenue - cost_of_goods_sold; "
+                       "net_profit = gross_profit - operating_expenses_excluding_cost_of_goods",
+            "all_costs_including_cost_of_goods": s.get("total_expenses"),
+        }
 
     @tool
     def get_best_products(date_from: str = "", date_to: str = "") -> dict:

@@ -183,6 +183,9 @@ export interface ProfitSummary {
   gross_margin_pct: number;
   salaries: number;
   other_expenses: number;
+  /** salaries + other expenses, without cost of goods sold */
+  operating_expenses: number;
+  /** every cost, cost of goods sold included */
   total_expenses: number;
   net_profit: number;
   net_margin_pct: number;

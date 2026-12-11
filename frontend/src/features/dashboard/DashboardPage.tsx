@@ -102,7 +102,7 @@ export default function DashboardPage() {
               return (
                 <KpiCard
                   label={t("dash.revenue")}
-                  value={Math.round(data.revenue).toLocaleString("en-US")}
+                  value={data.revenue.toLocaleString("fr-TN", { maximumFractionDigits: 3 })}
                   unit="TND"
                   delta={d}
                   spark={revenueSeries.length >= 2 ? revenueSeries : microSeries(data.revenue, d >= 0)}
@@ -124,12 +124,21 @@ export default function DashboardPage() {
             {(() => {
               const d = pctDelta(data.purchases_amount, prevData?.purchases_amount ?? 0);
               return (
-                <KpiCard label={t("dash.purchases")} value={Math.round(data.purchases_amount).toLocaleString("en-US")} unit="TND" delta={d} spark={microSeries(data.purchases_amount, d >= 0)} />
+                <KpiCard label={t("dash.purchases")} value={data.purchases_amount.toLocaleString("fr-TN", { maximumFractionDigits: 3 })} unit="TND" delta={d} spark={microSeries(data.purchases_amount, d >= 0)} />
               );
             })()}
           </>
         )}
       </div>
+
+      {data?.revenue_breakdown && (
+        <p className="mb-4" style={{ marginTop: -8, fontSize: 12, color: "var(--text-muted)" }}>
+          {t("dash.revenueBreakdown")
+            .replace("{sales}", data.revenue_breakdown.sales.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
+            .replace("{pos}", data.revenue_breakdown.pos.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
+            .replace("{returns}", data.revenue_breakdown.returns.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))}
+        </p>
+      )}
 
       {canManage && <TreasuryCards />}
 

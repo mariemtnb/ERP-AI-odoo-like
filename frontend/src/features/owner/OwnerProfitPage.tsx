@@ -92,7 +92,7 @@ export default function OwnerProfitPage() {
               value={formatTnd(s.gross_profit)}
               hint={`${s.gross_margin_pct}% ${t("own.ofSales")}`}
             />
-            <Tile label={t("own.totalExpenses")} value={formatTnd(s.total_expenses)} muted />
+            <Tile label={t("own.operatingExpenses")} value={formatTnd(s.operating_expenses)} hint={t("own.operatingHint")} muted />
           </div>
 
           {/* best products */}

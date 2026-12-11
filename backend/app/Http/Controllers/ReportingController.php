@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompanyProfile;
+use App\Models\PosOrder;
+use App\Models\CreditNote;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Sale;
@@ -52,10 +54,24 @@ class ReportingController extends Controller
             ->whereColumn('quantity_in_stock', '<=', 'min_stock_level')
             ->get(['id', 'sku', 'name', 'quantity_in_stock', 'min_stock_level']);
 
+        // Revenue is counted like the ledger and the profitability view:
+        // confirmed sales + paid POS tickets - customer returns (credit notes).
+        // Counting sales alone made the dashboard disagree with the owner view.
+        $endOfDay = $to.' 23:59:59';
+        $salesRevenue = (float) $sales->clone()->sum('total_amount');
+        $posRevenue = (float) PosOrder::where('status', PosOrder::STATUS_PAID)
+            ->whereBetween('created_at', [$from, $endOfDay])->sum('total_amount');
+        $returns = (float) CreditNote::whereBetween('created_at', [$from, $endOfDay])->sum('total_amount');
+
         return response()->json([
             'date_from' => $from,
             'date_to' => $to,
-            'revenue' => (float) $sales->clone()->sum('total_amount'),
+            'revenue' => round($salesRevenue + $posRevenue - $returns, Money::SCALE),
+            'revenue_breakdown' => [
+                'sales' => round($salesRevenue, Money::SCALE),
+                'pos' => round($posRevenue, Money::SCALE),
+                'returns' => round($returns, Money::SCALE),
+            ],
             'sales_count' => $sales->clone()->count(),
             'purchases_count' => $purchases->clone()->count(),
             'purchases_amount' => (float) $purchases->clone()->sum('total_amount'),

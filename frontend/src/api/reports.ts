@@ -4,6 +4,8 @@ export interface DashboardStats {
   date_from: string;
   date_to: string;
   revenue: number;
+  /** revenue = sales + pos - returns, as in the ledger. */
+  revenue_breakdown?: { sales: number; pos: number; returns: number };
   sales_count: number;
   purchases_count: number;
   purchases_amount: number;
