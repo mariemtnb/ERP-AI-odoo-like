@@ -1,0 +1,35 @@
+\chapter*{Conclusion générale et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion générale et perspectives}
+\markboth{Conclusion générale}{}
+
+\section*{Bilan}
+Ce stage d'été au sein de Provesta a permis de concevoir et de réaliser \textbf{Intelligent ERP}, un progiciel de gestion intégré adapté aux pratiques des PME tunisiennes et doté d'un agent conversationnel fonctionnant sur un modèle de langage local.
+
+Parti de zéro, le projet a abouti à une application complète : 46 migrations définissant 106 tables, 312 routes d'API, 38 services métier, une trentaine de modules fonctionnels accessibles depuis une interface trilingue, et un agent disposant de 50 outils. Au-delà du volume, le travail a surtout consisté à établir des garanties : le stock et la comptabilité évoluent dans les mêmes transactions, toute écriture comptable est équilibrée, l'historique n'est jamais réécrit, et l'agent ne peut exécuter que les actions autorisées à l'utilisateur ; celles-ci nécessitent une approbation explicite en mode standard, tandis que le mode automatique, activé volontairement par l'utilisateur, conserve les contrôles d'accès et la journalisation. Ces garanties sont vérifiées par 380 tests automatisés exécutés en intégration continue.
+
+Un jeu d'évaluation de quarante questions en quatre langues a montré que des instructions cachées dans les données pouvaient amener l'agent à proposer des écritures non demandées ; une barrière dans le code l'empêche désormais. L'assistant a aussi fait l'objet d'un travail spécifique d'optimisation : réutilisation du préfixe du prompt, désactivation du raisonnement masqué du modèle, diffusion progressive des réponses et rendu structuré dans l'interface. Le premier appel au modèle est ainsi passé de près de trois minutes à quelques secondes, et les réponses présentent désormais leurs chiffres dans des tableaux vérifiables.
+
+Sur le plan personnel, ce stage a été l'occasion d'approfondir des sujets rarement abordés ensemble : la conception transactionnelle d'un logiciel de gestion, la comptabilité en partie double et ses déclinaisons tunisiennes (chèques, traites, paie), la sécurisation d'une API et l'intégration responsable d'un modèle de langage dans un système d'information.
+
+\section*{Limites}
+L'analyse du code et les vérifications effectuées font apparaître plusieurs limites, dont la plupart sont documentées dans le dépôt :
+\begin{itemize}
+  \item \textbf{Déploiement} : pas de HTTPS en production, pas de \textit{worker} de files d'attente ni de planificateur (les rappels, la facturation des abonnements et le balayage des notifications sont déclenchés manuellement), pas de procédure de sauvegarde formalisée.
+  \item \textbf{Sécurité} : pas de double authentification. Le jeton de rafraîchissement est conservé dans le \code{localStorage} du navigateur, solution retenue pour sa simplicité avec une application monopage ; mais tout script malveillant qui parviendrait à s'exécuter dans la page (faille XSS) pourrait le lire et ouvrir une session durable. Un cookie \code{httpOnly}, \code{Secure} et \code{SameSite}, inaccessible au JavaScript et envoyé seulement en HTTPS, serait préférable. Enfin, le déploiement actuel en HTTP est une configuration de démonstration : sans TLS, mots de passe et jetons circulent en clair, ce qui rend HTTPS obligatoire avant toute mise en production.
+  \item \textbf{Agent} : mémoire des conversations conservée en processus (perdue au redémarrage du service IA et incompatible avec plusieurs \textit{workers}) ; temps de réponse dépendant de la disponibilité de la carte graphique.
+  \item \textbf{Comptabilité} : la TVA est correctement \emph{calculée} dans la déclaration, mais elle n'est pas \emph{comptabilisée} séparément : l'écriture de vente crédite le montant TTC en chiffre d'affaires. Le chiffre d'affaires, la marge et le résultat du grand livre sont donc surestimés du montant de la TVA, et la dette de TVA n'apparaît pas au bilan (exemple chiffré au chapitre~\ref{chap:realisation}). C'est la principale limite fonctionnelle à lever avant un usage comptable réel.
+  \item \textbf{Fonctionnel} : envoi des campagnes marketing simulé, documents multi-devises non pris en charge, traduction incomplète de quelques écrans, absence de documentation OpenAPI.
+  \item \textbf{Qualité} : absence de tests frontend et de mesures de performance.
+\end{itemize}
+
+\section*{Perspectives}
+Plusieurs évolutions prolongeraient naturellement ce travail :
+\begin{enumerate}
+  \item \textbf{Mise en production sécurisée} : terminaison TLS, \textit{worker} de files d'attente et planificateur (\code{notifications:scan}, facturation récurrente), sauvegardes automatisées de la base.
+  \item \textbf{Persistance de l'agent} : remplacer le \textit{checkpointer} en mémoire par un \textit{checkpointer} PostgreSQL, afin de conserver les conversations et de permettre plusieurs instances du service IA ; afficher l'historique des conversations dans l'interface.
+  \item \textbf{RAG complet}~\cite{rag-lewis} : exploiter la colonne vectorielle existante pour permettre à l'agent de répondre à partir des documents de l'entreprise (contrats, procédures, factures numérisées).
+  \item \textbf{Conformité fiscale} : ventilation de la TVA dans le grand livre, préparation de la facturation électronique, validation du plan comptable avec un expert-comptable.
+  \item \textbf{Qualité} : tests de composants et de bout en bout (par exemple avec Playwright), exécution régulière et enrichissement du jeu d'évaluation de l'agent, campagne de mesure de performance.
+  \item \textbf{Sécurité} : double authentification, jeton de rafraîchissement en cookie \code{httpOnly}, documentation OpenAPI générée.
+  \item \textbf{Application mobile} pour le point de vente et la consultation des indicateurs.
+\end{enumerate}

@@ -1,0 +1,474 @@
+\chapter{Réalisation}
+\label{chap:realisation}
+
+\section*{Introduction}
+Ce chapitre décrit la mise en œuvre du système. Il présente d'abord l'environnement technique, puis les éléments de réalisation les plus significatifs de chaque service, expliqués en langage clair plutôt que par des extraits de code. Il montre ensuite l'application en fonctionnement à travers des captures d'écran prises sur l'application réelle, et se termine par les difficultés rencontrées et les solutions apportées.
+
+\section{Environnement technique}
+Le tableau~\ref{tab:stack} récapitule les technologies retenues pour chaque couche du système, avec leur version et la justification de leur choix.
+
+\begin{table}[H]
+\centering
+\caption{Technologies et outils utilisés}
+\label{tab:stack}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.8cm} p{4.2cm} Y@{}}
+\toprule
+\textbf{Couche} & \textbf{Technologie (version)} & \textbf{Rôle et justification} \\
+\midrule
+Frontend & React 18.3, TypeScript 5.7, Vite 6 & SPA typée ; Vite offre un rechargement instantané en développement et un build optimisé. \\
+\rowcolor{rowgray}
+& Tailwind CSS 3.4~\cite{tailwind}, Framer Motion, Lucide & Système de design par jetons, animations, icônes. \\
+& TanStack Query 5~\cite{tanstack}, React Router 7, Axios & Cache des requêtes serveur, routage, client HTTP avec intercepteurs. \\
+\rowcolor{rowgray}
+& Three.js / React Three Fiber, GSAP, Lenis & Page d'accueil animée en 3D. \\
+Backend & PHP 8.4, Laravel 13.19 & Framework de l'entreprise ; Eloquent, validation, middleware, files de tests intégrées. \\
+\rowcolor{rowgray}
+& php-open-source-saver/jwt-auth & Authentification JWT~\cite{rfc7519} avec liste noire. \\
+& barryvdh/laravel-dompdf~\cite{dompdf} & Génération des factures et rapports PDF. \\
+\rowcolor{rowgray}
+Service IA & Python 3, FastAPI 0.115, Uvicorn & API asynchrone légère pour l'agent. \\
+& LangGraph 0.2.70, LangChain 0.3~\cite{langchain} & Agent ReAct, outils typés, interruptions et points de reprise. \\
+\rowcolor{rowgray}
+& Ollama, \qwen{14b}, nomic-embed-text, modèle de vision & Inférence locale, plongements vectoriels (768 dimensions), OCR. \\
+Données & PostgreSQL 16 + pgvector & Base relationnelle transactionnelle, recherche vectorielle. \\
+\rowcolor{rowgray}
+Infrastructure & Docker Compose, nginx, FrankenPHP & Environnements de développement et de production reproductibles. \\
+Qualité & PHPUnit, GitHub Actions~\cite{githubactions}, \code{composer audit} & Tests automatisés, CI, audit des vulnérabilités. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Organisation du code source}
+Le dépôt est un monodépôt dont chaque répertoire correspond à un service. Le tableau~\ref{tab:organisation} en décrit le contenu.
+
+\begin{table}[H]
+\centering
+\caption{Organisation du dépôt}
+\label{tab:organisation}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm} Y@{}}
+\toprule
+\textbf{Répertoire} & \textbf{Contenu} \\
+\midrule
+Backend : modèles & 96 modèles Eloquent, réduits aux données et à leur sérialisation. \\
+\rowcolor{rowgray}
+Backend : services & 38 services qui concentrent toutes les règles métier (stock, documents, comptabilité, trésorerie, paie, permissions, audit…). \\
+Backend : contrôleurs & 49 contrôleurs minces : validation de la requête, appel d'un service, réponse JSON. \\
+\rowcolor{rowgray}
+Backend : middleware & Contrôle du compte actif, des rôles, des permissions fines, des drapeaux de modules, de la liste blanche des rôles personnalisés et en-têtes de sécurité. \\
+Backend : migrations & 46 migrations qui constituent la définition de référence du schéma. \\
+\rowcolor{rowgray}
+Backend : routes et tests & 312 routes regroupant la matrice des droits ; 380 tests automatisés. \\
+Service IA & Point d'entrée HTTP, définition de l'agent et de son prompt système, catalogue des 50 outils, module d'OCR. \\
+\rowcolor{rowgray}
+Frontend & Un client d'API par domaine, 36 dossiers fonctionnels (un par module), bibliothèque commune (traductions, thèmes, session, modules). \\
+Infrastructure et documentation & Images Docker de production, configuration nginx, diagrammes UML, document d'architecture, manuel utilisateur et feuille de route. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Réalisation du backend}
+\subsection{Service de stock : atomicité et verrouillage}
+Le service de stock est le seul endroit du système où une quantité peut changer. Chaque mouvement est traité dans une transaction de base de données qui suit toujours les mêmes étapes :
+\begin{enumerate}
+  \item verrouiller la ligne du produit et la ligne de stock de l'entrepôt concerné, afin qu'aucune autre requête ne puisse les modifier en même temps ;
+  \item calculer la variation selon le type de mouvement (entrée, sortie ou ajustement) ;
+  \item refuser l'opération si le stock de l'entrepôt devenait négatif ;
+  \item enregistrer le mouvement dans le registre immuable, puis mettre à jour le stock de l'entrepôt et le stock global du produit, qui ne sont que des caches.
+\end{enumerate}
+Dans la méthode \code{StockService::recordMovement}, les verrous sont posés sur la ligne du produit et sur celle du stock de l'entrepôt ; si le stock devenait négatif, une exception est levée et la base annule toute la transaction, sans qu'aucun mouvement ne soit enregistré.
+
+Un transfert entre entrepôts est composé d'une sortie et d'une entrée exécutées dans la même transaction : soit les deux réussissent, soit aucune n'est conservée.
+
+\subsection{Cycles de vie des documents}
+Le service des documents implémente les transitions des bons de commande et des ventes. Chaque transition vérifie l'état de départ et lève une erreur de transition invalide, convertie en réponse HTTP~409. La réception d'une commande accepte une quantité par ligne, plafonnée au reliquat ; elle met à jour le coût moyen pondéré \emph{avant} l'entrée en stock, enregistre les mouvements, puis ne comptabilise que la valeur effectivement reçue (débit du compte Stocks, crédit du compte Fournisseurs) dans la même transaction.
+
+\subsection{Numérotation des documents}
+La première version calculait le numéro suivant en comptant les enregistrements existants, ce qui présentait deux défauts réels : deux requêtes simultanées pouvaient obtenir le même numéro, et la suppression d'un enregistrement faisait réutiliser un numéro déjà imprimé. Chaque type de document dispose désormais d'une séquence stockée en base. Pour attribuer un numéro, le système verrouille la ligne de la séquence, lit le compteur, l'incrémente et l'enregistre dans une même transaction ; le compteur repart à un au changement de période (année ou mois). Le format est paramétrable par l'administrateur, par exemple \og préfixe, année, numéro sur quatre chiffres \fg{} (SO-2026-0001).
+
+\subsection{Comptabilité en partie double}
+Le service comptable refuse toute écriture comportant moins de deux lignes, déséquilibrée au-delà d'un demi-millime, ou de total nul. Les documents se comptabilisent automatiquement lorsqu'ils atteignent un état ayant un sens comptable : vente confirmée (clients/ventes et coût des ventes/stocks, valorisé au coût moyen pondéré), réception d'achat, ticket de PDV, paiement en ligne, transitions d'instruments, validation d'un lot de paie. Une annulation passe une écriture inverse.
+
+\paragraph{Précision monétaire.} Le dinar tunisien se divise en 1\,000 millimes. Les tables de trésorerie et de paie stockaient les montants avec trois décimales, mais les ventes, les achats, le point de vente et les lignes d'écriture n'en avaient que deux : un prix de 0,125~TND était arrondi à 0,13. Une migration dédiée a porté 33 colonnes de montants et de prix unitaires à trois décimales, en ajoutant un chiffre entier pour qu'aucune valeur existante ne déborde. Une classe utilitaire unique fixe désormais l'échelle (trois décimales) et la tolérance (un demi-millime), utilisées par les conversions des modèles, les arrondis des services, les contrôles d'équilibre, les PDF et l'affichage ; la classe \code{MillimePrecisionTest} vérifie un montant de 0,125~TND de la fiche produit jusqu'au journal.
+
+\paragraph{Limite identifiée : comptabilisation de la TVA.} Il faut distinguer le \emph{calcul} de la TVA de sa \emph{comptabilisation}. Le calcul est correct : les prix sont saisis toutes taxes comprises, chaque ligne porte son taux, et la déclaration de TVA~\cite{code-tva} extrait la taxe ligne par ligne, même lorsque plusieurs taux coexistent. La comptabilisation est incomplète : l'écriture de vente crédite le montant TTC en chiffre d'affaires, sans isoler la TVA collectée sur le compte de tiers prévu par le système comptable tunisien~\cite{loi-comptable}. Le tableau~\ref{tab:tva-ecriture} montre l'écart pour une vente de 119~TND TTC au taux de 19~\%.
+
+\begin{table}[H]
+\centering
+\caption{Écriture d'une vente de 119~TND TTC (TVA 19~\%) : actuelle et attendue}
+\label{tab:tva-ecriture}
+\small
+\begin{tabularx}{\textwidth}{@{}Y C{2.2cm} C{2.2cm} C{2.2cm} C{2.2cm}@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Écriture actuelle}} & \multicolumn{2}{c}{\textbf{Écriture attendue}} \\
+\textbf{Compte} & \textbf{Débit} & \textbf{Crédit} & \textbf{Débit} & \textbf{Crédit} \\
+\midrule
+Clients & 119,000 & & 119,000 & \\
+\rowcolor{rowgray}
+Ventes (chiffre d'affaires) & & 119,000 & & 100,000 \\
+TVA collectée (compte de tiers) & & & & 19,000 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les conséquences sont concrètes : le chiffre d'affaires, la marge et le résultat du compte de résultat et de la vue de rentabilité sont surestimés du montant de la TVA (19~TND dans l'exemple), et la dette de TVA envers l'État n'apparaît pas au bilan, alors que la déclaration la calcule correctement. Tant que cette ventilation n'est pas réalisée, le grand livre ne peut pas servir tel quel à l'établissement des états financiers ; la limite est reprise dans la conclusion générale.
+
+\subsection{Paie tunisienne}
+Le calcul du salaire net suit la construction d'un bulletin tunisien : cotisation CNSS salariale~\cite{loi-cnss,cnss-taux}, abattement pour frais professionnels plafonné, annualisation de l'assiette, déduction des charges de famille, application du barème progressif de l'IRPP~\cite{code-irpp,mf-fiscalite}, puis ramenée au mois ; la CSS~\cite{lf2018} est un taux appliqué à la même assiette annuelle. Tous les taux, plafonds et tranches proviennent d'une table de paramètres, si bien qu'une nouvelle loi de finances ne nécessite aucune modification du code.
+
+\subsection{Passerelles de paiement}
+Le paiement en ligne s'appuie sur une interface commune à trois adaptateurs : Konnect~\cite{konnect}, Flouci~\cite{flouci} et une passerelle de démonstration utilisée en développement et dans les tests. Chaque adaptateur sait initier un paiement et vérifier son statut auprès du fournisseur. La confirmation n'est acceptée qu'après cette vérification ; elle passe alors l'écriture qui débite la banque et crédite le compte client et lie le paiement à cette écriture.
+
+\section{Réalisation du service IA}
+\subsection{Outils et approbation humaine}
+Les outils de l'agent sont créés pour chaque conversation à partir du jeton JWT de l'utilisateur : chacun se résume à un appel précis de l'API REST, effectué avec les droits de cet utilisateur. Un outil d'écriture commence toujours par suspendre le graphe LangGraph en transmettant l'action envisagée et ses paramètres. Le graphe reste en pause jusqu'à la réponse de l'utilisateur : en cas d'accord, l'appel à l'API est exécuté ; en cas de refus, l'outil signale le rejet au modèle, à qui le prompt interdit de retenter l'action. Concrètement, chaque outil d'écriture prépare les paramètres de l'action, appelle la fonction de confirmation qui met le graphe en pause, puis, seulement après accord, envoie la requête à l'API avec le jeton de l'utilisateur.
+
+L'évaluation de l'agent a révélé un défaut dans ce mécanisme : le refus était signalé par une exception \code{PermissionError}, que le modèle interprétait comme un manque de droits (\og je n'ai pas les permissions nécessaires \fg). L'exception a été renommée \code{ActionCancelled} et son message précise que l'utilisateur a annulé l'action et que rien n'a été écrit.
+
+Un \og mode automatique \fg{}, désactivé par défaut et activable message par message, approuve lui-même ces interruptions, avec une limite de vingt reprises pour éviter qu'un outil ne boucle. Même dans ce mode, chaque action s'exécute avec le JWT de l'utilisateur et est journalisée. Côté Laravel, le contrôleur de l'assistant persiste les messages, relaie le JWT au service IA, enregistre la carte d'action en attente lorsqu'une confirmation est requise, et écrit une entrée d'audit attribuée à l'agent pour chaque outil exécuté.
+
+\subsection{Amélioration des réponses et des performances}
+\label{sec:agent-perf}
+Les premiers essais de l'agent ont mis en évidence trois défauts : des réponses lentes (le premier appel au modèle prenait près de trois minutes dans les conditions de test), une mise en forme pauvre (le Markdown produit par le modèle était affiché brut, avec ses astérisques et ses dièses) et une fenêtre de contexte trop petite. Une analyse des journaux d'Ollama a permis d'en identifier les causes et d'y remédier.
+
+\paragraph{Fenêtre de contexte.} Les descriptions des 50 outils occupent à elles seules environ 5\,700 jetons et le prompt système environ 1\,100. Avec une fenêtre de 8\,192 jetons, il ne restait presque rien pour la conversation et les résultats des outils, et Ollama tronquait silencieusement le début du prompt. La fenêtre a été portée à 16\,384 jetons. Pour que cela tienne dans les 12~Go de la carte graphique, l'attention optimisée (\textit{flash attention}) et un cache clé-valeur quantifié sur 8~bits ont été activés : la mémoire du cache reste ainsi équivalente à celle de l'ancienne configuration.
+
+\paragraph{Réutilisation du prompt.} Chaque requête commence par le même préfixe : prompt système et descriptions des outils. Au démarrage, le service IA envoie désormais une requête de préchauffage qui charge le modèle et place ce préfixe dans le cache d'Ollama ; le modèle est ensuite maintenu en mémoire pendant deux heures au lieu d'être déchargé. Les journaux montrent l'effet : une question ne fait plus évaluer qu'une vingtaine de jetons nouveaux au lieu de plus de 5\,000.
+
+\paragraph{Raisonnement désactivé.} Le modèle qwen3 dispose d'un mode de raisonnement interne. L'instruction \og /no\_think \fg{} placée dans le prompt masquait ce raisonnement sans le supprimer : le modèle générait encore environ 300 jetons invisibles à chaque appel, soit deux fois par réponse. Le service IA désactive désormais ce mode au niveau de l'API d'Ollama ; un test direct montre qu'une même question passe de 315 à 11 jetons générés.
+
+\paragraph{Diffusion progressive.} Un nouveau point d'accès diffuse la réponse au fur et à mesure de sa génération. Le service IA émet un flux d'événements JSON (outil appelé, fragment de texte, fin de réponse) ; Laravel relaie ce flux au navigateur tout en conservant ses responsabilités (persistance des messages, carte de confirmation, audit) ; l'interface affiche en direct les étapes en cours, puis le texte. Les en-têtes désactivent la mise en tampon par nginx afin que le flux traverse aussi la configuration de production.
+
+\paragraph{Qualité de rédaction.} Le prompt système a été complété par des règles de rédaction : une première phrase qui répond directement avec le chiffre clé en gras, un tableau dès que trois éléments ou plus partagent des attributs, des titres seulement pour les réponses en plusieurs parties, un format monétaire tunisien, l'interdiction d'afficher des identifiants techniques, et une recommandation finale uniquement lorsqu'un conseil est demandé ou qu'un problème l'exige. Un exemple de réponse modèle est inclus, ce qui guide efficacement un modèle de cette taille. Les périodes relatives (\og ce mois-ci \fg, \og le mois dernier \fg) sont fournies sous forme de dates précalculées : sans son mode de raisonnement, le modèle avait interrogé le mois de novembre pour une question portant sur décembre. Enfin, les tests ont révélé deux confusions sur les instruments de paiement : un chèque émis à un fournisseur présenté comme une créance client, et un filtre \og chèque \fg{} qui excluait les traites alors que l'utilisateur parlait des deux. Une règle sur le sens des instruments a été ajoutée au prompt, et l'outil élargit désormais lui-même la recherche à tous les instruments lorsque le type demandé ne renvoie rien.
+
+\paragraph{Rendu dans l'interface.} Un composant de rendu Markdown a été ajouté à la page de l'assistant. Il prend en charge les titres, paragraphes, listes, tableaux (avec alignement des montants à droite), citations, blocs de code et mises en forme en ligne. Il construit directement les éléments de l'interface, sans jamais injecter de HTML, si bien qu'un contenu produit par le modèle ne peut pas introduire de balises. Les noms techniques des outils sont remplacés par des libellés métier (\og Analyse des bénéfices \fg, \og Dernières ventes \fg) dans les trois langues.
+
+\subsection{Fonctionnalités complémentaires}
+\begin{itemize}
+  \item \textbf{OCR de factures} : l'image est transmise à un modèle de vision exécuté par Ollama, qui renvoie un JSON structuré ; l'image ne quitte pas la machine.
+  \item \textbf{Prévision des ventes} : tendance par moindres carrés sur les trente derniers jours, exposée au tableau de bord et à l'agent.
+  \item \textbf{Saisie vocale} : reconnaissance vocale du navigateur (API Web Speech) dans la page de l'assistant. Dans Chrome et Edge, cette API transmet par défaut l'audio au service de reconnaissance de l'éditeur du navigateur : c'est une exception au principe selon lequel les données restent sur le serveur. L'application impose la reconnaissance sur l'appareil lorsque le navigateur déclare la langue disponible localement ; sur le navigateur Chromium utilisé pour les essais, elle était déclarée indisponible pour le français, l'anglais et l'arabe, et l'infobulle du micro avertit alors l'utilisateur.
+  \item \textbf{Fondations RAG} : table de documents dotée d'une colonne vectorielle de 768 dimensions alimentée par le modèle nomic-embed-text, et outil de recherche documentaire.
+\end{itemize}
+
+\section{Réalisation du frontend}
+\subsection{Client HTTP et session}
+Le client HTTP ajoute le jeton d'accès à chaque requête. Lorsqu'une réponse indique un jeton expiré, il lance \emph{un seul} rafraîchissement partagé par toutes les requêtes en attente, puis rejoue la requête initiale ; en cas d'échec, l'utilisateur est renvoyé vers la page de connexion. La diffusion de l'assistant, qui ne passe pas par ce client, réutilise ce même mécanisme avant de réessayer. Une bibliothèque de cache des requêtes (fraîcheur de 30~secondes, pas de rechargement au retour sur l'onglet) rend la navigation entre modules instantanée.
+
+\subsection{Garde de routes et liste blanche de modules}
+Pour un rôle personnalisé, la liste blanche de modules est appliquée à trois niveaux : la barre latérale n'affiche que les modules autorisés, la garde de routes renvoie au tableau de bord toute adresse saisie manuellement hors de la liste, et l'API refuse toute requête vers un module non autorisé (réponse~403). Pour les rôles intégrés, la garde vérifie que le rôle figure parmi ceux autorisés pour la page ; le super administrateur satisfait toutes ces contraintes. Le contrôle côté client n'est qu'un confort d'interface : la frontière réelle reste l'API.
+
+\subsection{Internationalisation et thèmes}
+Un contexte d'internationalisation maison s'appuie sur un dictionnaire d'environ 3\,900 lignes couvrant le français, l'anglais et l'arabe ; le choix de l'arabe bascule l'interface en écriture de droite à gauche. Trois thèmes (sombre, clair, crème) sont proposés. Les captures de ce chapitre ont été réalisées en français avec le thème clair ; quelques écrans récents (factures fournisseurs, listes de prix, déclaration de TVA, portail client) affichent encore des libellés en anglais.
+
+\section{Déploiement}
+En développement, \code{docker compose up} démarre cinq conteneurs ; le backend applique automatiquement les migrations au démarrage, et les commandes \code{db:seed --class=DemoSeeder} et \code{erp:seed-showcase} peuplent tous les modules de données de démonstration. La configuration de production, \code{docker-compose.prod.yml}, construit une image FrankenPHP pour le backend et une image nginx pour la SPA compilée, sans exposer d'autre port que celui de nginx. Elle sert en HTTP et doit être considérée comme une configuration de démonstration : une terminaison TLS est indispensable avant toute exploitation réelle, car les jetons d'accès et de rafraîchissement circulent dans chaque requête. Les secrets (\code{APP\_KEY}, \code{JWT\_SECRET}, mot de passe de la base) proviennent du fichier \code{.env} et ne sont jamais intégrés aux images. Les scripts \code{install.sh} et \code{run.sh} automatisent la première installation et le lancement.
+
+\section{Déroulement des sprints}
+\label{sec:sprints}
+Cette section présente, pour chaque sprint, son objectif, son backlog, l'incrément livré et sa validation. Les récits utilisateur font référence au backlog produit (tableau~\ref{tab:backlog}) ; les classes de tests citées sont celles de la suite automatisée décrite au chapitre~\ref{chap:tests}.
+
+\subsection{Release 1 : socle ERP et assistant IA}
+\subsubsection{Sprint 0 : lancement (1 semaine)}
+Ce sprint a posé les fondations : étude de l'existant, constitution du backlog initial avec le Product Owner, rédaction du document d'architecture (choix des trois services, du registre de stock immuable et de l'agent passant par l'API), mise en place du dépôt et de l'environnement Docker Compose, et schéma initial de la base de données. \textbf{Critère de fin} : tous les conteneurs démarrent par une seule commande.
+
+\subsubsection{Sprint 1 : socle de gestion (2 semaines)}
+Le tableau~\ref{tab:sprint1} présente le backlog de ce sprint.
+
+\begin{table}[H]
+\centering
+\caption{Backlog du sprint 1}
+\label{tab:sprint1}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.1cm} Y p{1.7cm}@{}}
+\toprule
+\textbf{Récit / tâche} & \textbf{Contenu} & \textbf{Priorité} \\
+\midrule
+US-01 Authentification & Connexion JWT, rafraîchissement avec rotation, rôles employé, manager, administrateur & Haute \\
+\rowcolor{rowgray}
+Catalogue et stock & Produits, catégories, registre de mouvements immuable, alertes de stock bas & Haute \\
+Partenaires & Clients et fournisseurs avec historiques & Haute \\
+\rowcolor{rowgray}
+US-02 Ventes et achats & Cycles de vie des documents reliés au stock, contrôle de disponibilité & Haute \\
+Tableau de bord & Indicateurs, rapports et factures PDF & Moyenne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Incrément} : un ERP démontrable sans IA. \textbf{Revue} : l'incrément a été présenté au Product Owner, qui a validé le socle de gestion avant le développement de l'assistant. \textbf{Validation} : RbacTest, AccessControlTest, AccountTest, StockServiceTest et DocumentFlowTest, soit 33 tests, dont le scénario de stock insuffisant qui doit tout annuler.
+
+\subsubsection{Sprint 2 : assistant IA et fonctions avancées (2 semaines)}
+Le tableau~\ref{tab:sprint2} présente le backlog de ce sprint.
+
+\begin{table}[H]
+\centering
+\caption{Backlog du sprint 2}
+\label{tab:sprint2}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.1cm} Y p{1.7cm}@{}}
+\toprule
+\textbf{Récit / tâche} & \textbf{Contenu} & \textbf{Priorité} \\
+\midrule
+US-04 Assistant IA & Agent LangGraph, outils appelant l'API avec le JWT de l'utilisateur, interface de conversation & Haute \\
+\rowcolor{rowgray}
+US-05 Approbation & Interruption du graphe avant toute écriture, carte de confirmation & Haute \\
+Fonctions avancées & Multi-entrepôts, approbation des gros achats, CRM, OCR de factures, prévision des ventes, saisie vocale & Moyenne \\
+\rowcolor{rowgray}
+Interface & Système de design, thèmes clair et sombre, page d'accueil & Moyenne \\
+Déploiement & Images de production FrankenPHP et nginx, données de démonstration & Moyenne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Incrément} : fin de la release 1, ERP avec assistant conversationnel soumis aux droits de l'utilisateur. \textbf{Validation} : Phase3Test (10 tests : multi-entrepôts, approbation des achats, CRM) ; pour l'agent, critère de fin vérifié manuellement : exécuter plus de dix outils en respectant le contrôle d'accès. \textbf{Rétrospective} : les tests n'étant lancés que manuellement, il a été décidé de mettre en place une intégration continue au sprint suivant.
+
+\subsection{Release 2 : localisation et gestion avancée}
+\subsubsection{Sprint 3 : comptabilité, trésorerie et administration (2 semaines)}
+Le tableau~\ref{tab:sprint3} présente le backlog de ce sprint.
+
+\begin{table}[H]
+\centering
+\caption{Backlog du sprint 3}
+\label{tab:sprint3}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.1cm} Y p{1.7cm}@{}}
+\toprule
+\textbf{Récit / tâche} & \textbf{Contenu} & \textbf{Priorité} \\
+\midrule
+Comptabilité & Partie double, journaux, balance, compte de résultat, écritures automatiques & Haute \\
+\rowcolor{rowgray}
+US-06 Chèques et traites & Cycle de vie complet, impayés, principe \og sauf bonne fin \fg & Haute \\
+Échéanciers et banque & Vente par facilités, import de relevés, rapprochement assisté & Haute \\
+\rowcolor{rowgray}
+US-10 Administration & Structure de l'entreprise, permissions, piste d'audit, drapeaux de modules & Moyenne \\
+Sécurité et qualité & Intégration continue, audit des dépendances, durcissement de sécurité & Haute \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Incrément} : ERP adapté aux pratiques tunisiennes. \textbf{Validation} : AccountingTest, InstrumentTest, InstallmentTest, ReconciliationTest, LocalizationTest, AdministrationTest, PermissionEngineTest et SecurityTest, soit 136 tests. La première exécution de la CI a révélé trois défauts réels, corrigés dans le sprint ; un audit de sécurité a conduit à fermer quatre failles, dont la conservation de l'accès par un compte désactivé. \textbf{Rétrospective} : les fonctionnalités restantes ont été formalisées dans une feuille de route priorisée (P0 à P2) pour le dernier sprint.
+
+\subsubsection{Sprint 4 : paie, modules complémentaires et portail (2 semaines)}
+Le tableau~\ref{tab:sprint4} présente le backlog de ce sprint, planifié du 17 au 28~août. D'après l'historique git, seule une partie en a été livrée avant la fin du stage ; le reste a été terminé dans les jours suivants (section~\ref{sec:calendrier-reel}).
+
+\begin{table}[H]
+\centering
+\caption{Backlog du sprint 4}
+\label{tab:sprint4}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.1cm} Y p{1.7cm}@{}}
+\toprule
+\textbf{Récit / tâche} & \textbf{Contenu} & \textbf{Priorité} \\
+\midrule
+US-07 Paie tunisienne & Bulletins, CNSS, IRPP, CSS, avances sur salaire, vue de rentabilité & Haute \\
+\rowcolor{rowgray}
+US-08 Portail et paiement & Envoi des documents, portail client, Konnect et Flouci & Haute \\
+Ventes avancées & Listes de prix et remises, PDV, avoirs, TVA multi-taux & Haute \\
+\rowcolor{rowgray}
+US-03 Achats avancés & Réceptions partielles, factures fournisseurs à trois voies, coût moyen & Moyenne \\
+US-09 Rôles personnalisés & Liste blanche de modules appliquée par l'interface et l'API, super administrateur & Moyenne \\
+\rowcolor{rowgray}
+Modules complémentaires & Lots, réapprovisionnement, devises, RH, immobilisations, fabrication, projets, appels d'offres, assistance, abonnements, marketing, expéditions, BI, notifications, \textit{chatter}, interface trilingue & Moyenne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Incrément} : fin de la release 2, suite de gestion complète. \textbf{Validation} : 28 classes de tests, soit 181 tests (paie, fiscalité, tarification, portail, paiement en ligne, rapprochement à trois voies, réceptions partielles, valorisation du stock, rôles personnalisés et modules complémentaires).
+
+\subsection{Calendrier réel d'après l'historique git}
+\label{sec:calendrier-reel}
+Le stage s'est achevé le 28~août~2026. Les dates des commits du dépôt permettent de distinguer le travail réalisé pendant le stage de celui réalisé ensuite ; le tableau~\ref{tab:calendrier} les répartit en trois périodes.
+
+\begin{table}[H]
+\centering
+\caption{Répartition du travail d'après les dates des commits}
+\label{tab:calendrier}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm} C{1.5cm} Y@{}}
+\toprule
+\textbf{Période} & \textbf{Commits} & \textbf{Contenu} \\
+\midrule
+2 juillet au 26 août (pendant le stage) & 52 & Socle ERP (authentification, catalogue, stock, partenaires, ventes, achats, tableau de bord, PDF) ; agent IA et interface de conversation ; déploiement de démonstration ; multi-entrepôts, approbation des achats, CRM, OCR, prévision, saisie vocale ; refonte de l'interface et page d'accueil ; comptabilité en partie double ; chèques, traites, échéanciers et rapprochement bancaire ; intégration continue ; administration (permissions, audit, drapeaux) et durcissement de sécurité ; première version de la paie et des avances, vue de rentabilité, notifications ; passage à \qwen{14b}. \\
+\rowcolor{rowgray}
+29 août au 2 septembre (après le stage) & 66 & Point de vente, avoirs, lots, réapprovisionnement, devises, RH, immobilisations, fabrication, projets, appels d'offres, assistance, abonnements, marketing, expéditions et BI ; en-têtes de sécurité, verrouillage de connexion, super administrateur et rôles personnalisés ; interface trilingue ; paie légale (CNSS, IRPP, CSS) ; listes de prix, envoi des documents, portail client et paiement en ligne ; factures fournisseurs à trois voies, TVA par ligne et déclaration de TVA, coût moyen pondéré, réceptions partielles. \\
+Décembre 2026 (après le stage) & 9 & Optimisation de l'assistant (diffusion progressive, latence, rédaction) ; script de démarrage Windows ; corrections issues de la relecture du rapport (précision au millime, droits des employés sur la trésorerie, chiffre d'affaires du tableau de bord, libellés de rentabilité, message de refus de l'agent, page d'accueil) ; jeu d'évaluation de l'agent. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il en découle deux précisions. D'une part, le sprint~4 n'a été que partiellement réalisé pendant le stage : seules la première version de la paie, la vue de rentabilité et les notifications ont été livrées avant le 28~août, l'essentiel de son backlog l'ayant été entre le 29~août et le 2~septembre. D'autre part, les optimisations de l'assistant, les tests exécutés, les mesures de performance, l'évaluation de l'agent et les captures d'écran présentés aux chapitres~\ref{chap:realisation} et~\ref{chap:tests} datent de décembre~2026 et portent sur cette version finale.
+
+\begin{remarque}[Bilan des sprints]
+Les quatre sprints de développement totalisent 360 tests ; les cinq tests de la diffusion de l'assistant, ajoutés lors de son optimisation (section~\ref{sec:agent-perf}), et deux tests d'exemple de Laravel portaient la suite à 367 ; les 13 tests ajoutés après la relecture la portent à 380.
+\end{remarque}
+
+\section{Présentation de l'application}
+Les captures suivantes ont été réalisées les 10 et 11~décembre~2026 sur l'application réelle, exécutée localement avec Docker, après chargement des jeux de données de démonstration fournis par le projet. Elles sont prises dans une fenêtre de 1440$\times$900 pixels.
+
+\subsection{Accueil et authentification}
+La page d'accueil publique (figure~\ref{fig:landing}) présente le produit à l'aide d'une scène 3D animée. L'écran de connexion (figure~\ref{fig:login}) adopte une disposition en deux volets ; il propose la réinitialisation du mot de passe. L'inscription libre (figure~\ref{fig:signup}) est désactivée par défaut et ne fonctionne que si l'entreprise active le drapeau \code{self\_registration}.
+
+\figscreen{landing.png}{Page d'accueil publique}{fig:landing}
+L'écran de connexion, présenté à la figure~\ref{fig:login}, donne accès à l'application et à la réinitialisation du mot de passe.
+
+\figscreen{login.png}{Écran de connexion}{fig:login}
+\figscreen{inscription.png}{Écran d'inscription (soumis au drapeau \code{self\_registration})}{fig:signup}
+
+\subsection{Tableau de bord}
+Le tableau de bord (figure~\ref{fig:dashboard}) regroupe les indicateurs du mois (chiffre d'affaires, commandes, achats), une ligne détaillant le calcul du chiffre d'affaires, les indicateurs de trésorerie (chèques à encaisser, effets impayés, échéances en retard, lignes bancaires à rapprocher) et une analyse générée à partir des tendances de vente, qui propose par exemple de créer un bon de commande avant une rupture. La barre latérale regroupe la trentaine de modules par sections. Le chiffre d'affaires y est calculé comme dans la vue de rentabilité, qui lit le grand livre : ventes confirmées, plus tickets du point de vente, moins avoirs. Le tableau de bord ne comptait auparavant que les ventes confirmées, d'où un écart entre les deux écrans (88~TND contre 89,8~TND sur les données de démonstration, soit 2,4~TND de point de vente et 0,6~TND d'avoir) ; le test \code{DashboardRevenueTest} vérifie désormais leur égalité. Pour un compte employé, la barre latérale ne propose que les modules accessibles à ce rôle, et les indicateurs de trésorerie comme le bouton de création de commande ne sont pas affichés, l'API les lui refusant.
+
+\figscreen{dashboard.png}{Tableau de bord : compte administrateur}{fig:dashboard}
+
+\subsection{Catalogue, stock et partenaires}
+Les figures~\ref{fig:produits} et~\ref{fig:inventaire} présentent la gestion du catalogue et de l'inventaire ; la figure~\ref{fig:clients} montre la liste des clients.
+
+\figscreen{produits.png}{Gestion des produits}{fig:produits}
+La figure~\ref{fig:inventaire} montre l'écran d'inventaire, qui centralise les mouvements de stock.
+
+\figscreen{inventaire.png}{Inventaire : mouvements, transferts entre entrepôts, alertes et historique}{fig:inventaire}
+
+L'écran d'inventaire (figure~\ref{fig:inventaire}) permet d'enregistrer un mouvement, de transférer du stock entre entrepôts et affiche les alertes de stock bas ainsi que l'historique immuable des mouvements, chacun relié à son document source (vente, achat, transfert).
+
+\figscreen{clients.png}{Gestion des clients}{fig:clients}
+
+\subsection{Ventes et achats}
+Côté commercial, la figure~\ref{fig:ventes} présente la liste des ventes avec leur statut et la figure~\ref{fig:pdv} l'écran du point de vente. Les achats sont suivis à travers les bons de commande (figure~\ref{fig:achats}) et les factures fournisseurs (figure~\ref{fig:vendorbills}) ; les listes de prix apparaissent à la figure~\ref{fig:tarifs}.
+
+\figscreen{ventes.png}{Liste des ventes}{fig:ventes}
+Le point de vente, utilisé par le caissier pour les ventes au comptoir, est présenté à la figure~\ref{fig:pdv}.
+
+\figscreen{pdv.png}{Point de vente : catalogue, panier et encaissement}{fig:pdv}
+La figure~\ref{fig:achats} présente la liste des bons de commande fournisseurs et leurs statuts.
+
+\figscreen{achats.png}{Bons de commande et leurs statuts}{fig:achats}
+Les factures fournisseurs, rapprochées de la commande et de la réception, apparaissent à la figure~\ref{fig:vendorbills}.
+
+\figscreen{factures_fournisseurs.png}{Factures fournisseurs et résultat du rapprochement à trois voies}{fig:vendorbills}
+
+L'écran des factures fournisseurs (figure~\ref{fig:vendorbills}) indique pour chaque facture si elle concorde avec la commande et la quantité reçue, ou si elle présente une exception (sur-facturation, prix différent, facture antérieure à la réception) qu'un manager doit approuver.
+
+\figscreen{tarifs.png}{Listes de prix et remises}{fig:tarifs}
+
+\subsection{Comptabilité et trésorerie}
+La comptabilité est illustrée par le journal comptable (figure~\ref{fig:compta}). La trésorerie dispose d'écrans dédiés aux chèques et traites (figure~\ref{fig:instruments}), aux échéanciers (figure~\ref{fig:echeanciers}), aux comptes bancaires (figure~\ref{fig:banque}) et au rapprochement bancaire (figure~\ref{fig:rapprochement}). La figure~\ref{fig:rentabilite} présente enfin la vue de rentabilité destinée au gérant.
+
+\figscreen{comptabilite.png}{Journal comptable : écritures générées automatiquement par les documents}{fig:compta}
+
+Le journal (figure~\ref{fig:compta}) montre des écritures équilibrées produites automatiquement par les réceptions d'achat et les tickets de PDV ; on y retrouve les comptes de stock, de fournisseurs, de caisse, de ventes et de coût des marchandises vendues.
+
+\figscreen{instruments.png}{Chèques et traites}{fig:instruments}
+La figure~\ref{fig:echeanciers} présente les échéanciers de paiement des ventes par facilités.
+
+\figscreen{echeanciers.png}{Échéanciers de paiement}{fig:echeanciers}
+Les comptes bancaires de l'entreprise et leurs soldes sont présentés à la figure~\ref{fig:banque}.
+
+\figscreen{banque.png}{Comptes bancaires}{fig:banque}
+La figure~\ref{fig:rapprochement} montre l'écran de rapprochement entre le relevé bancaire et la comptabilité.
+
+\figscreen{rapprochement.png}{Rapprochement bancaire : solde du relevé, solde comptable et lignes à rapprocher}{fig:rapprochement}
+La vue de rentabilité destinée au gérant, qui distingue marge brute, charges d'exploitation et résultat net, est présentée à la figure~\ref{fig:rentabilite}.
+
+\figscreen{rentabilite.png}{Vue de rentabilité pour le gérant}{fig:rentabilite}
+
+\subsection{Paie, ressources humaines et autres modules}
+Les autres modules de gestion suivent la même organisation : paie (figure~\ref{fig:paie}), ressources humaines (figure~\ref{fig:rh}), fabrication (figure~\ref{fig:fabrication}), CRM (figure~\ref{fig:crm}), projets (figure~\ref{fig:projets}) et assistance (figure~\ref{fig:helpdesk}).
+
+\figscreen{paie.png}{Paie : employés, avances et lots de paie}{fig:paie}
+La figure~\ref{fig:rh} présente le module de ressources humaines.
+
+\figscreen{rh.png}{Ressources humaines : présences, congés et notes de frais}{fig:rh}
+Le module de fabrication, avec ses nomenclatures et ses ordres de fabrication, est présenté à la figure~\ref{fig:fabrication}.
+
+\figscreen{fabrication.png}{Fabrication : nomenclatures et ordres de fabrication}{fig:fabrication}
+La figure~\ref{fig:crm} montre le pipeline commercial du CRM.
+
+\figscreen{crm.png}{CRM : pipeline des prospects}{fig:crm}
+Le suivi des projets et des temps passés est présenté à la figure~\ref{fig:projets}.
+
+\figscreen{projets.png}{Projets et feuilles de temps}{fig:projets}
+La figure~\ref{fig:helpdesk} présente le module d'assistance et ses tickets de support.
+
+\figscreen{helpdesk.png}{Assistance : tickets de support}{fig:helpdesk}
+
+\subsection{Rapports et décisionnel}
+La partie décisionnelle comprend les rapports de ventes, d'achats et de stock (figure~\ref{fig:rapports}), la déclaration de TVA ventilée par taux (figure~\ref{fig:tva}) et le générateur de rapports (figure~\ref{fig:bi}).
+
+\figscreen{rapports.png}{Rapports de ventes, d'achats et de stock}{fig:rapports}
+La déclaration de TVA, ventilée par taux, est présentée à la figure~\ref{fig:tva}.
+
+\figscreen{tva.png}{Déclaration de TVA avec ventilation par taux}{fig:tva}
+La figure~\ref{fig:bi} montre le générateur de rapports, qui permet de composer ses propres analyses des ventes.
+
+\figscreen{bi.png}{Générateur de rapports (BI)}{fig:bi}
+
+\subsection{Assistant IA}
+Les captures suivantes ont été obtenues en dialoguant réellement avec l'agent, après les améliorations décrites à la section~\ref{sec:agent-perf}, le modèle \qwen{14b} étant exécuté localement par Ollama.
+
+Pendant que l'agent travaille, l'interface affiche les étapes en cours sous forme de libellés métier, puis le texte de la réponse à mesure qu'il est généré. Une fois la réponse terminée, ces étapes restent visibles au-dessus d'elle (\og Données consultées \fg), ce qui permet de savoir sur quelles données s'appuie la réponse (figure~\ref{fig:ai-stock}).
+
+\figscreen{assistant_stock.png}{Assistant IA : produits sous le seuil minimum, avec la donnée consultée}{fig:ai-stock}
+
+La figure~\ref{fig:ai-read} montre la réponse à une question ouverte sur la santé de l'entreprise. L'agent a consulté l'analyse des bénéfices et le classement des produits, puis a produit une réponse structurée : une phrase de synthèse avec le chiffre clé, un tableau des indicateurs, les produits qui fonctionnent le mieux et une recommandation concrète. Les montants correspondent à ceux de la vue de rentabilité (figure~\ref{fig:rentabilite}).
+
+\figscreen{assistant_lecture.png}{Assistant IA : analyse de la situation de l'entreprise}{fig:ai-read}
+
+Lorsqu'une réponse porte sur plusieurs éléments, l'agent les présente sous forme de tableau (figure~\ref{fig:ai-table}). Dans cet exemple, la TVA de chaque vente est extraite des lignes, à leurs taux respectifs ; les valeurs ont été vérifiées contre les données de la base.
+
+\figscreen{assistant_tableau.png}{Assistant IA : réponse tabulaire sur les dernières ventes}{fig:ai-table}
+
+Dans la figure~\ref{fig:ai-write}, l'utilisateur demande la création d'un client. L'agent a préparé l'action, mais le graphe s'est interrompu : une carte de confirmation, rédigée en langage clair, attend l'accord de l'utilisateur. Aucune donnée n'est écrite tant que \og Confirmer \fg{} n'a pas été choisi.
+
+\figscreen{assistant_confirmation.png}{Assistant IA : carte de confirmation avant une écriture}{fig:ai-write}
+
+\subsection{Administration}
+L'administration regroupe la gestion des utilisateurs (figure~\ref{fig:users}), la console d'administration (figure~\ref{fig:admin}), les rôles personnalisés et leur liste blanche de modules (figure~\ref{fig:roles}), ainsi que les paramètres de localisation tunisienne (figure~\ref{fig:localisation}).
+
+\figscreen{utilisateurs.png}{Gestion des utilisateurs}{fig:users}
+La console d'administration, qui regroupe la structure de l'entreprise, les exercices, la numérotation, l'audit et les modules, est présentée à la figure~\ref{fig:admin}.
+
+\figscreen{administration.png}{Console d'administration : structure, exercices, numérotation, audit, modules}{fig:admin}
+La figure~\ref{fig:roles} présente l'écran des rôles personnalisés et de leur liste blanche de modules.
+
+\figscreen{roles.png}{Rôles personnalisés et liste blanche de modules}{fig:roles}
+Les paramètres de localisation tunisienne (identité fiscale, mappage des comptes, journaux) sont présentés à la figure~\ref{fig:localisation}.
+
+\figscreen{localisation.png}{Paramètres de localisation tunisienne}{fig:localisation}
+
+\subsection{Portail client et paiement en ligne}
+Après l'envoi d'une facture par e-mail, le client accède au document par un lien public (figure~\ref{fig:portail}) et peut le régler en ligne ; la page de paiement (figure~\ref{fig:portail-pay}) est ici servie par la passerelle de démonstration intégrée, les clés Konnect et Flouci n'étant pas configurées dans l'environnement de capture.
+
+\figscreen{portail.png}{Portail client : consultation d'une facture}{fig:portail}
+La figure~\ref{fig:portail-pay} montre la page de paiement à laquelle le client accède depuis le portail.
+
+\figscreen{portail_paiement.png}{Portail client : page de paiement (passerelle de démonstration)}{fig:portail-pay}
+
+\section{Difficultés rencontrées et solutions}
+Le tableau~\ref{tab:difficultes} récapitule les principales difficultés rencontrées au cours du stage et les solutions qui y ont été apportées.
+
+\begin{table}[H]
+\centering
+\caption{Principales difficultés et solutions apportées}
+\label{tab:difficultes}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.6cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Difficulté} & \textbf{Solution} \\
+\midrule
+Latence du LLM : \qwen{32b} déborde des 12~Go de VRAM et bascule partiellement sur le processeur & Passage à \qwen{14b}, qui tient entièrement en mémoire graphique ; le modèle reste configurable par la variable \code{OLLAMA\_MODEL}. \\
+\rowcolor{rowgray}
+L'agent inventait parfois des identifiants & Règles explicites du prompt (rechercher avant de créer, n'utiliser que des identifiants renvoyés par un outil) et outil \code{create\_sale} avec confirmation intégrée. \\
+Un compte désactivé conservait l'accès (contrôle uniquement à la connexion, rafraîchissement non vérifié) & Middleware \code{active} sur chaque requête et vérification de \code{is\_active} au rafraîchissement ; tests de non-régression dans \code{SecurityTest}. \\
+\rowcolor{rowgray}
+Inscription publique ouverte et pièces jointes téléchargeables par simple identifiant & Inscription derrière un drapeau désactivé par défaut ; autorisation sur le téléchargement des pièces jointes. \\
+Un chèque encaissé était modélisé comme état terminal & Ajout de la transition \textit{cleared → bounced} (principe « sauf bonne fin ») et contrepassation sur le compte qui détient réellement l'argent. \\
+\rowcolor{rowgray}
+Numéros de documents dupliqués en cas de concurrence & Séquences réservées sous verrou de ligne, dans la même transaction que la création du document. \\
+Index texte corrompus après un changement d'image PostgreSQL (Alpine vers Debian) & Diagnostic d'un problème de collation ; procédure \code{REINDEX DATABASE} documentée dans le README. \\
+\rowcolor{rowgray}
+Installation npm impossible sous Windows et sur la CI (fichier de verrouillage limité à un seul binaire Rollup) & Déclaration explicite des binaires de chaque plateforme en dépendances optionnelles. \\
+Fond animé recalculé à chaque image, qui ralentissait toute l'interface & Dégradé statique composité par le GPU, canevas limité à 30~images/s, suspendu en arrière-plan et désactivé en mode « mouvement réduit ». \\
+\rowcolor{rowgray}
+Barre latérale plus haute que l'écran, rendant certains modules inaccessibles & Barre fixée à la hauteur de la fenêtre avec défilement interne ; cache TanStack Query pour une navigation instantanée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Conclusion}
+Ce chapitre a présenté la réalisation des trois services et montré l'application en fonctionnement, y compris l'agent conversationnel dans ses deux modes d'interaction. Le chapitre suivant décrit la manière dont la qualité de ce travail a été vérifiée.

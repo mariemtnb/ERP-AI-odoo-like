@@ -1,0 +1,181 @@
+% =====================================================================
+%  Rapport de stage d'été — Intelligent ERP avec agent conversationnel
+%  Compilateur : pdfLaTeX  ·  Bibliographie : BibTeX
+% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------- Encodage, langue, polices ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english,french]{babel}
+% Round bullets instead of the French em-dash list labels.
+\frenchsetup{StandardItemLabels=true}
+\usepackage{newtxtext}
+\usepackage{amsmath,amssymb}
+\usepackage[scaled=0.86]{beramono}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% ---------- Mise en page ----------
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.2}
+\setlength{\parskip}{0.4em}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{needspace}
+\usepackage{pdflscape}
+
+% ---------- Graphiques, tableaux, couleurs ----------
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{adjustbox}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta,calc,shapes.geometric}
+\usepackage{listings}
+
+% ---------- Liens ----------
+\usepackage[hidelinks,unicode,pdfusetitle]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=accent,citecolor=accent,urlcolor=accent}
+\usepackage{lastpage}
+
+% ---------- Couleurs du document (vert émeraude du site) ----------
+\definecolor{accent}{HTML}{047857}
+\definecolor{accentlight}{HTML}{D1FAE5}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codeframe}{HTML}{D0D7DE}
+\definecolor{codekw}{HTML}{047857}
+\definecolor{codestr}{HTML}{0A6B3B}
+\definecolor{codecom}{HTML}{6A737D}
+\definecolor{rowgray}{HTML}{F0FAF5}
+
+% ---------- Titres de chapitres (style du rapport de référence) ----------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{accent}}
+  {\LARGE\thechapter}{6pt}{\Huge}
+  [{\color{accent}\titlerule[0.8pt]}]
+\titlespacing*{\chapter}{0pt}{20pt}{24pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsubsection}{0.8em}{}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% ---------- En-têtes et pieds de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}SESAME University}
+\fancyhead[R]{\small\color{gray}Rapport de stage d'été}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Légendes ----------
+\captionsetup{font=small,labelfont={bf,color=accent},labelsep=colon,justification=centering}
+\captionsetup[table]{position=top}
+\renewcommand{\arraystretch}{1.25}
+
+% ---------- Listes ----------
+\setlist[itemize]{itemsep=2pt,topsep=4pt,leftmargin=1.4em}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+
+% ---------- Code source ----------
+\lstdefinestyle{erp}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{codeframe}, framesep=4pt,
+  keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr},
+  commentstyle=\color{codecom}\itshape,
+  numbers=left, numberstyle=\tiny\color{codecom}, numbersep=6pt,
+  breaklines=true, breakatwhitespace=false, columns=fullflexible,
+  keepspaces=true, showstringspaces=false, tabsize=2,
+  captionpos=t, aboveskip=8pt, belowskip=8pt,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1 {ç}{{\c c}}1
+           {ô}{{\^o}}1 {ù}{{\`u}}1 {û}{{\^u}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {â}{{\^a}}1
+           {É}{{\'E}}1 {À}{{\`A}}1 {ë}{{\"e}}1 {ü}{{\"u}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+           {—}{{--}}1 {→}{{$\rightarrow$}}1 {≥}{{$\geq$}}1 {✔}{{v}}1 {✘}{{x}}1
+}
+\lstset{style=erp}
+\lstdefinelanguage{PHP2}[]{PHP}{morekeywords={match,fn,readonly,static,self,function,return,throw,new,use,class,public,private,const}}
+\lstdefinelanguage{TypeScript}{
+  keywords={const,let,var,function,return,if,else,import,from,export,default,type,interface,async,await,new,throw,try,catch,typeof},
+  sensitive=true, comment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]", morestring=[b]', morestring=[b]`}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Liste des listings}
+
+% ---------- Encadrés ----------
+\newtcolorbox{remarque}[1][Remarque]{colback=accentlight!50,colframe=accent,
+  fonttitle=\bfseries\small,title=#1,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+
+% ---------- Raccourcis ----------
+% qwen3:XXb without the space French typography adds before ":"
+\newcommand{\qwen}[1]{\mbox{qwen3\string:#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\mn}[1]{{\ttfamily\scriptsize\def\_{\textunderscore\allowbreak}#1}}
+\newcommand{\figscreen}[3]{% fichier, légende, label
+  \begin{figure}[H]\centering
+  \fbox{\includegraphics[width=0.94\textwidth]{images/screenshots/#1}}
+  \caption{#2}\label{#3}\end{figure}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\graphicspath{{./}}
+
+\title{Intelligent ERP avec agent conversationnel}
+\author{Tanabene Mariem}
+
+% =====================================================================
+\begin{document}
+
+\input{frontmatter/cover}
+
+\pagenumbering{roman}
+\input{frontmatter/acknowledgements}
+\input{frontmatter/resume}
+
+\clearpage
+{\hypersetup{linkcolor=black}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables}
+
+\input{frontmatter/abbreviations}
+\input{frontmatter/glossary}
+
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/00_introduction_generale}
+\input{chapters/01_contexte}
+\input{chapters/02_specifications}
+\input{chapters/03_conception}
+\input{chapters/04_realisation}
+\input{chapters/05_tests_validation}
+\input{chapters/06_conclusion}
+
+\appendix
+\input{appendices/annexes}
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliographie}
+\bibliographystyle{plain}
+\bibliography{bibliography}
+
+\end{document}

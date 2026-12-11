@@ -1,0 +1,76 @@
+% Diagramme de composants, dessiné en TikZ : positions fixes, aucune flèche croisée.
+\begin{tikzpicture}[
+  font=\small,
+  comp/.style={draw=accent, fill=accentlight!45, rounded corners=2pt, align=center,
+               minimum height=1.0cm, inner sep=3pt, text width=#1},
+  comp/.default=2.7cm,
+  store/.style={draw=accent, fill=white, rounded corners=2pt, align=center,
+                minimum height=0.85cm, text width=2.7cm},
+  pkg/.style={draw=accent!70, fill=accentlight!12, rounded corners=4pt, inner sep=8pt},
+  pkglabel/.style={font=\small\bfseries, text=accent, anchor=south west, yshift=1pt},
+  arr/.style={-{Stealth[length=2.4mm]}, draw=black!70, thick},
+  lab/.style={font=\footnotesize, inner sep=1.5pt},
+]
+% ---------------- rangées alignées ----------------
+\def\ya{0}    \def\yb{-1.8} \def\yc{-3.6} \def\yd{-5.4} \def\ye{-7.2}
+
+% ---- Frontend : colonne principale + traductions à droite des écrans ----
+\def\xf{1.4}  \def\xi{4.3}
+\node[comp] (client) at (\xf,\ya) {Client HTTP\\(Axios, JWT)};
+\node[comp] (ecrans) at (\xf,\yb) {Écrans\\(36 modules)};
+\node[comp=2.3cm] (i18n) at (\xi,\yb) {Traductions\\(FR, EN, AR)};
+\node[comp] (garde) at (\xf,\yc) {Garde de routes\\(rôles, modules)};
+\node[comp] (layout) at (\xf,\yd) {Layout et\\barre latérale};
+
+% ---- Backend : colonne principale + PDF à gauche des contrôleurs ----
+\def\xb{12.0} \def\xp{8.55}
+\node[comp=3.8cm] (routes) at (\xb,\ya) {Routes API};
+\node[comp=3.8cm] (mw) at (\xb,\yb) {Middleware\\(JWT, rôles, modules)};
+\node[comp=3.8cm] (ctrl) at (\xb,\yc) {Contrôleurs\\(49)};
+\node[comp=2.0cm] (pdf) at (\xp,\yc) {PDF\\(dompdf)};
+\node[comp=3.8cm] (svc) at (\xb,\yd) {Services métier\\(38)};
+\node[comp=3.8cm] (models) at (\xb,\ye) {Modèles\\Eloquent (96)};
+\node[store] (db) at (\xb,\ye-1.9) {PostgreSQL};
+
+% ---- Service IA : colonne principale + OCR à droite de l'API ----
+\def\xa{17.9} \def\xo{21.2}
+\node[comp] (tools) at (\xa,\ya) {Outils ERP\\(50)};
+\node[comp] (agent) at (\xa,\yb) {Agent\\LangGraph};
+\node[comp] (fastapi) at (\xa,\yc) {API FastAPI\\(flux)};
+\node[comp] (ocr) at (\xa,\yd) {OCR};
+\node[store] (ollama) at (\xo,\yd) {Ollama\\(\qwen{14b})};
+
+% ---------------- paquetages ----------------
+\begin{scope}[on background layer]
+  \node[pkg, fit=(client)(ecrans)(i18n)(garde)(layout)] (FE) {};
+  \node[pkg, fit=(routes)(mw)(ctrl)(pdf)(svc)(models)] (BE) {};
+  \node[pkg, fit=(tools)(agent)(fastapi)(ocr)] (AI) {};
+\end{scope}
+\node[pkglabel] at (FE.north west) {Frontend (React)};
+\node[pkglabel] at (BE.north west) {Backend (Laravel)};
+\node[pkglabel] at (AI.north west) {Service IA (Python)};
+
+% ---------------- flèches internes ----------------
+\draw[arr] (layout) -- (garde);
+\draw[arr] (garde) -- (ecrans);
+\draw[arr] (ecrans) -- (client);
+\draw[arr] (ecrans) -- (i18n);
+
+\draw[arr] (routes) -- (mw);
+\draw[arr] (mw) -- (ctrl);
+\draw[arr] (ctrl) -- (pdf);
+\draw[arr] (ctrl) -- (svc);
+\draw[arr] (svc) -- (models);
+\draw[arr] (models) -- (db);
+
+\draw[arr] (fastapi) -- (agent);
+\draw[arr] (agent) -- (tools);
+\draw[arr] (fastapi) -- (ocr);
+\draw[arr] (ocr) -- (ollama);
+\draw[arr] (agent.east) -| (ollama.north);
+
+% ---------------- flèches entre services ----------------
+\draw[arr] (client) -- node[lab, above, align=center] {HTTP\\JSON} (routes);
+\draw[arr] (tools) -- node[lab, above, align=center] {HTTP\\+ JWT} (routes);
+\draw[arr] (ctrl) -- node[lab, above] {conversation} (fastapi);
+\end{tikzpicture}
