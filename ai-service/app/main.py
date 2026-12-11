@@ -199,7 +199,7 @@ def chat_stream(body: StreamRequest, authorization: str | None = Header(default=
     {"type":"tool"} when a tool is called, {"type":"token"} for answer text,
     then one {"type":"done","result":…} carrying what /chat would return."""
     token = _token_from(authorization)
-    agent = get_agent(token)
+    agent = get_agent(token, None if body.approved is not None else body.message)
     if body.approved is not None:
         payload = Command(resume={"approved": body.approved})
     elif body.message:
@@ -216,7 +216,7 @@ def chat_stream(body: StreamRequest, authorization: str | None = Header(default=
 @app.post("/chat")
 def chat(body: ChatRequest, authorization: str | None = Header(default=None)):
     token = _token_from(authorization)
-    agent = get_agent(token)
+    agent = get_agent(token, body.message)
     payload = {"messages": [{"role": "user", "content": body.message}]}
     return _run(agent, payload, body.thread_id, auto_approve=body.auto_approve)
 
