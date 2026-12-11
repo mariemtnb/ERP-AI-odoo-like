@@ -457,13 +457,13 @@ L'agent inventait parfois des identifiants & Règles explicites du prompt (reche
 Un compte désactivé conservait l'accès (contrôle uniquement à la connexion, rafraîchissement non vérifié) & Middleware \code{active} sur chaque requête et vérification de \code{is\_active} au rafraîchissement ; tests de non-régression dans \code{SecurityTest}. \\
 \rowcolor{rowgray}
 Inscription publique ouverte et pièces jointes téléchargeables par simple identifiant & Inscription derrière un drapeau désactivé par défaut ; autorisation sur le téléchargement des pièces jointes. \\
-Un chèque encaissé était modélisé comme état terminal & Ajout de la transition \textit{cleared → bounced} (principe « sauf bonne fin ») et contrepassation sur le compte qui détient réellement l'argent. \\
+Un chèque encaissé était modélisé comme état terminal & Ajout de la transition \textit{cleared → bounced} (principe \og sauf bonne fin \fg{}) et contrepassation sur le compte qui détient réellement l'argent. \\
 \rowcolor{rowgray}
 Numéros de documents dupliqués en cas de concurrence & Séquences réservées sous verrou de ligne, dans la même transaction que la création du document. \\
 Index texte corrompus après un changement d'image PostgreSQL (Alpine vers Debian) & Diagnostic d'un problème de collation ; procédure \code{REINDEX DATABASE} documentée dans le README. \\
 \rowcolor{rowgray}
 Installation npm impossible sous Windows et sur la CI (fichier de verrouillage limité à un seul binaire Rollup) & Déclaration explicite des binaires de chaque plateforme en dépendances optionnelles. \\
-Fond animé recalculé à chaque image, qui ralentissait toute l'interface & Dégradé statique composité par le GPU, canevas limité à 30~images/s, suspendu en arrière-plan et désactivé en mode « mouvement réduit ». \\
+Fond animé recalculé à chaque image, qui ralentissait toute l'interface & Dégradé statique composité par le GPU, canevas limité à 30~images/s, suspendu en arrière-plan et désactivé en mode \og mouvement réduit \fg{}. \\
 \rowcolor{rowgray}
 Barre latérale plus haute que l'écran, rendant certains modules inaccessibles & Barre fixée à la hauteur de la fenêtre avec défilement interne ; cache TanStack Query pour une navigation instantanée. \\
 \bottomrule
