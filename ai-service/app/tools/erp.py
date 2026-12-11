@@ -166,14 +166,23 @@ def build_tools(token: str) -> list:
     def list_outstanding_instruments(kind: str = "", direction: str = "") -> dict:
         """List cheques and commercial paper (traites / kembyelet) still
         expected to move money — received but not yet cashed, or issued but not
-        yet debited. kind: 'cheque' or 'traite'. direction: 'incoming' (from
-        customers) or 'outgoing' (to suppliers). Use for questions like
-        "which cheques are still uncashed?" or "chèques en portefeuille"."""
+        yet debited. kind: 'cheque' or 'traite' — leave it EMPTY unless the
+        user explicitly wants only one kind (in Tunisia "chèques" usually
+        covers traites too). direction: 'incoming' (from customers, money owed
+        to us) or 'outgoing' (to suppliers, money we owe). Use for "which
+        cheques are still uncashed?" or "chèques en portefeuille"."""
         params: dict = {"outstanding": "true"}
-        if kind:
-            params["kind"] = kind
         if direction:
             params["direction"] = direction
+        if kind:
+            result = _fmt(http.get("/instruments", params={**params, "kind": kind}))
+            # Users say "chèques" for cheques and traites alike: when the
+            # narrower filter finds nothing, show every kind and say so.
+            if isinstance(result, dict) and result.get("count") == 0:
+                wider = _fmt(http.get("/instruments", params=params))
+                if isinstance(wider, dict) and wider.get("count"):
+                    return {"note": f"No outstanding {kind} found; showing all instruments (cheques and traites).", **wider}
+            return result
         return _fmt(http.get("/instruments", params=params))
 
     @tool

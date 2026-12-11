@@ -525,6 +525,7 @@ Route::prefix('v1')->group(function () {
 
         // --- AI assistant ---
         Route::post('agent/chat', [AssistantController::class, 'chat'])->middleware('throttle:30,1');
+        Route::post('agent/chat/stream', [AssistantController::class, 'chatStream'])->middleware('throttle:30,1');
         Route::get('agent/conversations', [AssistantController::class, 'conversations']);
         Route::delete('agent/conversations/{id}', [AssistantController::class, 'destroyConversation']);
 

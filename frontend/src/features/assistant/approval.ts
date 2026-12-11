@@ -28,7 +28,7 @@ export const t = {
 } as const;
 
 // Plain-language title for each write action.
-const TITLES: Record<string, Record<Lang, string>> = {
+export const TITLES: Record<string, Record<Lang, string>> = {
   create_customer: { ar: "إضافة زبون جديد", fr: "Ajouter un nouveau client", en: "Add a new customer" },
   update_customer: { ar: "تعديل بيانات زبون", fr: "Modifier un client", en: "Update a customer" },
   create_supplier: { ar: "إضافة مورّد جديد", fr: "Ajouter un nouveau fournisseur", en: "Add a new supplier" },
