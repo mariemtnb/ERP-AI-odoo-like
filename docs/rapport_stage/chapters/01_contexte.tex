@@ -1,0 +1,165 @@
+\chapter{Contexte général du projet}
+\label{chap:contexte}
+
+\section*{Introduction}
+Ce chapitre situe le projet dans son environnement : l'entreprise d'accueil, la problématique traitée, l'analyse des solutions existantes et la démarche de travail adoptée. Il présente enfin la méthodologie Scrum adoptée et la planification des releases et des sprints.
+
+\section{Présentation de l'entreprise d'accueil}
+\textbf{Provesta} est une entreprise technologique spécialisée dans la conception et l'intégration de plateformes numériques. Son organisation s'articule autour d'une équipe de développement logiciel, d'un pôle \textit{data} et d'une cellule DevOps qui collaborent selon des pratiques modernes de développement et de livraison continue. Les technologies qu'elle emploie couramment incluent des \textit{frameworks} web tels que Laravel~\cite{laravel} et React~\cite{react}, adossés à des bases de données relationnelles. La direction générale est assurée par M.~Walid Sammoud. La figure~\ref{fig:logo} présente le logo de l'entreprise.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.42\textwidth]{images/logos/provesta.png}
+  \caption{Logo de l'entreprise Provesta}
+  \label{fig:logo}
+\end{figure}
+
+\section{Contexte et problématique}
+Le projet confié consiste à réaliser un ERP destiné aux PME, couvrant initialement cinq domaines (inventaire, ventes, achats, clients, fournisseurs), puis étendu au fil du stage à une suite complète. Sa particularité est d'intégrer un \textbf{agent conversationnel} capable, en langage naturel, de répondre à des questions sur les données (\og quels produits sont sous le seuil minimum ? \fg) et d'exécuter des actions métier (\og crée une vente de trois claviers pour tel client \fg).
+
+La problématique se résume ainsi : \emph{comment offrir à une PME tunisienne un outil de gestion complet et conforme à ses usages, tout en lui permettant de piloter cet outil par la conversation, sans compromettre ni la sécurité des données, ni l'exactitude comptable ?}
+
+Trois exigences en découlent directement :
+\begin{itemize}
+  \item \textbf{Intégrité} : chaque mouvement de stock et chaque écriture comptable doivent être atomiques, traçables et impossibles à falsifier silencieusement ;
+  \item \textbf{Sécurité de l'agent} : l'assistant ne doit pouvoir faire que ce que l'utilisateur connecté a le droit de faire, et ne rien écrire sans son accord ;
+  \item \textbf{Confidentialité} : les données de l'entreprise ne doivent pas être envoyées à un fournisseur d'IA externe.
+\end{itemize}
+
+\section{Étude de l'existant}
+Le tableau~\ref{tab:existant} compare quelques solutions représentatives du marché au regard des besoins identifiés.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des solutions existantes}
+\label{tab:existant}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Solution} & \textbf{Points forts} & \textbf{Limites pour une PME tunisienne} & \textbf{Assistant IA} \\
+\midrule
+Odoo~\cite{odoo} & Très complet, modulaire, communauté importante & Localisation tunisienne partielle, paramétrage lourd, fonctionnalités avancées dans l'édition payante~\cite{odoo-editions} & Fonctions IA récentes, hébergées dans le nuage \\
+\rowcolor{rowgray}
+Dolibarr~\cite{dolibarr} & Libre, léger, simple à installer & Comptabilité et trésorerie limitées, pas de gestion native des traites & Aucun \\
+ERPNext~\cite{erpnext} & Libre, bonne couverture fonctionnelle & Complexité de déploiement, peu adapté aux usages locaux & Limité \\
+\rowcolor{rowgray}
+Logiciels locaux de gestion commerciale & Conformes aux usages tunisiens & Monopostes, peu intégrés, pas d'API & Aucun \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Aucune de ces solutions ne combine simultanément une localisation tunisienne native (chèques, traites, échéanciers, paie CNSS/IRPP), un agent conversationnel soumis au contrôle d'accès, et un modèle de langage exécuté localement. C'est précisément l'espace que vise Intelligent ERP.
+
+\section{Défis techniques}
+\begin{itemize}
+  \item \textbf{Cohérence transactionnelle} : une vente confirmée doit simultanément décrémenter le stock de chaque entrepôt et produire une écriture comptable équilibrée ; un échec partiel doit tout annuler.
+  \item \textbf{Concurrence} : deux requêtes simultanées ne doivent ni survendre un article ni attribuer deux fois le même numéro de facture.
+  \item \textbf{Sécurisation d'un agent autonome} : un LLM peut halluciner un identifiant ou être manipulé par un contenu injecté ; il faut donc borner ses capacités par conception.
+  \item \textbf{Exécution locale du LLM} : choisir un modèle suffisamment fiable en appel d'outils tout en tenant dans la mémoire d'une carte graphique de 12~Go.
+  \item \textbf{Règles locales configurables} : taux de TVA, barème IRPP, plan comptable : rien ne doit être codé en dur, car ces règles évoluent avec les lois de finances.
+\end{itemize}
+
+\section{Objectifs du stage}
+\begin{enumerate}
+  \item Concevoir une architecture modulaire, sécurisée et entièrement conteneurisée.
+  \item Réaliser le socle ERP : authentification, catalogue, stock, partenaires, achats, ventes, tableau de bord et rapports PDF.
+  \item Intégrer un agent conversationnel local, respectant les permissions et soumis à approbation pour toute écriture.
+  \item Étendre la solution aux besoins réels des PME tunisiennes : trésorerie, comptabilité, paie, TVA.
+  \item Garantir la qualité par des tests automatisés et une intégration continue.
+\end{enumerate}
+
+\section{Méthodologie de travail : Scrum}
+\label{sec:scrum}
+\subsection{Choix de la méthodologie}
+Deux cadres méthodologiques ont été envisagés. \textbf{CRISP-DM} structure les projets de fouille de données et d'apprentissage automatique autour de la compréhension des données, de leur préparation, de la modélisation et de l'évaluation d'un modèle. \textbf{Scrum} organise le développement d'un produit logiciel en itérations courtes, appelées sprints, dont chacune livre un incrément utilisable. Le tableau~\ref{tab:methodo} résume la comparaison.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des méthodologies envisagées}
+\label{tab:methodo}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm} Y Y@{}}
+\toprule
+\textbf{Critère} & \textbf{CRISP-DM} & \textbf{Scrum} \\
+\midrule
+Nature du livrable & Un modèle prédictif évalué sur des données & Un produit logiciel enrichi à chaque itération \\
+\rowcolor{rowgray}
+Pilotage & Phases successives centrées sur les données & Backlog priorisé, révisé à chaque sprint \\
+Retour de l'entreprise & En fin de phase d'évaluation & À chaque revue de sprint, sur un produit démontrable \\
+\rowcolor{rowgray}
+Adaptation au projet & Partielle : l'IA utilise un modèle existant, sans entraînement & Forte : un ERP modulaire se construit module par module \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le projet ne consiste pas à entraîner un modèle à partir de données, mais à construire un logiciel de gestion modulaire auquel s'intègre un modèle de langage existant. \textbf{Scrum a donc été retenu} : il permet de livrer rapidement un socle utilisable, d'obtenir un retour régulier de l'entreprise sur un produit démontrable et de réordonner les priorités au fil du stage, ce qui s'est révélé nécessaire avec l'ajout de la localisation tunisienne et des modules complémentaires.
+
+\subsection{Rôles}
+\begin{description}[style=nextline,leftmargin=0.6cm]
+  \item[Product Owner] M.~Walid Sammoud, directeur général de Provesta, porte la vision du produit, exprime les besoins, priorise le backlog produit et valide chaque incrément lors des revues de sprint.
+  \item[Équipe de développement] J'ai réalisé l'ensemble du travail technique : conception, développement, tests et documentation.
+  \item[Scrum Master] M.~Tarek Gharbi, encadrant professionnel, anime les événements Scrum, veille au respect du cadre (durée des sprints, tenue du backlog, définition de \og terminé \fg{}) et aide à lever les obstacles techniques rencontrés pendant les sprints.
+\end{description}
+
+\subsection{Artefacts}
+\begin{itemize}
+  \item \textbf{Backlog produit} : liste priorisée des récits utilisateur (section~\ref{sec:backlog}), alimentée par l'étude de l'existant puis par les retours du Product Owner ; la priorisation de la seconde release a été formalisée dans une feuille de route classant chaque fonctionnalité de P0 à P2.
+  \item \textbf{Backlog de sprint} : sous-ensemble du backlog produit retenu pour un sprint, avec son objectif (chapitre~\ref{chap:realisation}).
+  \item \textbf{Incrément} : version de l'application démontrable à la fin de chaque sprint, déployable avec Docker.
+\end{itemize}
+
+\subsection{Événements}
+La figure~\ref{fig:scrum} présente le cycle suivi à chaque sprint.
+\begin{itemize}
+  \item \textbf{Planification du sprint} : choix des récits du sprint avec le Product Owner et le Scrum Master, et définition de l'objectif ;
+  \item \textbf{Suivi quotidien} : court point d'avancement et d'obstacles, sous forme de journal de travail ;
+  \item \textbf{Revue de sprint} : démonstration de l'incrément au Product Owner, qui l'accepte ou demande des ajustements ;
+  \item \textbf{Rétrospective} : analyse du déroulement et ajustement du processus pour le sprint suivant.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{diagrams/uml/scrum_cycle.pdf}
+  \caption{Cycle Scrum appliqué au projet}
+  \label{fig:scrum}
+\end{figure}
+
+\subsection{Définition de \og terminé \fg{}}
+Un récit n'est considéré comme terminé que lorsque son service métier est implémenté, couvert par des tests automatisés, accessible depuis un écran de l'application, documenté, et que le pipeline d'intégration continue est au vert. Cette définition s'est appliquée de façon stricte à partir de la mise en place de l'intégration continue, décidée lors de la rétrospective du deuxième sprint.
+
+\subsection{Planification des releases et des sprints}
+Le stage, d'une durée de neuf semaines, a été découpé en un sprint de lancement d'une semaine suivi de quatre sprints de deux semaines, regroupés en deux releases (figure~\ref{fig:gantt}). Le détail de chaque sprint, de son backlog et de sa validation est présenté au chapitre~\ref{chap:realisation}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrams/architecture/gantt_sprints.tikz}}
+  \caption{Planification des releases et des sprints}
+  \label{fig:gantt}
+\end{figure}
+
+Le tableau~\ref{tab:releases} précise, pour chaque sprint, sa durée et son objectif.
+
+\begin{table}[H]
+\centering
+\caption{Releases et objectifs des sprints}
+\label{tab:releases}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}p{1.95cm} Y@{}}
+\toprule
+\textbf{Release} & \textbf{Sprint} & \textbf{Durée} & \textbf{Objectif} \\
+\midrule
+\textbf{Release 1} : socle ERP et assistant IA & Sprint 0 & 1 semaine & Cadrer le projet, constituer le backlog initial, définir l'architecture et l'environnement Docker \\
+ & Sprint 1 & 2 semaines & Livrer un ERP utilisable : authentification, catalogue, stock, partenaires, achats, ventes, tableau de bord \\
+ & Sprint 2 & 2 semaines & Intégrer l'assistant IA sous contrôle des droits, ajouter les fonctions avancées et la nouvelle interface \\
+\midrule
+\textbf{Release 2} : localisation et gestion avancée & Sprint 3 & 2 semaines & Adapter l'ERP aux PME tunisiennes : comptabilité, trésorerie, administration et sécurité \\
+ & Sprint 4 & 2 semaines & Compléter la suite : paie, modules complémentaires, rôles personnalisés, portail et paiement en ligne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Langage de modélisation}
+La modélisation s'appuie sur \textbf{UML}~\cite{uml} : diagramme de cas d'utilisation pour les besoins, diagrammes de classes et entité-association pour les données, diagrammes de séquence et d'états pour les comportements dynamiques, diagrammes de composants et de déploiement pour l'architecture. Tous les diagrammes de ce rapport ont été établis à partir du code source réel du projet.
+
+\section*{Conclusion}
+Ce premier chapitre a présenté le cadre du stage, la problématique et les solutions existantes, et justifié le choix de Scrum, avec sa planification en deux releases et cinq sprints. Le chapitre suivant formalise les besoins auxquels le système doit répondre.

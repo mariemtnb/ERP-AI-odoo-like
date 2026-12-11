@@ -17,7 +17,7 @@ import type { Product } from "@/types";
 type BasketLine = { product: Product; quantity: number };
 type Method = "cash" | "card" | "cheque";
 
-const money = (n: number) => n.toFixed(2);
+const money = (n: number) => n.toFixed(3);
 
 export default function PosPage() {
   const { t } = useI18n();
@@ -69,7 +69,7 @@ function OpenTill({ onOpened }: { onOpened: () => void }) {
         <Input
           type="number"
           min={0}
-          step="0.01"
+          step="0.001"
           value={float}
           onChange={(e) => setFloat(e.target.value)}
           style={{ marginTop: 8 }}
@@ -248,7 +248,7 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
               <input
                 type="number"
                 min={0}
-                step="0.01"
+                step="0.001"
                 value={tendered}
                 placeholder={money(total)}
                 onChange={(e) => setTendered(e.target.value)}
@@ -302,7 +302,7 @@ function CloseDialog({ session, onDone, onClose }: { session: PosSession; onDone
             <Row label={t("pos.counted")} value={`${result.closing_counted} TND`} />
             <Row
               label={t("pos.variance")}
-              value={`${(result.variance ?? 0) >= 0 ? "+" : ""}${(result.variance ?? 0).toFixed(2)} TND`}
+              value={`${(result.variance ?? 0) >= 0 ? "+" : ""}${(result.variance ?? 0).toFixed(3)} TND`}
               strong
             />
             <Button style={{ marginTop: 16, width: "100%" }} onClick={() => { onDone(); onClose(); }}>
@@ -318,7 +318,7 @@ function CloseDialog({ session, onDone, onClose }: { session: PosSession; onDone
             <input
               type="number"
               min={0}
-              step="0.01"
+              step="0.001"
               value={counted}
               onChange={(e) => setCounted(e.target.value)}
               placeholder={t("pos.countedPlaceholder")}

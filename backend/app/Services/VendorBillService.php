@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\VendorBill;
 use App\Models\VendorBillLine;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Vendor bills and their 3-way match.
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class VendorBillService
 {
-    private const TOL = 0.005;
+    private const TOL = Money::EPSILON;
 
     public static function record(
         Supplier $supplier,

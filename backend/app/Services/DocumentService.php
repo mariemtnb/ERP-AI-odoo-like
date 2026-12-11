@@ -10,6 +10,7 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Purchase order & sale lifecycles. Stock only moves through StockService,
@@ -150,7 +151,7 @@ class DocumentService
                     referenceId: $po->id,
                 );
                 $line->update(['received_qty' => round((float) $line->received_qty + $qty, 3)]);
-                $receivedValue += round($qty * (float) $line->unit_price, 2);
+                $receivedValue += round($qty * (float) $line->unit_price, Money::SCALE);
             }
 
             if ($receivedValue <= 0) {
@@ -166,7 +167,7 @@ class DocumentService
 
             // Post only the value that arrived now — Dr Inventory / Cr AP —
             // in the same transaction as the stock movement.
-            AccountingService::postPurchaseReceived($po->refresh(), $user, round($receivedValue, 2));
+            AccountingService::postPurchaseReceived($po->refresh(), $user, round($receivedValue, Money::SCALE));
 
             return $po;
         });

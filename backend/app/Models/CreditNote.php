@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class CreditNote extends Model
 {
@@ -20,7 +21,7 @@ class CreditNote extends Model
     protected function casts(): array
     {
         return [
-            'total_amount' => 'decimal:2',
+            'total_amount' => Money::CAST,
             'restocked' => 'boolean',
             'created_at' => 'datetime',
         ];

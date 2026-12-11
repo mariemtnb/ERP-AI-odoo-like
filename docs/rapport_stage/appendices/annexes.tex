@@ -1,0 +1,90 @@
+\chapter{Extraits de l'API REST}
+\label{annexe:api}
+
+\section{Principaux points d'accès}
+Toutes les routes sont préfixées par \code{/api/v1}. Le tableau~\ref{tab:api} présente un extrait des 312 routes déclarées dans \code{routes/api.php}.
+
+{\small
+\begin{longtable}{@{}p{1.5cm}p{5.6cm}p{3.6cm}p{3.4cm}@{}}
+\caption{Extrait des points d'accès de l'API}\label{tab:api}\\
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Rôle} & \textbf{Accès}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Rôle} & \textbf{Accès}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+POST & \mn{auth/login} & Connexion & Public, 10/min \\
+POST & \mn{auth/refresh} & Rotation des jetons & Public, 30/min \\
+POST & \mn{auth/forgot-password} & Mot de passe oublié & Public, 5/min \\
+GET & \mn{auth/me} & Profil courant & Authentifié \\
+GET & \mn{products} & Liste paginée et filtrée & Authentifié \\
+POST & \mn{products} & Création de produit & Admin, manager \\
+POST & \mn{stock/movements} & Mouvement manuel & Admin, manager \\
+POST & \mn{warehouses/transfer} & Transfert inter-entrepôts & Admin, manager \\
+GET & \mn{customers/\{id\}/history} & Historique client & Authentifié \\
+POST & \mn{purchases/\{id\}/confirm} & Confirmation (seuil) & Admin, manager \\
+POST & \mn{purchases/\{id\}/approve} & Approbation & Admin \\
+POST & \mn{purchases/\{id\}/receive} & Réception totale ou partielle & Admin, manager \\
+POST & \mn{vendor-bills} & Facture fournisseur & Admin, manager + drapeau \\
+POST & \mn{sales} & Création de vente & Authentifié \\
+POST & \mn{sales/\{id\}/confirm} & Confirmation (stock + écriture) & Authentifié \\
+GET/POST & \mn{sales/\{id\}/invoice} & Facture PDF & Authentifié \\
+POST & \mn{sales/\{id\}/email} & Envoi + lien portail & Authentifié, 20/min \\
+POST & \mn{pos/orders} & Encaissement PDV & Authentifié \\
+GET & \mn{portal/sales/\{token\}} & Document public & Public, 60/min \\
+POST & \mn{portal/pay/\{payToken\}/confirm} & Confirmation de paiement & Public, 20/min \\
+POST & \mn{instruments/\{id\}/deposit} & Remise à l'encaissement & Admin, manager \\
+POST & \mn{instruments/\{id\}/bounce} & Impayé & Admin, manager \\
+POST & \mn{reconciliation/\dots} & Rapprochement bancaire & Admin, manager \\
+GET & \mn{reports/vat} & Déclaration de TVA & Authentifié \\
+POST & \mn{agent/chat} & Message ou approbation & Authentifié, 30/min \\
+POST & \mn{agent/chat/stream} & Réponse diffusée en continu & Authentifié, 30/min \\
+GET & \mn{agent/conversations} & Conversations & Authentifié \\
+GET & \mn{audit} & Piste d'audit & Admin \\
+POST & \mn{roles} & Rôle personnalisé & Super admin \\
+\end{longtable}
+}
+
+\section{Outils de l'agent}
+Le tableau~\ref{tab:outils} liste les cinquante outils mis à la disposition de l'agent, répartis entre outils de lecture et outils d'écriture soumis à approbation.
+
+\begin{table}[H]
+\centering
+\caption{Outils de l'agent conversationnel}
+\label{tab:outils}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.4cm} Y@{}}
+\toprule
+\textbf{Type} & \textbf{Outils} \\
+\midrule
+Lecture (31) & search\_product, get\_low\_stock\_products, search\_customer, search\_supplier, get\_customer\_history, get\_dashboard\_statistics, get\_sales\_report, get\_sales\_forecast, get\_warehouse\_stock, search\_leads, get\_trial\_balance, get\_income\_statement, list\_journal\_entries, list\_outstanding\_instruments, get\_instrument, get\_instrument\_summary, list\_bounced\_instruments, list\_overdue\_installments, list\_installment\_plans, get\_customer\_credit, list\_unreconciled\_bank\_transactions, suggest\_bank\_match, get\_reconciliation\_report, list\_bank\_accounts, explain\_journal\_entry, get\_localization\_settings, get\_profit\_summary, get\_best\_products, search\_documents, get\_stock\_report, list\_recent\_sales \\
+\rowcolor{rowgray}
+Écriture (19, avec approbation) & create\_customer, update\_customer, create\_supplier, create\_product, update\_stock, create\_purchase\_order, create\_sale, confirm\_sale, transfer\_stock, create\_lead, generate\_invoice, create\_installment\_plan, register\_instrument, deposit\_instrument, clear\_instrument, bounce\_instrument, record\_payment, settle\_installment, reconcile\_bank\_transaction \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\chapter{Installation et exécution}
+\label{annexe:install}
+
+\section{Environnement de développement}
+L'ensemble du système se lance avec Docker Compose. Les étapes sont les suivantes :
+\begin{enumerate}
+  \item copier le fichier d'exemple des variables d'environnement et y renseigner les secrets (clé d'application, secret JWT, mot de passe de la base) ;
+  \item construire et démarrer les cinq conteneurs (base de données, backend, service IA, Ollama, frontend) ; le backend applique automatiquement les migrations à son démarrage ;
+  \item lors de la première installation seulement, télécharger le modèle \qwen{14b} dans le conteneur Ollama ;
+  \item charger les données de démonstration fournies par le projet (comptes de test, puis jeu de données couvrant tous les modules) ;
+  \item ouvrir l'interface sur le port 5173 ; l'état du service IA est consultable sur le port 8001.
+\end{enumerate}
+Les scripts d'installation et de lancement fournis à la racine du dépôt automatisent ces étapes sur une machine neuve. La suite de tests du backend s'exécute dans le conteneur du backend.
+
+\section{Déploiement de production}
+Le fichier de composition de production construit une image FrankenPHP pour le backend et une image nginx pour l'interface compilée. Seul nginx expose un port (8080) : il sert l'interface et relaie les appels à l'API vers le backend, si bien que les deux partagent la même origine. La base de données, Ollama et le service IA ne sont accessibles que depuis le réseau interne.
+
+\section{Configuration du service IA}
+Les paramètres du modèle sont réglables par variables d'environnement : nom du modèle, taille de la fenêtre de contexte (16\,384 jetons par défaut) et durée de maintien du modèle en mémoire (deux heures par défaut). Le conteneur Ollama active l'attention optimisée et le cache clé-valeur sur 8~bits. Sur une machine disposant d'une carte graphique plus puissante, le modèle peut être remplacé par \qwen{32b} sans modification du code.
+

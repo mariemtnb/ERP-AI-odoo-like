@@ -3,7 +3,7 @@
  * Prototype's hand-rolled IntersectionObserver/scroll/raf layer rebuilt on
  * GSAP + ScrollTrigger + Lenis; canvas core rebuilt in R3F (NeuralCore).
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -282,13 +282,13 @@ export default function LandingPage() {
         <h1>
           <span className="reveal-line">
             {t("land.heroLine1").split(" ").map((w, i) => (
-              <span key={i} className="reveal-word">{w}{" "}</span>
+              <Fragment key={i}><span className="reveal-word">{w}</span>{" "}</Fragment>
             ))}
           </span>
           <br />
           <span className="reveal-line">
             {t("land.heroLine2").split(" ").map((w, i) => (
-              <span key={i} className="reveal-word grad">{w}{" "}</span>
+              <Fragment key={i}><span className="reveal-word grad">{w}</span>{" "}</Fragment>
             ))}
           </span>
         </h1>

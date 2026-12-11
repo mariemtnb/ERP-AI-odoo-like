@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 /** One debit-or-credit leg of a journal entry. */
 class JournalEntryLine extends Model
@@ -16,7 +17,7 @@ class JournalEntryLine extends Model
 
     protected function casts(): array
     {
-        return ['debit' => 'decimal:2', 'credit' => 'decimal:2'];
+        return ['debit' => Money::CAST, 'credit' => Money::CAST];
     }
 
     public function entry(): BelongsTo

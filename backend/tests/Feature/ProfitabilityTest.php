@@ -60,6 +60,23 @@ class ProfitabilityTest extends TestCase
         $this->assertEqualsWithDelta(40, $summary['gross_margin_pct'], 0.1);
     }
 
+    public function test_operating_expenses_exclude_cost_of_goods_so_net_is_gross_minus_operating(): void
+    {
+        // Revenue 100, COGS 60, gross 40; then 15 of rent (an operating cost).
+        $this->sell('A', 6, 10, 10);
+        \App\Services\AccountingService::post([
+            ['account' => '6000', 'debit' => 15],
+            ['account' => \App\Models\Account::CASH, 'credit' => 15],
+        ], $this->manager, 'rent');
+
+        $s = ProfitabilityService::summary();
+
+        $this->assertEqualsWithDelta(15, $s['operating_expenses'], 0.001);
+        $this->assertEqualsWithDelta(75, $s['total_expenses'], 0.001);   // 60 COGS + 15
+        $this->assertEqualsWithDelta(25, $s['net_profit'], 0.001);
+        $this->assertEqualsWithDelta($s['gross_profit'] - $s['operating_expenses'], $s['net_profit'], 0.001);
+    }
+
     public function test_best_products_are_ranked_by_margin(): void
     {
         // A: 10 units × (10−6) = 40 margin.

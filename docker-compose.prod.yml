@@ -28,6 +28,13 @@ services:
 
   ollama:
     image: ollama/ollama:latest
+    environment:
+      # Flash attention + an 8-bit KV cache halve the cache's VRAM, which is
+      # what lets the agent use a 16k context on a 12 GB card. Keep the model
+      # loaded between questions instead of reloading it (~1 min each time).
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: q8_0
+      OLLAMA_KEEP_ALIVE: 2h
     dns:
       - 8.8.8.8
       - 1.1.1.1

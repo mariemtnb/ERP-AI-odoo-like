@@ -274,7 +274,7 @@ export default function DocumentsPage({
                 <Td>
                   <Badge tone={statusTone[d.status]}>{statusLabel(d.status)}</Badge>
                 </Td>
-                <Td className="text-right">{Number(d.total_amount).toFixed(2)}</Td>
+                <Td className="text-right">{Number(d.total_amount).toFixed(3)}</Td>
                 <Td className="text-xs text-text-2">{d.created_by_email}</Td>
               </tr>
             ))}
@@ -341,7 +341,7 @@ export default function DocumentsPage({
                 <Input
                   aria-label="line-price"
                   type="number"
-                  step="0.01"
+                  step="0.001"
                   min="0"
                   value={line.unit_price}
                   onChange={(e) => setLine(i, "unit_price", e.target.value)}
@@ -373,7 +373,7 @@ export default function DocumentsPage({
           </div>
 
           <p className="text-right text-sm text-text-2">
-            {t("common.total")}: <span className="font-semibold">{total.toFixed(2)}</span>
+            {t("common.total")}: <span className="font-semibold">{total.toFixed(3)}</span>
           </p>
           {error && <p className="break-all text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={createMutation.isPending}>
@@ -417,14 +417,14 @@ export default function DocumentsPage({
                       {l.product_name}
                     </Td>
                     <Td className="text-right">{Number(l.quantity)}</Td>
-                    <Td className="text-right">{Number(l.unit_price).toFixed(2)}</Td>
-                    <Td className="text-right">{Number(l.subtotal).toFixed(2)}</Td>
+                    <Td className="text-right">{Number(l.unit_price).toFixed(3)}</Td>
+                    <Td className="text-right">{Number(l.subtotal).toFixed(3)}</Td>
                   </tr>
                 ))}
               </TBody>
             </Table>
             <p className="text-right font-semibold">
-              {t("common.total")}: {Number(viewDoc.total_amount).toFixed(2)}
+              {t("common.total")}: {Number(viewDoc.total_amount).toFixed(3)}
             </p>
             {actionError && <p className="text-sm text-danger">{actionError}</p>}
             {portalLink && (

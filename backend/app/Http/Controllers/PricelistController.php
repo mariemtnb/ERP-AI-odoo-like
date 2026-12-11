@@ -10,6 +10,7 @@ use App\Services\PricingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Support\Money;
 
 /** Pricelists, their rules, and live price resolution. */
 class PricelistController extends Controller
@@ -112,7 +113,7 @@ class PricelistController extends Controller
         return response()->json([
             'product' => $product->id,
             'base_price' => (string) $product->sale_price,
-            'unit_price' => number_format($price, 2, '.', ''),
+            'unit_price' => number_format($price, Money::SCALE, '.', ''),
             'pricelist' => PricingService::pricelistFor($customer)?->name,
         ]);
     }

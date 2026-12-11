@@ -45,7 +45,7 @@ class AssetTest extends TestCase
         AssetService::depreciate($a, '2026-02-15', $this->manager);
         $a->refresh();
 
-        $this->assertEquals('1000.00', $a->accumulated_depreciation);
+        $this->assertEquals('1000.000', $a->accumulated_depreciation);
         $this->assertEquals(11000.0, $a->bookValue());
         $this->assertDatabaseHas('depreciation_entries', ['fixed_asset_id' => $a->id, 'amount' => 1000]);
     }
@@ -104,7 +104,7 @@ class AssetTest extends TestCase
         $asset = FixedAsset::latest('id')->first();
         $this->actingAs($this->manager, 'api')
             ->postJson("/api/v1/assets/{$asset->id}/depreciate", ['period' => '2026-02-01'])
-            ->assertCreated()->assertJsonPath('accumulated_depreciation', '100.00');
+            ->assertCreated()->assertJsonPath('accumulated_depreciation', '100.000');
 
         $employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         $this->actingAs($employee, 'api')

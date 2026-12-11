@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class RfqBid extends Model
 {
@@ -23,7 +24,7 @@ class RfqBid extends Model
 
     protected function casts(): array
     {
-        return ['total_amount' => 'decimal:2', 'created_at' => 'datetime'];
+        return ['total_amount' => Money::CAST, 'created_at' => 'datetime'];
     }
 
     public function rfq(): BelongsTo

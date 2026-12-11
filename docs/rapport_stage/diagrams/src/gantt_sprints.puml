@@ -1,0 +1,24 @@
+@startgantt gantt_sprints
+skinparam backgroundColor white
+skinparam defaultFontName "Helvetica"
+language fr
+printscale weekly
+Project starts 2026-06-29
+saturday are closed
+sunday are closed
+
+-- Release 1 : socle ERP et assistant IA --
+[Sprint 0 : lancement] as [S0] lasts 5 days and is colored in #A7F3D0/#047857
+[Sprint 1 : socle de gestion] as [S1] lasts 10 days and is colored in #6EE7B7/#047857
+[S1] starts at [S0]'s end
+[Sprint 2 : assistant IA et fonctions avancées] as [S2] lasts 10 days and is colored in #34D399/#047857
+[S2] starts at [S1]'s end
+[Release 1] happens at [S2]'s end
+
+-- Release 2 : localisation et gestion avancée --
+[Sprint 3 : comptabilité, trésorerie, administration] as [S3] lasts 10 days and is colored in #10B981/#047857
+[S3] starts at [S2]'s end
+[Sprint 4 : paie, modules complémentaires, portail] as [S4] lasts 10 days and is colored in #059669/#064E3B
+[S4] starts at [S3]'s end
+[Release 2] happens at [S4]'s end
+@endgantt

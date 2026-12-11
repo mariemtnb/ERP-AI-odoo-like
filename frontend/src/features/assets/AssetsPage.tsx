@@ -13,7 +13,7 @@ import {
 } from "@/api/assets";
 import { useI18n } from "@/lib/i18n";
 
-const money = (n: string | number) => Number(n).toFixed(2);
+const money = (n: string | number) => Number(n).toFixed(3);
 
 export default function AssetsPage() {
   const { t } = useI18n();
@@ -119,8 +119,8 @@ function AddAsset({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
       <Field label={t("field.name")}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ast.namePlaceholder")} /></Field>
       <Field label={t("ast.category")}><Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("ast.categoryPlaceholder")} /></Field>
       <Field label={t("ast.acquired")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-      <Field label={t("ast.costLabel")}><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
-      <Field label={t("ast.salvage")}><Input type="number" min={0} step="0.01" value={salvage} onChange={(e) => setSalvage(e.target.value)} /></Field>
+      <Field label={t("ast.costLabel")}><Input type="number" min={0} step="0.001" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+      <Field label={t("ast.salvage")}><Input type="number" min={0} step="0.001" value={salvage} onChange={(e) => setSalvage(e.target.value)} /></Field>
       <Field label={t("ast.life")}><Input type="number" min={1} value={life} onChange={(e) => setLife(e.target.value)} /></Field>
       <div style={{ display: "flex", gap: 8 }}>
         <Button variant="outline" onClick={onCancel}>{t("common.cancel")}</Button>

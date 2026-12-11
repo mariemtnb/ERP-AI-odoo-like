@@ -14,6 +14,7 @@ use App\Support\DrfPagination;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Support\Money;
 
 /** Chart of accounts, journal, and the two core financial statements. */
 class AccountingController extends Controller
@@ -150,7 +151,7 @@ class AccountingController extends Controller
                 'status' => $source->status ?? null,
             ] : null,
             'lines' => $lines,
-            'balanced' => abs($entry->lines->sum('debit') - $entry->lines->sum('credit')) < 0.005,
+            'balanced' => abs($entry->lines->sum('debit') - $entry->lines->sum('credit')) < Money::EPSILON,
         ]);
     }
 

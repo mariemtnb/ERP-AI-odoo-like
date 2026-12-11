@@ -36,12 +36,12 @@
         <td>{{ $r['category'] }}</td>
         <td class="r @if($r['low']) low @endif">{{ $r['quantity'] }}</td>
         <td class="r">{{ $r['min_level'] }}</td>
-        <td class="r">{{ number_format($r['value'], 2) }}</td>
+        <td class="r">{{ number_format($r['value'], 3) }}</td>
       </tr>
       @endforeach
     </tbody>
   </table>
-  <p class="totals">{{ $count }} products · Total stock value: <strong>{{ number_format($total, 2) }}</strong></p>
+  <p class="totals">{{ $count }} products · Total stock value: <strong>{{ number_format($total, 3) }}</strong></p>
   @else
   <table>
     <thead>
@@ -54,12 +54,12 @@
         <td>{{ $r['date'] }}</td>
         <td>{{ $r['customer'] }}</td>
         <td>{{ $r['status'] }}</td>
-        <td class="r">{{ number_format($r['total'], 2) }}</td>
+        <td class="r">{{ number_format($r['total'], 3) }}</td>
       </tr>
       @endforeach
     </tbody>
   </table>
-  <p class="totals">{{ $count }} documents · Total: <strong>{{ number_format($total, 2) }}</strong></p>
+  <p class="totals">{{ $count }} documents · Total: <strong>{{ number_format($total, 3) }}</strong></p>
   @endif
 </body>
 </html>

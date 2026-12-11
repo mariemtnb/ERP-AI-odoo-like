@@ -9,6 +9,7 @@ use App\Models\ExpenseClaim;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use Carbon\Carbon;
+use App\Support\Money;
 
 /**
  * HR workflows: attendance clock in/out, leave requests with an approval
@@ -48,9 +49,7 @@ class HrService
         $out = $time ?? now()->format('H:i:s');
         $record->check_out = $out;
         $record->hours = round(
-            Carbon::parse($record->check_in)->floatDiffInHours(Carbon::parse($out)),
-            2
-        );
+            Carbon::parse($record->check_in)->floatDiffInHours(Carbon::parse($out)), Money::SCALE);
         $record->save();
 
         return $record;
@@ -130,7 +129,7 @@ class HrService
             'employee_id' => $employee->id,
             'claim_date' => $date,
             'category' => $category,
-            'amount' => round($amount, 2),
+            'amount' => round($amount, Money::SCALE),
             'description' => $description,
         ]);
     }

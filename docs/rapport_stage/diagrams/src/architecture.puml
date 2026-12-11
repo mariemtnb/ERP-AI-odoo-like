@@ -1,0 +1,38 @@
+@startuml architecture
+!include _style.iuml
+skinparam defaultFontSize 19
+skinparam ArrowFontSize 16
+skinparam componentFontSize 19
+skinparam packageFontSize 17
+skinparam actorFontSize 18
+skinparam nodesep 30
+skinparam ranksep 45
+
+actor "Utilisateur" as user
+actor "Client final" as cust
+
+cloud "Paiement\nKonnect · Flouci" as pay
+package "Navigateur" {
+  component "SPA React + TypeScript" as spa
+}
+cloud "Serveur SMTP" as smtp
+
+package "Serveur applicatif (Docker)" {
+  component "Service IA\nFastAPI + LangGraph" as ai
+  component "API REST Laravel\nJWT · RBAC · audit" as api
+  component "Ollama\nqwen3:14b local" as llm
+  database "PostgreSQL 16\n106 tables" as db
+}
+
+user -down-> spa : HTTP (TLS à prévoir)
+cust -down-> spa : portail
+pay -[hidden]right- spa
+spa -[hidden]right- smtp
+spa -down-> api : REST / JWT
+api -up-> pay : paiement
+api -up-> smtp : courriels
+api -left-> ai : conversation
+ai -right-> api : outils (API)
+ai -down-> llm : inférence
+api -down-> db : transactions
+@enduml

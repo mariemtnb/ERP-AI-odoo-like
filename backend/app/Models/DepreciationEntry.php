@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class DepreciationEntry extends Model
 {
@@ -17,8 +18,8 @@ class DepreciationEntry extends Model
     {
         return [
             'period' => 'date:Y-m-d',
-            'amount' => 'decimal:2',
-            'book_value_after' => 'decimal:2',
+            'amount' => Money::CAST,
+            'book_value_after' => Money::CAST,
             'created_at' => 'datetime',
         ];
     }

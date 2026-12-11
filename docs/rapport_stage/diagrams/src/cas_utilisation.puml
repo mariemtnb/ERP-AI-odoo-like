@@ -1,0 +1,39 @@
+@startuml cas_utilisation
+!include _style.iuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam defaultFontSize 19
+skinparam usecaseFontSize 19
+skinparam actorFontSize 19
+actor "Employé" as emp
+actor "Manager" as man
+actor "Agent IA" as ai <<secondaire>>
+man -|> emp
+rectangle "Intelligent ERP : opérations" {
+  usecase "S'authentifier\n(JWT, verrouillage)" as UC1
+  usecase "Gérer son profil\net mot de passe" as UC2
+  usecase "Consulter le tableau de bord\net les notifications" as UC3
+  usecase "Créer clients, ventes,\nprospects CRM" as UC4
+  usecase "Dialoguer avec\nl'assistant IA" as UC5
+  usecase "Approuver une action\nproposée par l'agent" as UC6
+  usecase "Gérer catalogue, stock,\nentrepôts, lots" as UC7
+  usecase "Gérer achats, réceptions,\nappels d'offres, factures fournisseurs" as UC8
+  usecase "Gérer PDV, retours, tarifs,\nabonnements, expéditions" as UC9
+  usecase "Gérer trésorerie : chèques,\ntraites, échéanciers, banque" as UC10
+  usecase "Gérer paie, RH,\nimmobilisations, projets" as UC11
+  usecase "Consulter rapports,\nTVA, rentabilité, BI" as UC12
+}
+emp --> UC1
+emp --> UC2
+emp --> UC3
+emp --> UC4
+emp --> UC5
+UC6 .> UC5 : <<extend>>
+man --> UC7
+man --> UC8
+man --> UC9
+man --> UC10
+man --> UC11
+man --> UC12
+UC5 --> ai
+@enduml

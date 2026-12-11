@@ -1,0 +1,33 @@
+@startuml seq_agent
+!include _style.iuml
+autonumber
+actor Utilisateur as U
+participant "Interface\n(React)" as F
+participant "Laravel" as L
+participant "Service IA" as AI
+participant "Agent\nLangGraph" as G
+participant "Ollama" as LLM
+participant "API REST" as API
+
+U -> F : « Crée une vente de 3 claviers pour Ben Salah »
+F -> L : POST /agent/chat/stream {message} (JWT)
+L -> L : enregistre Message(role=user)
+L --> F : événement start {conversation_id}
+L -> AI : POST /chat/stream (JWT utilisateur)
+AI -> G : stream(thread_id)
+G -> LLM : prompt en cache + message
+LLM --> G : appel d'outil search_customer
+AI --> L : événement tool
+L --> F : événement tool → « Recherche de clients »
+G -> API : GET /customers?search=Ben Salah (JWT)
+API --> G : résultat (RBAC appliqué)
+G -> LLM : résultat de l'outil
+LLM --> G : appel d'outil create_sale(...)
+G -> G : interrupt({action, details})
+G --> AI : graphe en pause
+AI --> L : événement done {confirmation_required}
+L -> L : Message(pending_action)
+L --> F : événement final → carte de confirmation
+F --> U : action décrite en langage clair
+
+@enduml

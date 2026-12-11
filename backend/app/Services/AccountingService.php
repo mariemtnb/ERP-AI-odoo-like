@@ -11,6 +11,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Double-entry bookkeeping.
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 class AccountingService
 {
     /** Tolerance for float comparison on 2-decimal money. */
-    private const EPSILON = 0.005;
+    private const EPSILON = Money::EPSILON;
 
     /**
      * Create a balanced journal entry.
@@ -58,8 +59,8 @@ class AccountingService
         if (abs($debit - $credit) > self::EPSILON) {
             throw new UnbalancedEntry(sprintf(
                 'Entry does not balance: debit %s vs credit %s.',
-                number_format($debit, 2, '.', ''),
-                number_format($credit, 2, '.', '')
+                number_format($debit, Money::SCALE, '.', ''),
+                number_format($credit, Money::SCALE, '.', '')
             ));
         }
         if ($debit <= 0) {
@@ -88,8 +89,8 @@ class AccountingService
                     'journal_entry_id' => $entry->id,
                     'account_id' => $accountId,
                     'label' => $line['label'] ?? '',
-                    'debit' => round((float) ($line['debit'] ?? 0), 2),
-                    'credit' => round((float) ($line['credit'] ?? 0), 2),
+                    'debit' => round((float) ($line['debit'] ?? 0), Money::SCALE),
+                    'credit' => round((float) ($line['credit'] ?? 0), Money::SCALE),
                 ]);
             }
 
@@ -104,7 +105,7 @@ class AccountingService
      */
     public static function postSaleConfirmed(Sale $sale, User $user): ?JournalEntry
     {
-        $revenue = round((float) $sale->total_amount, 2);
+        $revenue = round((float) $sale->total_amount, Money::SCALE);
         if ($revenue <= 0) {
             return null;
         }
@@ -116,7 +117,7 @@ class AccountingService
             $cogs += (float) $line->quantity * ($line->product
                 ? InventoryValuationService::unitCost($line->product) : 0.0);
         }
-        $cogs = round($cogs, 2);
+        $cogs = round($cogs, Money::SCALE);
 
         $lines = [
             ['account' => Account::RECEIVABLE, 'debit' => $revenue, 'label' => "Sale {$sale->number}"],
@@ -145,7 +146,7 @@ class AccountingService
      */
     public static function postPosSale(\App\Models\PosOrder $order, User $user): ?JournalEntry
     {
-        $revenue = round((float) $order->total_amount, 2);
+        $revenue = round((float) $order->total_amount, Money::SCALE);
         if ($revenue <= 0) {
             return null;
         }
@@ -155,7 +156,7 @@ class AccountingService
             $cogs += (float) $line->quantity * ($line->product
                 ? InventoryValuationService::unitCost($line->product) : 0.0);
         }
-        $cogs = round($cogs, 2);
+        $cogs = round($cogs, Money::SCALE);
 
         $lines = [
             ['account' => Account::CASH, 'debit' => $revenue, 'label' => "POS {$order->number}"],
@@ -183,7 +184,7 @@ class AccountingService
     public static function postPurchaseReceived(PurchaseOrder $po, User $user, ?float $amount = null): ?JournalEntry
     {
         // Post the value received now (partial receipts), or the whole order.
-        $total = round($amount ?? (float) $po->total_amount, 2);
+        $total = round($amount ?? (float) $po->total_amount, Money::SCALE);
         if ($total <= 0) {
             return null;
         }
@@ -261,9 +262,9 @@ class AccountingService
                 'code' => $r->code,
                 'name' => $r->name,
                 'type' => $r->type,
-                'debit' => round($debit, 2),
-                'credit' => round($credit, 2),
-                'balance' => round($debitNormal ? $debit - $credit : $credit - $debit, 2),
+                'debit' => round($debit, Money::SCALE),
+                'credit' => round($credit, Money::SCALE),
+                'balance' => round($debitNormal ? $debit - $credit : $credit - $debit, Money::SCALE),
             ];
         })->values()->all();
 
@@ -272,8 +273,8 @@ class AccountingService
             'date_from' => $from,
             'date_to' => $to,
             'rows' => $out,
-            'total_debit' => round(array_sum(array_column($out, 'debit')), 2),
-            'total_credit' => round(array_sum(array_column($out, 'credit')), 2),
+            'total_debit' => round(array_sum(array_column($out, 'debit')), Money::SCALE),
+            'total_credit' => round(array_sum(array_column($out, 'credit')), Money::SCALE),
         ];
     }
 
@@ -283,8 +284,8 @@ class AccountingService
         $tb = self::trialBalance($from, $to);
         $income = array_values(array_filter($tb['rows'], fn ($r) => $r['type'] === Account::TYPE_INCOME));
         $expense = array_values(array_filter($tb['rows'], fn ($r) => $r['type'] === Account::TYPE_EXPENSE));
-        $totalIncome = round(array_sum(array_column($income, 'balance')), 2);
-        $totalExpense = round(array_sum(array_column($expense, 'balance')), 2);
+        $totalIncome = round(array_sum(array_column($income, 'balance')), Money::SCALE);
+        $totalExpense = round(array_sum(array_column($expense, 'balance')), Money::SCALE);
 
         return [
             'title' => 'Income statement',
@@ -294,7 +295,7 @@ class AccountingService
             'expenses' => $expense,
             'total_income' => $totalIncome,
             'total_expenses' => $totalExpense,
-            'net_profit' => round($totalIncome - $totalExpense, 2),
+            'net_profit' => round($totalIncome - $totalExpense, Money::SCALE),
         ];
     }
 }

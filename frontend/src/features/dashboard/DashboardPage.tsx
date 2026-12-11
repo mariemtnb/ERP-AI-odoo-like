@@ -51,6 +51,9 @@ function greetingKey() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  // Treasury figures and purchase orders are manager-level (see the rights
+  // matrix); the API refuses them to employees, so the UI does not offer them.
+  const canManage = user?.role === "admin" || user?.role === "manager" || user?.role === "super_admin";
   const { t } = useI18n();
   const navigate = useNavigate();
   const range = useMemo(monthRange, []);
@@ -70,12 +73,13 @@ export default function DashboardPage() {
   const firstName = user?.first_name || (user?.email?.split("@")[0] ?? "there");
 
   // headline insight, derived from the most urgent real signal
+  const reorderHint = canManage ? "Consider a purchase order" : "Let a manager know so they can reorder";
   const risk = forecast?.stockout_risk?.[0];
   const low = data?.low_stock?.[0];
   const insight = risk
-    ? `${risk.name} is selling ~${risk.daily_consumption}/day and will run out in about ${risk.days_until_stockout} days. Consider a purchase order to avoid a stockout.`
+    ? `${risk.name} is selling ~${risk.daily_consumption}/day and will run out in about ${risk.days_until_stockout} days. ${reorderHint} to avoid a stockout.`
     : low
-      ? `${low.name} is low on stock (${Number(low.quantity_in_stock)}/${Number(low.min_stock_level)}). Consider a purchase order to restock before it runs out.`
+      ? `${low.name} is low on stock (${Number(low.quantity_in_stock)}/${Number(low.min_stock_level)}). ${reorderHint} before it runs out.`
       : "Everything looks healthy right now — no stockouts on the horizon and stock is above minimums.";
 
   return (
@@ -98,7 +102,7 @@ export default function DashboardPage() {
               return (
                 <KpiCard
                   label={t("dash.revenue")}
-                  value={Math.round(data.revenue).toLocaleString("en-US")}
+                  value={data.revenue.toLocaleString("fr-TN", { maximumFractionDigits: 3 })}
                   unit="TND"
                   delta={d}
                   spark={revenueSeries.length >= 2 ? revenueSeries : microSeries(data.revenue, d >= 0)}
@@ -120,14 +124,23 @@ export default function DashboardPage() {
             {(() => {
               const d = pctDelta(data.purchases_amount, prevData?.purchases_amount ?? 0);
               return (
-                <KpiCard label={t("dash.purchases")} value={Math.round(data.purchases_amount).toLocaleString("en-US")} unit="TND" delta={d} spark={microSeries(data.purchases_amount, d >= 0)} />
+                <KpiCard label={t("dash.purchases")} value={data.purchases_amount.toLocaleString("fr-TN", { maximumFractionDigits: 3 })} unit="TND" delta={d} spark={microSeries(data.purchases_amount, d >= 0)} />
               );
             })()}
           </>
         )}
       </div>
 
-      <TreasuryCards />
+      {data?.revenue_breakdown && (
+        <p className="mb-4" style={{ marginTop: -8, fontSize: 12, color: "var(--text-muted)" }}>
+          {t("dash.revenueBreakdown")
+            .replace("{sales}", data.revenue_breakdown.sales.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
+            .replace("{pos}", data.revenue_breakdown.pos.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
+            .replace("{returns}", data.revenue_breakdown.returns.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))}
+        </p>
+      )}
+
+      {canManage && <TreasuryCards />}
 
       {/* Revenue trend + AI insight */}
       <div className="mb-5 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
@@ -136,7 +149,7 @@ export default function DashboardPage() {
             <div>
               <span className="eyebrow">{t("dash.revenueTrend")}</span>
               <div className="tnum" style={{ font: "600 26px/1 var(--font-sans)", letterSpacing: "-0.03em", color: "var(--text-strong)", marginTop: 8 }}>
-                {Math.round(data?.revenue ?? 0).toLocaleString("en-US")}{" "}
+                {(data?.revenue ?? 0).toLocaleString("fr-TN", { maximumFractionDigits: 3 })}{" "}
                 <span style={{ font: "500 14px/1 var(--font-sans)", color: "var(--text-muted)" }}>TND</span>
               </div>
             </div>
@@ -169,9 +182,11 @@ export default function DashboardPage() {
             </div>
             <p style={{ margin: 0, font: "400 14px/1.55 var(--font-sans)", color: "var(--text-body)" }}>{insight}</p>
             <div className="mt-auto flex gap-2">
-              <Button variant="primary" size="sm" icon={<Check size={14} />} onClick={() => navigate("/purchases")}>
-                {t("dash.draftPO")}
-              </Button>
+              {canManage && (
+                <Button variant="primary" size="sm" icon={<Check size={14} />} onClick={() => navigate("/purchases")}>
+                  {t("dash.draftPO")}
+                </Button>
+              )}
               <Button variant="ghost" size="sm">{t("dash.dismiss")}</Button>
             </div>
           </div>

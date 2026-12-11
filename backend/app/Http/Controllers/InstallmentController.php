@@ -12,6 +12,7 @@ use App\Services\PaymentService;
 use App\Support\DrfPagination;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Support\Money;
 
 /** Installment plans — "khlas bel taqsit" — and their settlement. */
 class InstallmentController extends Controller
@@ -70,7 +71,7 @@ class InstallmentController extends Controller
         if (! empty($data['installments'])) {
             $scheduled = array_sum(array_map(fn ($i) => (float) $i['amount'], $data['installments']));
             $financed = (float) $data['total_amount'] - (float) ($data['down_payment'] ?? 0);
-            if (abs($scheduled - $financed) > 0.005) {
+            if (abs($scheduled - $financed) > Money::EPSILON) {
                 return response()->json([
                     'detail' => sprintf(
                         'The schedule totals %s but %s is being financed.',

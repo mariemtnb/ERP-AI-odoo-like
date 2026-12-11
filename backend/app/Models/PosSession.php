@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class PosSession extends Model
 {
@@ -24,9 +25,9 @@ class PosSession extends Model
     protected function casts(): array
     {
         return [
-            'opening_float' => 'decimal:2',
-            'expected_cash' => 'decimal:2',
-            'closing_counted' => 'decimal:2',
+            'opening_float' => Money::CAST,
+            'expected_cash' => Money::CAST,
+            'closing_counted' => Money::CAST,
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
@@ -54,7 +55,7 @@ class PosSession extends Model
             return null;
         }
 
-        return round((float) $this->closing_counted - (float) $this->expected_cash, 2);
+        return round((float) $this->closing_counted - (float) $this->expected_cash, Money::SCALE);
     }
 
     public function toApi(): array

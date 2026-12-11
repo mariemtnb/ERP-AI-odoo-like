@@ -28,7 +28,7 @@ export const t = {
 } as const;
 
 // Plain-language title for each write action.
-const TITLES: Record<string, Record<Lang, string>> = {
+export const TITLES: Record<string, Record<Lang, string>> = {
   create_customer: { ar: "إضافة زبون جديد", fr: "Ajouter un nouveau client", en: "Add a new customer" },
   update_customer: { ar: "تعديل بيانات زبون", fr: "Modifier un client", en: "Update a customer" },
   create_supplier: { ar: "إضافة مورّد جديد", fr: "Ajouter un nouveau fournisseur", en: "Add a new supplier" },
@@ -45,7 +45,7 @@ const TITLES: Record<string, Record<Lang, string>> = {
   clear_instrument: { ar: "تحصيل شيك", fr: "Encaisser un chèque", en: "Mark a cheque as cleared" },
   bounce_instrument: { ar: "تسجيل شيك بدون رصيد", fr: "Enregistrer un chèque impayé", en: "Mark a cheque as bounced" },
   record_payment: { ar: "تسجيل دفعة", fr: "Enregistrer un paiement", en: "Record a payment" },
-  create_installment_plan: { ar: "إنشاء تقسيط (خلاص بالتقسيط)", fr: "Créer un paiement par facilités", en: "Set up an instalment plan" },
+  create_installment_plan: { ar: "إنشاء خطة تقسيط", fr: "Créer un paiement par facilités", en: "Set up an instalment plan" },
   settle_installment: { ar: "تسديد قسط", fr: "Régler une échéance", en: "Settle an instalment" },
   reconcile_bank_transaction: { ar: "تسوية حركة بنكية", fr: "Rapprocher une opération bancaire", en: "Reconcile a bank line" },
 };
@@ -91,7 +91,7 @@ function label(key: string, lang: Lang): string {
 }
 
 function formatValue(key: string, value: unknown, lang: Lang): string {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") return "-";
   if (key === "lines" && Array.isArray(value)) {
     return value
       .map((l: any) => `${l.quantity} × ${productWord[lang]} #${l.product} @ ${l.unit_price} ${eachWord[lang]}`)

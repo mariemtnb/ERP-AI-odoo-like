@@ -8,6 +8,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Recurring billing. A subscription carries a next-invoice date; running
@@ -36,7 +37,7 @@ class SubscriptionService
             'number' => DocumentService::nextNumber('SUB', Subscription::class),
             'customer_id' => $customerId,
             'description' => $description,
-            'amount' => round($amount, 2),
+            'amount' => round($amount, Money::SCALE),
             'interval' => $interval,
             'start_date' => $startDate,
             'next_invoice_date' => $startDate,

@@ -1,0 +1,18 @@
+@startuml etats_commande
+!include _style.iuml
+hide empty description
+[*] --> draft : création
+draft --> confirmed : confirmer\n[total < seuil ou admin]
+draft --> pending_approval : confirmer\n[total ≥ seuil et non admin]
+pending_approval --> confirmed : approuver (admin)
+pending_approval --> draft : rejeter (admin)
+confirmed --> partial : réception partielle
+partial --> partial : nouvelle réception
+confirmed --> received : réception complète
+partial --> received : solde reçu
+draft --> cancelled : annuler
+pending_approval --> cancelled : annuler
+confirmed --> cancelled : annuler
+received --> [*]
+cancelled --> [*]
+@enduml

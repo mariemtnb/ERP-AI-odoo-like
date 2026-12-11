@@ -19,6 +19,13 @@ actions. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
+**Windows:** install Docker Desktop, then double-click `start.bat`. It creates
+`.env`, builds and starts everything, downloads the AI model and demo data on
+the first run, and opens the app. `start.bat stop` stops it, `start.bat seed`
+reloads the demo data, `start.bat rebuild` rebuilds the images.
+
+**Linux / macOS / manual:**
+
 ```bash
 cp .env.example .env        # then edit secrets
 docker compose up --build

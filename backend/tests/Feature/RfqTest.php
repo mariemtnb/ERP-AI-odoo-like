@@ -54,7 +54,7 @@ class RfqTest extends TestCase
             $lines[1]->id => 6,  // 5 * 6 = 30
         ], '', $this->manager);
 
-        $this->assertEquals('70.00', $bid->total_amount);
+        $this->assertEquals('70.000', $bid->total_amount);
     }
 
     public function test_comparison_flags_the_lowest_bid(): void
@@ -90,7 +90,7 @@ class RfqTest extends TestCase
         $po = RfqService::award($rfq, $win, $this->manager);
 
         $this->assertEquals(PurchaseOrder::STATUS_DRAFT, $po->status);
-        $this->assertEquals('70.00', $po->total_amount);
+        $this->assertEquals('70.000', $po->total_amount);
         $this->assertEquals($this->s1->id, $po->supplier_id);
         $this->assertEquals(RfqBid::STATUS_AWARDED, $win->refresh()->status);
         $this->assertEquals(RfqBid::STATUS_REJECTED, $lose->refresh()->status);
@@ -116,10 +116,10 @@ class RfqTest extends TestCase
         $bid = $this->actingAs($this->manager, 'api')->postJson("/api/v1/rfqs/{$rfq->id}/bids", [
             'supplier' => $this->s1->id,
             'prices' => [$lines[0]->id => 4, $lines[1]->id => 6],
-        ])->assertCreated()->assertJsonPath('total_amount', '70.00')->json();
+        ])->assertCreated()->assertJsonPath('total_amount', '70.000')->json();
 
         $this->actingAs($this->manager, 'api')->postJson("/api/v1/rfqs/{$rfq->id}/award/{$bid['id']}")
-            ->assertOk()->assertJsonPath('total_amount', '70.00');
+            ->assertOk()->assertJsonPath('total_amount', '70.000');
 
         $employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         $this->actingAs($employee, 'api')->getJson('/api/v1/rfqs')->assertForbidden();

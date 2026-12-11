@@ -1,0 +1,17 @@
+\chapter*{Glossaire}
+\addcontentsline{toc}{chapter}{Glossaire}
+\begin{description}[style=nextline,leftmargin=0.6cm,itemsep=4pt]
+\item[Agent ReAct] Agent qui alterne raisonnement (\textit{reasoning}) et action (\textit{acting}) : le modèle de langage décide d'appeler un outil, observe le résultat, puis poursuit jusqu'à produire une réponse.
+\item[Approbation humaine (\textit{human-in-the-loop})] Mécanisme qui suspend l'exécution d'une action d'écriture proposée par l'agent tant que l'utilisateur ne l'a pas explicitement confirmée.
+\item[Chèque / traite] Instruments de paiement très répandus en Tunisie. La traite (\textit{lettre de change}, ou effet de commerce~\cite{code-commerce}) porte une date d'échéance ; dans le système, les deux partagent le même cycle de vie.
+\item[Drapeau de module (\textit{feature flag})] Interrupteur stocké en base qui active ou désactive un module sans redéploiement ; un module désactivé répond 404.
+\item[Échéancier] Plan de règlement d'une créance en plusieurs échéances, avec acompte éventuel.
+\item[Écriture équilibrée] Écriture comptable dont la somme des débits est égale à la somme des crédits ; le service comptable refuse toute écriture déséquilibrée.
+\item[Interruption LangGraph] Primitive \code{interrupt()} qui met en pause un graphe d'exécution et persiste son état, afin de le reprendre plus tard avec une valeur fournie par l'utilisateur.
+\item[Mappage de comptes] Table \code{account\_mappings} qui associe une clé sémantique (\code{bank}, \code{receivable}…) à un compte du plan comptable ; aucun numéro de compte n'est codé en dur dans les services.
+\item[Mouvement de stock] Enregistrement immuable (IN, OUT, ADJUSTMENT) d'une variation de quantité ; la quantité en stock d'un produit n'est qu'un cache de la somme de ses mouvements.
+\item[Portail client] Page publique accessible par un jeton aléatoire, permettant au client de consulter un devis ou une facture et de la régler en ligne.
+\item[Rapprochement à trois voies] Contrôle qui confronte la facture fournisseur, le bon de commande et la quantité réellement reçue avant d'autoriser le paiement.
+\item[Rôle personnalisé] Rôle créé par le super administrateur, doté d'une liste blanche de modules appliquée par la barre latérale, le routeur et l'API.
+\item[Sauf bonne fin] Principe bancaire selon lequel un chèque crédité peut être débité à nouveau s'il revient impayé.
+\end{description}

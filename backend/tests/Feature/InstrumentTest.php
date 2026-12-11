@@ -280,12 +280,12 @@ class InstrumentTest extends TestCase
 
     // ---------- API & RBAC ----------
 
-    public function test_employee_can_read_instruments_but_not_act_on_them(): void
+    public function test_employee_can_neither_read_nor_act_on_instruments(): void
     {
         $employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         $cheque = $this->incomingCheque();
 
-        $this->actingAs($employee, 'api')->getJson('/api/v1/instruments')->assertOk();
+        $this->actingAs($employee, 'api')->getJson('/api/v1/instruments')->assertStatus(403);
         $this->actingAs($employee, 'api')
             ->postJson("/api/v1/instruments/{$cheque->id}/deposit")
             ->assertStatus(403);

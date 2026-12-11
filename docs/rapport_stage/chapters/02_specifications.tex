@@ -1,0 +1,219 @@
+\chapter{Analyse et spécification des besoins}
+\label{chap:specifications}
+
+\section*{Introduction}
+Ce chapitre identifie les acteurs du système, formalise les besoins fonctionnels et non fonctionnels, et précise pour chacun son état de réalisation effectif, vérifié dans le code source. Il présente ensuite le diagramme de cas d'utilisation global, la matrice des droits et la planification des itérations.
+
+\section{Acteurs du système}
+Le tableau~\ref{tab:acteurs} présente les acteurs qui interagissent avec le système et le rôle de chacun.
+
+\begin{table}[H]
+\centering
+\caption{Acteurs du système}
+\label{tab:acteurs}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm} Y@{}}
+\toprule
+\textbf{Acteur} & \textbf{Rôle} \\
+\midrule
+Employé & Travail quotidien : consulter les données, créer des clients, des ventes et des prospects, interroger l'assistant, gérer son profil. \\
+\rowcolor{rowgray}
+Manager & Hérite de l'employé ; pilote les modules opérationnels (catalogue, stock, achats, PDV, trésorerie, paie, RH, rapports). \\
+Administrateur & Hérite du manager ; gère les utilisateurs, la structure de l'entreprise, les exercices, la numérotation, les modules, consulte la piste d'audit et approuve les gros bons de commande. \\
+\rowcolor{rowgray}
+Super administrateur & Hérite de l'administrateur ; seul habilité à créer ou modifier des comptes administrateurs et à gérer les rôles personnalisés. \\
+Rôle personnalisé & Rôle défini par le super administrateur, limité à une liste blanche de modules. \\
+\rowcolor{rowgray}
+Client final & Acteur externe non authentifié ; consulte un devis ou une facture via un lien de portail et le règle en ligne. \\
+Agent IA & Acteur secondaire agissant \emph{au nom} de l'utilisateur connecté, avec exactement ses droits. \\
+\rowcolor{rowgray}
+Passerelle de paiement & Système externe (Konnect, Flouci ou bac à sable) qui encaisse et confirme les paiements en ligne. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Besoins fonctionnels}
+Le tableau~\ref{tab:bf} récapitule les besoins fonctionnels par domaine. La colonne \og État \fg{} distingue ce qui est entièrement réalisé (\textbf{R}), partiellement réalisé (\textbf{P}) ou absent (\textbf{A}) ; ce classement résulte de la lecture du code, et non de la seule documentation.
+
+{\small
+\begin{longtable}{@{}p{1.15cm}p{2.9cm}p{9.65cm}C{0.8cm}@{}}
+\caption{Besoins fonctionnels et état de réalisation}\label{tab:bf}\\
+\toprule
+\textbf{Réf.} & \textbf{Domaine} & \textbf{Besoin} & \textbf{État}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Réf.} & \textbf{Domaine} & \textbf{Besoin} & \textbf{État}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+BF-01 & Authentification & Connexion par e-mail et mot de passe, jetons JWT d'accès (15~min) et de rafraîchissement (7~jours) avec rotation, déconnexion, mot de passe oublié, changement de mot de passe. & R\\
+BF-02 & Utilisateurs et rôles & Création, modification, désactivation et réinitialisation des comptes ; rôles intégrés hiérarchiques ; rôles personnalisés avec liste blanche de modules. & R\\
+BF-03 & Catalogue & CRUD des produits (SKU, catégorie, prix d'achat et de vente, unité, seuil minimum) et des catégories ; désactivation logique. & R\\
+BF-04 & Stock & Mouvements IN/OUT/ADJUSTMENT en registre immuable, multi-entrepôts, transferts, alertes de stock bas, lots et dates de péremption (FEFO), règles de réapprovisionnement. & R\\
+BF-05 & Partenaires & CRUD clients et fournisseurs avec historique des ventes et des achats. & R\\
+BF-06 & Achats & Cycle \textit{brouillon → confirmé → reçu}, approbation au-delà d'un seuil, réceptions partielles, appels d'offres, factures fournisseurs avec rapprochement à trois voies. & R\\
+BF-07 & Ventes & Cycle \textit{brouillon → confirmé → annulé} avec contrôle de disponibilité, facture PDF, listes de prix et remises par ligne, TVA par ligne, avoirs et retours. & R\\
+BF-08 & Point de vente & Ouverture et clôture de caisse, encaissement, rendu de monnaie, comptabilisation. & R\\
+BF-09 & Portail et paiement & Envoi d'un document par e-mail avec lien public ; paiement en ligne via Konnect, Flouci ou bac à sable, avec vérification auprès du fournisseur. & R\\
+BF-10 & Comptabilité & Écritures en partie double équilibrées, journaux, balance, compte de résultat, écritures manuelles, contrepassation à l'annulation, valorisation au coût moyen. & R\\
+BF-11 & Trésorerie (Tunisie) & Chèques et traites avec cycle de vie complet et impayés, échéanciers, comptes bancaires, import de relevés CSV, rapprochement assisté. & R\\
+BF-12 & Paie et RH & Employés, bulletins avec primes et retenues, calcul CNSS/IRPP/CSS paramétrable, avances sur salaire, présences, congés, notes de frais. & R\\
+BF-13 & Autres modules & Immobilisations (amortissement linéaire), fabrication (nomenclatures, ordres de fabrication), projets et feuilles de temps, assistance (tickets), expéditions, CRM. & R\\
+BF-14 & Abonnements & Abonnements récurrents ; la facturation est déclenchée manuellement faute de planificateur. & P\\
+BF-15 & Marketing & Campagnes e-mail/SMS et ciblage ; l'expéditeur est un bouchon qui journalise sans envoyer. & P\\
+BF-16 & Multi-devises & Registre des devises, taux datés et conversion ; les documents restent établis dans la devise de l'entreprise. & P\\
+BF-17 & Rapports & Tableau de bord, rapports ventes/achats/stock en PDF, rentabilité, déclaration de TVA multi-taux, générateur de rapports BI. & R\\
+BF-18 & Notifications & Alertes métier (échéances, impayés, stock bas, approbations) ; le balayage est lancé à la demande (pas de planificateur), sans canal e-mail/SMS. & P\\
+BF-19 & Agent IA & Conversation en FR/EN/AR/derja, 31 outils de lecture et 19 outils d'écriture, réponses structurées diffusées en continu, approbation explicite des écritures, mode automatique optionnel, journalisation des actions. & R\\
+BF-20 & IA avancée & Saisie vocale (API Web Speech du navigateur), prévision des ventes par tendance linéaire, OCR de factures par modèle de vision local, recherche documentaire vectorielle (fondations RAG). & P\\
+BF-21 & Administration & Sociétés, succursales, unités, exercices fiscaux, séquences de numérotation, piste d'audit exportable, drapeaux de modules. & R\\
+BF-22 & Collaboration & \textit{Chatter} : commentaires et activités de suivi avec échéance sur tout enregistrement. & R\\
+BF-23 & Interface & Interface trilingue FR/EN/AR avec RTL, trois thèmes ; quelques écrans restent partiellement en anglais. & P\\
+\end{longtable}
+}
+
+\section{Besoins non fonctionnels}
+Au-delà des fonctionnalités, le système doit satisfaire plusieurs exigences de qualité. Le tableau~\ref{tab:bnf} les résume, avec la manière dont chacune est mise en œuvre et son statut.
+
+\begin{table}[H]
+\centering
+\caption{Besoins non fonctionnels}
+\label{tab:bnf}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.9cm} Y p{3.4cm}@{}}
+\toprule
+\textbf{Critère} & \textbf{Exigence et mise en œuvre} & \textbf{Statut} \\
+\midrule
+Sécurité & JWT court et rotation du jeton de rafraîchissement, RBAC sur chaque route, compte désactivé révoqué immédiatement, verrouillage après 5 échecs, limitation de débit, en-têtes de sécurité et CSP, mots de passe hachés (bcrypt). & Réalisé ; HTTPS et double authentification absents \\
+\rowcolor{rowgray}
+Intégrité & Transactions atomiques, verrous \code{SELECT ... FOR UPDATE}, registres immuables (stock, écritures, événements d'instruments), contrepassation plutôt que suppression. & Réalisé \\
+Confidentialité & Traitements d'IA (modèle de langage, OCR, plongements) exécutés localement via Ollama : aucune donnée n'est envoyée à un fournisseur d'IA externe. Trois flux sortent néanmoins du serveur : la saisie vocale, car l'API Web Speech de Chrome et d'Edge transmet l'audio au service de reconnaissance de l'éditeur du navigateur (la reconnaissance sur l'appareil est imposée seulement si le navigateur la propose) ; les passerelles de paiement (montant et référence du document) ; l'envoi des documents par e-mail. & Réalisé, avec ces trois exceptions \\
+\rowcolor{rowgray}
+Traçabilité & Piste d'audit (auteur, date, IP, valeurs avant/après, attribution IA), audit séparé des permissions. & Réalisé \\
+Maintenabilité & Règles métier concentrées dans une couche de services ; contrôleurs minces ; frontend typé (TypeScript) ; règles locales paramétrables. & Réalisé \\
+\rowcolor{rowgray}
+Qualité & Suite de tests automatisés et intégration continue (tests PHP~8.4, audit des dépendances, typage et build du frontend, compilation Python). & Réalisé ; pas de tests frontend \\
+Portabilité & Démarrage complet par \code{docker compose up} ; scripts \code{install.sh} et \code{run.sh}. & Réalisé \\
+\rowcolor{rowgray}
+Performance & Pagination, index sur les clés étrangères et champs de recherche ; objectif de conception p95 < 300~ms hors LLM. & Objectif non mesuré \\
+Utilisabilité & Interface réactive, états de chargement, aide contextuelle, palette de commandes, trois langues. & Réalisé \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Contraintes techniques et réglementaires}
+\begin{itemize}
+  \item \textbf{PHP~8.4 minimum} : le fichier \code{composer.lock} fige des composants Symfony~8 qui l'exigent.
+  \item \textbf{Matériel} : le modèle \qwen{14b} a été retenu car il tient entièrement dans les 12~Go de mémoire d'une carte graphique grand public, ce qui conditionne la latence de l'agent.
+  \item \textbf{Règles fiscales tunisiennes} : TND à trois décimales, timbre fiscal, taux de TVA de 0, 7, 13 et 19~\%, barème IRPP progressif, cotisations CNSS. Aucune de ces valeurs n'est codée en dur : elles sont stockées en configuration (\code{payroll\_settings}, \code{company\_profiles}, \code{account\_mappings}) afin de suivre les lois de finances sans modification du code.
+  \item \textbf{Validation légale consultative} : les contrôles de RIB, d'IBAN et de matricule fiscal produisent par défaut des avertissements ; une entreprise peut les rendre bloquants via son profil.
+\end{itemize}
+
+\section{Diagramme de cas d'utilisation global}
+Le diagramme de cas d'utilisation est présenté en deux parties : la figure~\ref{fig:uc} couvre les opérations courantes (employé, manager et agent IA), et la figure~\ref{fig:uc-admin} l'administration et le portail client. La hiérarchie des rôles est représentée par des généralisations : chaque rôle hérite des cas d'utilisation du rôle inférieur. L'approbation d'une action de l'agent étend le cas \og Dialoguer avec l'assistant IA \fg.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/cas_utilisation.pdf}
+  \caption{Diagramme de cas d'utilisation : opérations courantes}
+  \label{fig:uc}
+\end{figure}
+
+La figure~\ref{fig:uc-admin} complète ce diagramme avec les cas réservés à l'administration (approbation des achats, structure de l'entreprise, piste d'audit, rôles personnalisés) et le portail par lequel le client final consulte et paie ses documents.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{diagrams/uml/cas_utilisation_admin.pdf}
+  \caption{Diagramme de cas d'utilisation : administration et portail client}
+  \label{fig:uc-admin}
+\end{figure}
+
+\subsection*{Description textuelle : confirmer une vente}
+Le tableau~\ref{tab:uc-vente} détaille le cas d'utilisation \og Confirmer une vente \fg{}, qui illustre le lien entre le stock et la comptabilité.
+
+\begin{table}[H]
+\centering
+\caption{Description du cas d'utilisation \og Confirmer une vente \fg{}}
+\label{tab:uc-vente}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm} Y@{}}
+\toprule
+Acteurs & Employé, manager ou administrateur ; indirectement l'agent IA. \\
+\rowcolor{rowgray}
+Préconditions & Utilisateur authentifié et actif ; vente à l'état \textit{draft} comportant au moins une ligne. \\
+Scénario nominal & 1.~L'utilisateur demande la confirmation. 2.~Pour chaque ligne, le système verrouille le produit et le stock de l'entrepôt, vérifie la disponibilité et enregistre un mouvement OUT. 3.~La vente passe à l'état \textit{confirmed}. 4.~Une écriture équilibrée est passée (clients/ventes et coût des ventes/stocks). 5.~Le système renvoie la vente confirmée. \\
+\rowcolor{rowgray}
+Scénario alternatif & Stock insuffisant ou transition invalide : réponse 409, aucune modification n'est conservée (annulation de la transaction). \\
+Postconditions & Stock, registre de mouvements et grand livre cohérents. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Matrice des droits}
+Le contrôle d'accès combine les rôles intégrés, exprimés par des groupes de routes (\code{role:admin,manager}), un moteur de permissions fines (\code{can.perm:}), et la liste blanche de modules des rôles personnalisés. Le tableau~\ref{tab:rbac} résume la matrice de base, vérifiée par les classes de tests \code{RbacTest} et \code{EmployeeDashboardAccessTest}. La trésorerie est réservée aux managers et aux administrateurs : la barre latérale la masquait déjà aux employés, et l'API ainsi que le tableau de bord appliquent désormais la même règle.
+
+\begin{table}[H]
+\centering
+\caption{Matrice des droits des rôles intégrés (extrait)}
+\label{tab:rbac}
+\small
+\begin{tabularx}{\textwidth}{@{}Y C{2.2cm} C{2.6cm} C{3.4cm}@{}}
+\toprule
+\textbf{Capacité} & \textbf{Admin} & \textbf{Manager} & \textbf{Employé} \\
+\midrule
+Utilisateurs et rôles & \checkmark & non & non \\
+\rowcolor{rowgray}
+Produits et catégories & \checkmark & \checkmark & lecture \\
+Mouvements de stock & \checkmark & \checkmark & lecture \\
+\rowcolor{rowgray}
+Clients & \checkmark & \checkmark & création / lecture \\
+Fournisseurs et achats & \checkmark & \checkmark & lecture \\
+\rowcolor{rowgray}
+Ventes & \checkmark & \checkmark & création / lecture \\
+Approbation des achats au-delà du seuil & \checkmark & non & non \\
+\rowcolor{rowgray}
+Trésorerie : instruments, échéanciers, paiements, banque (lecture et écriture) & \checkmark & \checkmark & non \\
+\rowcolor{rowgray}
+Tableau de bord : indicateurs de trésorerie et création de commande & \checkmark & \checkmark & non \\
+Paramètres de localisation & \checkmark & non & non \\
+\rowcolor{rowgray}
+Assistant IA & tous outils & outils autorisés & lecture + création client/vente \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Backlog produit}
+\label{sec:backlog}
+Le backlog produit regroupe les besoins sous forme de récits utilisateur priorisés par le Product Owner. Le tableau~\ref{tab:backlog} en présente un extrait ; leur répartition dans les sprints est détaillée à la section~\ref{sec:sprints}.
+\begin{table}[H]
+\centering
+\caption{Extrait du backlog produit sous forme de récits utilisateur}
+\label{tab:backlog}
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.15cm} Y p{1.5cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Récit utilisateur} & \textbf{Priorité} \\
+\midrule
+US-01 & En tant qu'utilisateur, je veux me connecter de façon sécurisée afin d'accéder aux modules autorisés par mon rôle. & Haute \\
+\rowcolor{rowgray}
+US-02 & En tant que manager, je veux que la confirmation d'une vente décrémente le stock et passe l'écriture comptable afin que stock et comptabilité restent cohérents. & Haute \\
+US-03 & En tant que manager, je veux recevoir une commande en plusieurs fois afin de refléter les livraisons réelles. & Moyenne \\
+\rowcolor{rowgray}
+US-04 & En tant que gérant, je veux demander à l'assistant comment va mon entreprise afin d'obtenir une lecture rapide de mes marges. & Haute \\
+US-05 & En tant qu'utilisateur, je veux valider chaque action proposée par l'assistant afin de garder le contrôle sur mes données. & Haute \\
+\rowcolor{rowgray}
+US-06 & En tant que comptable, je veux suivre un chèque reçu jusqu'à son encaissement ou son impayé afin de ne pas surestimer ma trésorerie. & Haute \\
+US-07 & En tant que manager, je veux générer les bulletins de paie avec CNSS et IRPP calculés afin d'éviter les calculs manuels. & Haute \\
+\rowcolor{rowgray}
+US-08 & En tant que client, je veux consulter et payer ma facture en ligne afin de régler sans me déplacer. & Moyenne \\
+US-09 & En tant que super administrateur, je veux créer un rôle \og Caissier \fg limité aux ventes et au PDV afin d'appliquer le moindre privilège. & Moyenne \\
+\rowcolor{rowgray}
+US-10 & En tant qu'administrateur, je veux consulter qui a modifié quoi et quand afin de répondre à un audit. & Moyenne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Conclusion}
+Ce chapitre a fixé le périmètre fonctionnel et les exigences de qualité du système, en distinguant clairement ce qui est réalisé de ce qui ne l'est que partiellement. Le chapitre suivant présente la conception retenue pour y répondre.

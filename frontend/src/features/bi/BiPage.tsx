@@ -29,7 +29,7 @@ export default function BiPage() {
   const del = useMutation({ mutationFn: (id: number) => bi.deleteReport(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["bi-reports"] }) });
 
   const max = result ? Math.max(1, ...result.rows.map((r) => r.value)) : 1;
-  const fmt = (v: number) => measure === "total" ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : v.toLocaleString();
+  const fmt = (v: number) => measure === "total" ? v.toLocaleString(undefined, { maximumFractionDigits: 3 }) : v.toLocaleString();
 
   return (
     <div>

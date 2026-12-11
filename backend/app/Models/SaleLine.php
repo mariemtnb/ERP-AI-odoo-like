@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class SaleLine extends Model
 {
@@ -15,7 +16,7 @@ class SaleLine extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price' => 'decimal:2', 'discount_pct' => 'decimal:2', 'tax_rate' => 'decimal:2'];
+        return ['quantity' => 'decimal:3', 'unit_price' => Money::CAST, 'discount_pct' => 'decimal:2', 'tax_rate' => Money::CAST];
     }
 
     public function product(): BelongsTo
@@ -26,7 +27,7 @@ class SaleLine extends Model
     /** Line total (VAT-inclusive) after any per-line discount. */
     public function subtotal(): float
     {
-        return round($this->quantity * $this->unit_price * (1 - (float) $this->discount_pct / 100), 2);
+        return round($this->quantity * $this->unit_price * (1 - (float) $this->discount_pct / 100), Money::SCALE);
     }
 
     /** The VAT contained in this line, at its own rate (prices are inclusive). */
@@ -34,13 +35,13 @@ class SaleLine extends Model
     {
         $rate = (float) $this->tax_rate;
 
-        return $rate > 0 ? round($this->subtotal() * $rate / (100 + $rate), 2) : 0.0;
+        return $rate > 0 ? round($this->subtotal() * $rate / (100 + $rate), Money::SCALE) : 0.0;
     }
 
     /** Line total excluding VAT. */
     public function netAmount(): float
     {
-        return round($this->subtotal() - $this->vatAmount(), 2);
+        return round($this->subtotal() - $this->vatAmount(), Money::SCALE);
     }
 
     public function toApi(): array

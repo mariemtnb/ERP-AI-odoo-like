@@ -1,0 +1,312 @@
+\chapter{Conception}
+\label{chap:conception}
+
+\section*{Introduction}
+Ce chapitre présente la conception du système : l'architecture globale et sa justification, les vues de composants et de déploiement, le modèle du domaine et le schéma de la base de données, puis les comportements dynamiques essentiels décrits par des diagrammes de séquence, d'états et d'activité. Chaque diagramme a été établi à partir du code de l'application.
+
+\section{Architecture globale}
+Le système est un \textbf{monodépôt} regroupant trois services déployables et deux services d'infrastructure, orchestrés par Docker Compose~\cite{docker} (figure~\ref{fig:archi}) :
+\begin{itemize}
+  \item une \textbf{SPA React}~\cite{react} écrite en TypeScript et construite avec Vite~\cite{vite} ;
+  \item une \textbf{API REST Laravel}~\cite{laravel}, unique point d'application des règles métier et du contrôle d'accès ;
+  \item un \textbf{service IA} en Python, exposé par FastAPI~\cite{fastapi}, qui héberge l'agent LangGraph~\cite{langgraph} ;
+  \item \textbf{PostgreSQL~16}~\cite{postgresql} avec l'extension pgvector~\cite{pgvector} ;
+  \item \textbf{Ollama}~\cite{ollama}, qui exécute localement le modèle \qwen{14b}~\cite{qwen3} et un modèle de vision pour l'OCR.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{diagrams/architecture/architecture.pdf}
+  \caption{Architecture globale du système}
+  \label{fig:archi}
+\end{figure}
+
+\subsection{Choix architecturaux}
+Le tableau~\ref{tab:decisions} reprend les principales décisions d'architecture et leur justification.
+
+\begin{table}[H]
+\centering
+\caption{Principales décisions d'architecture}
+\label{tab:decisions}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.6cm} p{4.6cm} Y@{}}
+\toprule
+\textbf{N°} & \textbf{Décision} & \textbf{Justification} \\
+\midrule
+D1 & Monodépôt, trois services & Simple à maintenir pour un développeur unique, tout en gardant des frontières nettes entre services. \\
+\rowcolor{rowgray}
+D2 & Service IA séparé de Laravel & La charge LLM est asynchrone et évolue indépendamment ; Python/LangGraph est l'écosystème naturel des agents. \\
+D3 & Outils de l'agent = appels à l'API REST avec le JWT de l'utilisateur & Un seul point d'application du RBAC ; le service IA ne détient aucun identifiant de base de données. \\
+\rowcolor{rowgray}
+D4 & Registre de mouvements immuable + quantité en cache & Traçabilité complète et lecture rapide du stock courant. \\
+D5 & Vite plutôt que Next.js & Application derrière une API, sans besoin de rendu côté serveur ; image Docker plus simple. \\
+\rowcolor{rowgray}
+D6 & Laravel pour l'API & Pile de l'entreprise ; Eloquent, validation, middleware et tests intégrés couvrent les besoins d'une API transactionnelle. \\
+D7 & \qwen{14b} sur Ollama, configurable & Bon appel d'outils en local, tient dans 12~Go de VRAM ; données confidentielles. \\
+\rowcolor{rowgray}
+D8 & dompdf pour les PDF & Gabarits Blade réutilisés pour factures, rapports et relevés. \\
+D9 & Approbation humaine des écritures de l'agent & Exigence de sécurité : en mode standard, aucune modification sans accord explicite ; le mode automatique, activé par l'utilisateur, garde le contrôle d'accès et la journalisation. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Analyse critique des choix}
+Plusieurs de ces décisions comportent des contreparties qu'il convient d'expliciter.
+
+\paragraph{PostgreSQL plutôt que MySQL.} Les deux bases auraient convenu au cœur transactionnel. PostgreSQL a été retenu pour l'extension pgvector~\cite{pgvector}, qui place la recherche vectorielle dans la même base que les données métier, et pour ses migrations transactionnelles : une migration qui échoue est annulée entièrement, ce qui a servi lors de l'élargissement des colonnes monétaires. En contrepartie, les tests s'exécutent sur SQLite et ne reproduisent pas exactement le comportement de PostgreSQL (section~\ref{sec:limites-validation}).
+
+\paragraph{Monolithe modulaire plutôt que microservices.} Le backend est une seule application Laravel découpée en services métier, et non un ensemble de microservices. Une vente modifie le stock, la comptabilité et parfois la trésorerie : dans un monolithe, ces écritures tiennent dans une seule transaction de base de données, alors que des microservices imposeraient des transactions distribuées ou des compensations. Pour un développeur unique, ce choix réduit aussi le coût de déploiement. Il a une limite : tous les modules montent en charge ensemble. Seul le service IA, dont la charge et l'écosystème diffèrent, a été séparé.
+
+\paragraph{LangGraph plutôt qu'un simple appel d'outils.} Une boucle d'appel d'outils écrite à la main aurait suffi pour les lectures. LangGraph apporte ce qu'exige l'approbation humaine : l'interruption d'un graphe au milieu d'un appel d'outil, la sauvegarde de son état et sa reprise lors d'une requête HTTP ultérieure. La contrepartie est une dépendance de plus et un état de conversation aujourd'hui conservé en mémoire.
+
+\paragraph{Modèle local de 14 milliards de paramètres.} Exécuter \qwen{14b} localement garantit qu'aucune donnée n'est envoyée à un fournisseur d'IA et supprime tout coût par requête. En échange, la qualité est inférieure à celle des grands modèles hébergés (l'évaluation du chapitre~\ref{chap:tests} en montre les erreurs), les temps de réponse dépendent de la carte graphique, et une carte d'au moins 12~Go de mémoire est nécessaire.
+
+\subsection{Architecture en couches du backend}
+L'API Laravel applique une séparation stricte des responsabilités :
+\begin{description}[style=nextline,leftmargin=0.6cm]
+  \item[Routes et middleware] \code{routes/api.php} déclare 312 routes sous le préfixe \code{/api/v1} ; les groupes de middleware y expriment la matrice des droits.
+  \item[Contrôleurs] 49 contrôleurs minces : valider la requête, appeler un service, renvoyer du JSON.
+  \item[Services] 38 services concentrent \emph{toutes} les règles métier (par exemple \code{StockService}, \code{DocumentService}, \code{AccountingService} ou \code{PermissionService}). Ce sont les seuls endroits où une quantité ou un solde peut changer.
+  \item[Modèles] 96 modèles Eloquent, volontairement réduits à des structures de données et à leur sérialisation.
+  \item[Support] utilitaires transverses : \code{AccountMap} (résolution des comptes), \code{LegalValidation} (contrôles consultatifs), pagination.
+\end{description}
+
+\section{Diagramme de composants}
+La figure~\ref{fig:composants} détaille l'organisation interne de chaque service et leurs dépendances.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrams/architecture/composants.tikz}}
+  \caption{Diagramme de composants}
+  \label{fig:composants}
+\end{figure}
+
+\section{Diagramme de déploiement}
+La configuration de production (fichier \code{docker-compose.prod.yml}) est à ce stade une configuration de \textbf{démonstration} : elle n'est pas prête pour une exploitation réelle, faute notamment de HTTPS. Seul le conteneur \textbf{nginx} y expose un port (8080, en HTTP) : il sert la SPA compilée et relaie \code{/api/} vers le backend, ce qui place l'interface et l'API sur la même origine et évite toute configuration CORS. Le backend s'exécute sous FrankenPHP~\cite{frankenphp} avec configuration et routes en cache ; la base, Ollama et le service IA ne sont joignables que sur le réseau interne (figure~\ref{fig:deploiement}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/architecture/deploiement.pdf}
+  \caption{Diagramme de déploiement (production)}
+  \label{fig:deploiement}
+\end{figure}
+
+\section{Modèle du domaine}
+Le modèle du domaine est présenté en deux diagrammes de classes, regroupés par paquetage. La figure~\ref{fig:classes-ventes} couvre le catalogue, le stock, les ventes et les achats ; la figure~\ref{fig:classes-compta} couvre la sécurité, l'assistant IA, la comptabilité et la trésorerie. Pour rester lisibles, ils se limitent aux classes structurantes parmi les 96 modèles du projet.
+
+\begin{landscape}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{diagrams/uml/classes_ventes_stock.pdf}
+  \caption{Diagramme de classes : catalogue, stock, ventes et achats}
+  \label{fig:classes-ventes}
+\end{figure}
+\end{landscape}
+
+La figure~\ref{fig:classes-compta} présente le second paquetage : utilisateurs, rôles et permissions, piste d'audit, conversations de l'assistant, comptes et écritures comptables, instruments de trésorerie et échéanciers.
+
+\begin{landscape}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{diagrams/uml/classes_compta_securite.pdf}
+  \caption{Diagramme de classes : sécurité, assistant IA, comptabilité et trésorerie}
+  \label{fig:classes-compta}
+\end{figure}
+\end{landscape}
+
+Trois choix de modélisation méritent d'être soulignés :
+\begin{itemize}
+  \item \code{Product.quantity\_in\_stock} et \code{WarehouseStock.quantity} sont des \textbf{caches} ; la source de vérité est la somme des \code{StockMovement}, jamais modifiés après création.
+  \item Une \code{JournalEntry} se compose d'au moins deux lignes et doit être équilibrée ; une annulation produit une écriture inverse plutôt qu'une suppression.
+  \item Chaque transition d'un \code{PaymentInstrument} produit un \code{InstrumentEvent} immuable qui référence l'écriture comptable générée, de sorte que l'historique de l'instrument et le grand livre ne peuvent pas diverger.
+\end{itemize}
+
+\section{Conception de la base de données}
+La base compte \textbf{106 tables} créées par 46 migrations, dont huit tables techniques de Laravel (cache, files d'attente, sessions). Les conventions sont uniformes : clés primaires \code{bigint}, horodatage \code{created\_at}/\code{updated\_at}, montants en \code{DECIMAL(12,2)} et quantités en \code{DECIMAL(12,3)}. Le tableau~\ref{tab:tables} regroupe les tables par domaine.
+
+\begin{table}[H]
+\centering
+\caption{Répartition des tables par domaine}
+\label{tab:tables}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm} Y@{}}
+\toprule
+\textbf{Domaine} & \textbf{Tables principales} \\
+\midrule
+Sécurité, administration & users, roles, permissions, role\_permissions, user\_roles, user\_permissions, object\_permissions, field\_permissions, permission\_audits, audit\_entries, audit\_logs, feature\_flags, companies, branches, business\_units, fiscal\_years, numbering\_sequences \\
+\rowcolor{rowgray}
+Catalogue et stock & categories, products, warehouses, warehouse\_stocks, stock\_movements, stock\_lots, reorder\_rules \\
+Ventes et achats & customers, suppliers, sales, sale\_lines, invoices, credit\_notes, pricelists, pricelist\_rules, online\_payments, purchase\_orders, purchase\_order\_lines, vendor\_bills, rfqs, rfq\_bids, pos\_sessions, pos\_orders, shipments, subscriptions \\
+\rowcolor{rowgray}
+Comptabilité et trésorerie & accounts, journals, journal\_entries, journal\_entry\_lines, account\_mappings, company\_profiles, banks, bank\_accounts, bank\_transactions, payment\_instruments, instrument\_events, installment\_plans, installments, payments, reconciliation\_matches \\
+Paie, RH et autres & employees, payroll\_runs, payslips, payslip\_lines, payroll\_settings, employee\_advances, attendance\_records, leave\_requests, expense\_claims, fixed\_assets, depreciation\_entries, bills\_of\_materials, work\_orders, projects, project\_tasks, timesheet\_entries, tickets, campaigns, leads \\
+\rowcolor{rowgray}
+IA et collaboration & conversations, messages, documents (vecteur 768 dimensions), notifications, record\_messages, record\_activities, attachments, saved\_reports \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La figure~\ref{fig:erd-noyau} présente le schéma du noyau transactionnel (catalogue, stock, ventes, achats, comptabilité) et la figure~\ref{fig:erd-treso} celui de la trésorerie tunisienne.
+
+\begin{landscape}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{diagrams/database/erd_noyau.pdf}
+  \caption{Schéma entité-association du noyau transactionnel}
+  \label{fig:erd-noyau}
+\end{figure}
+\end{landscape}
+
+La figure~\ref{fig:erd-treso} détaille les tables de la trésorerie tunisienne : banques et comptes bancaires, chèques et traites avec l'historique de leurs événements, échéanciers, mouvements bancaires et rapprochements.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/database/erd_tresorerie.pdf}
+  \caption{Schéma entité-association de la trésorerie}
+  \label{fig:erd-treso}
+\end{figure}
+
+\section{Conception dynamique}
+\subsection{Authentification et rafraîchissement des jetons}
+La figure~\ref{fig:seq-auth} décrit la connexion et le renouvellement transparent du jeton d'accès. Le verrouillage repose sur une clé combinant l'adresse e-mail et l'adresse IP : après cinq échecs, la connexion est refusée pendant quinze minutes. Côté client, un intercepteur Axios mutualise les rafraîchissements concurrents puis rejoue la requête échouée.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/seq_auth.pdf}
+  \caption{Diagramme de séquence : authentification et rafraîchissement}
+  \label{fig:seq-auth}
+\end{figure}
+
+\subsection{Confirmation d'une vente}
+La confirmation d'une vente (figure~\ref{fig:seq-vente}) illustre le principe central du système : le stock et la comptabilité évoluent \emph{dans la même transaction}. Si un seul article manque dans l'entrepôt, ou si l'écriture ne s'équilibre pas, l'ensemble est annulé.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/seq_vente.pdf}
+  \caption{Diagramme de séquence : confirmation d'une vente}
+  \label{fig:seq-vente}
+\end{figure}
+
+\subsection{Action de l'agent IA avec approbation}
+Les figures~\ref{fig:seq-agent} et~\ref{fig:seq-agent2} montrent le cheminement d'une demande d'écriture adressée à l'assistant : la première jusqu'à la carte de confirmation, la seconde après la réponse de l'utilisateur. Lorsque le modèle choisit un outil d'écriture, l'outil appelle d'abord \code{interrupt()} : le graphe se met en pause et son état est conservé par le \textit{checkpointer} sous l'identifiant de la conversation. L'interface affiche alors une carte de confirmation ; la réponse de l'utilisateur reprend le graphe là où il s'était arrêté. Les échanges sont diffusés en continu : chaque appel d'outil et chaque fragment de texte est transmis au navigateur dès qu'il est produit, Laravel restant l'intermédiaire qui persiste la conversation et écrit l'audit.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/seq_agent.pdf}
+  \caption{Diagramme de séquence : demande d'écriture jusqu'à la carte de confirmation}
+  \label{fig:seq-agent}
+\end{figure}
+
+La figure~\ref{fig:seq-agent2} reprend l'échange après la réponse de l'utilisateur : en cas d'approbation, le graphe reprend, l'outil appelle l'API REST avec le jeton de l'utilisateur et Laravel journalise l'action dans l'audit ; en cas de refus, aucune écriture n'est faite et l'assistant répond que l'action est annulée.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/seq_agent_approbation.pdf}
+  \caption{Diagramme de séquence : approbation ou refus de l'action}
+  \label{fig:seq-agent2}
+\end{figure}
+
+\subsection{Paiement en ligne via le portail}
+Le paiement en ligne (figure~\ref{fig:seq-paiement}) repose sur deux jetons aléatoires distincts : le jeton du portail, qui donne accès au document, et le jeton de paiement, propre à chaque tentative. Le paiement n'est marqué comme réglé qu'après vérification auprès de la passerelle, et une confirmation répétée ne produit pas de double écriture.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrams/uml/seq_paiement.pdf}
+  \caption{Diagramme de séquence : paiement en ligne depuis le portail}
+  \label{fig:seq-paiement}
+\end{figure}
+
+\subsection{Cycles de vie}
+Le bon de commande suit la machine à états de la figure~\ref{fig:etats-po}. Les commandes dont le montant atteint le seuil configuré (\code{PURCHASE\_APPROVAL\_THRESHOLD}, 1\,000 par défaut) et confirmées par un non-administrateur passent par l'état \textit{pending\_approval}. Les réceptions partielles laissent la commande à l'état \textit{partial} jusqu'à réception complète.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrams/uml/etats_commande.tikz}}
+  \caption{Diagramme d'états : bon de commande}
+  \label{fig:etats-po}
+\end{figure}
+
+Le cycle de vie des instruments de paiement (figure~\ref{fig:etats-instr}) traduit une règle comptable essentielle : \emph{recevoir un chèque ne règle pas une dette, cela en change la forme}. La réception débite les chèques à recevoir et crédite le compte client ; c'est précisément ce qui permet, en cas d'impayé, de rétablir la créance. La transition \textit{cleared → bounced} est volontairement autorisée, les banques créditant \og sauf bonne fin \fg{}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.6\textheight,keepaspectratio]{diagrams/uml/etats_instrument.pdf}
+  \caption{Diagramme d'états : chèque ou traite reçu}
+  \label{fig:etats-instr}
+\end{figure}
+
+Chaque opération de trésorerie produit une écriture comptable équilibrée, générée automatiquement par le service concerné : le même montant est inscrit au débit d'un compte et au crédit d'un autre. Le tableau~\ref{tab:ecritures} récapitule ces écritures, de la réception d'un chèque ou d'une traite jusqu'à l'ajustement du rapprochement bancaire.
+
+\begin{table}[H]
+\centering
+\caption{Écritures générées par les opérations de trésorerie}
+\label{tab:ecritures}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Événement} & \textbf{Compte débité} & \textbf{Compte crédité} \\
+\midrule
+Chèque ou traite reçu & Instruments à recevoir & Clients \\
+\rowcolor{rowgray}
+Remise à l'encaissement & Instruments à l'encaissement & Instruments à recevoir \\
+Encaissé & Banque (montant net) et frais bancaires & Instruments à l'encaissement \\
+\rowcolor{rowgray}
+Impayé & Clients (ou clients douteux) & Compte qui détient le montant (encaissement ou banque) \\
+Frais de retour d'un impayé & Frais bancaires & Banque \\
+\rowcolor{rowgray}
+Chèque émis à un fournisseur & Fournisseurs & Instruments à payer \\
+Espèces ou virement reçu & Caisse ou banque & Clients \\
+\rowcolor{rowgray}
+Avance reçue & Caisse ou banque & Avances clients \\
+Ajustement de rapprochement & Frais ou banque & Banque ou compte d'attente \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les comptes ne sont jamais désignés par leur numéro dans le code : les services demandent une clé sémantique (par exemple \code{cheques\_receivable}) que \code{AccountMap} résout via la table \code{account\_mappings}. Le plan comptable tunisien fourni, établi d'après le système comptable des entreprises~\cite{loi-comptable,cadre-conceptuel,normes-comptables} (411 Clients, 401 Fournisseurs, 5112 Chèques à encaisser, 532 Banques…) est ainsi un point de départ modifiable, à valider avec l'expert-comptable de l'entreprise.
+
+\section{Conception de la sécurité}
+\subsection{Chaîne de contrôle des requêtes}
+La figure~\ref{fig:activite} décrit la chaîne de middleware traversée par toute requête authentifiée. Deux choix sont notables : un module désactivé répond \textbf{404} et non 403, afin qu'un utilisateur ne puisse pas cartographier les fonctionnalités existantes ; et un drapeau inconnu est considéré comme \emph{activé}, afin qu'une ligne manquante ne désactive jamais silencieusement un module.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{diagrams/uml/activite_requete.pdf}
+  \caption{Diagramme d'activité : contrôle d'une requête API}
+  \label{fig:activite}
+\end{figure}
+
+\subsection{Moteur de permissions}
+Le moteur de permissions a été ajouté \emph{à côté} du RBAC d'origine, sans le remplacer : \code{EnsureRole} applique toujours d'abord le contrôle historique sur \code{users.role}, et les rôles personnalisés ne constituent qu'une voie d'accès supplémentaire. La résolution d'une permission suit un ordre strict, la première réponse décisive l'emportant :
+\begin{enumerate}
+  \item permission explicite de l'utilisateur (accord ou refus, éventuellement limitée dans le temps) ;
+  \item lignée de rôles : le rôle de l'utilisateur et tous ceux dont il hérite ;
+  \item refus par défaut : une clé inconnue est refusée.
+\end{enumerate}
+À un même niveau, un refus prime sur un accord. Les restrictions sur objets et sur champs ne s'héritent pas : propager vers le haut le masquage d'une colonne aux employés le masquerait aussi à leurs managers, ce qui inverserait la hiérarchie.
+
+\subsection{Piste d'audit}
+Un trait \code{Auditable} se branche sur les événements du cycle de vie d'un modèle : auditer un modèle existant tient en une ligne, sans toucher à sa logique. Sont enregistrés l'auteur, la date, l'adresse IP, le navigateur, l'URL, les valeurs avant et après, les champs modifiés et l'éventuelle attribution à l'agent. Les secrets sont masqués avant écriture, et l'écriture de l'audit est \og au mieux \fg{} : un échec de journalisation ne doit jamais annuler la facture observée.
+
+\section{Conception de l'agent conversationnel}
+L'agent est un agent ReAct~\cite{react-agent} construit avec \code{create\_react\_agent} de LangGraph au-dessus de \code{ChatOllama} (température~0, fenêtre de contexte de 16\,384 jetons, valeur par défaut de la variable \code{OLLAMA\_NUM\_CTX}). Sa conception repose sur six garde-fous :
+\begin{enumerate}
+  \item \textbf{Outils en liste blanche} : 50 outils typés, chacun correspondant à un appel précis de l'API (31 lectures, 19 écritures) ; l'agent ne peut ni exécuter de SQL ni appeler une URL arbitraire.
+  \item \textbf{Transmission du JWT} : chaque outil appelle l'API avec le jeton de l'utilisateur ; une réponse 403 est restituée telle quelle (\og votre rôle ne permet pas cette action \fg).
+  \item \textbf{Approbation humaine}~\cite{amershi-hai} : chaque outil d'écriture commence par \code{interrupt()}. Trois comportements sont à distinguer :
+  \begin{itemize}
+    \item \emph{mode par défaut} : toute écriture attend l'approbation explicite de l'utilisateur, et un refus interdit de retenter l'action ;
+    \item \emph{mode automatique} : l'utilisateur l'active lui-même pour un message donné ; le service approuve alors les interruptions à sa place (vingt reprises au plus) ;
+    \item \emph{autorisation} : dans les deux modes, l'écriture passe par l'API avec le jeton de l'utilisateur, qui vérifie ses droits, et elle est journalisée. Le mode automatique supprime la confirmation, jamais le contrôle d'accès.
+  \end{itemize}
+  \item \textbf{Consignes du prompt système} : ne jamais inventer un identifiant ni un chiffre, rechercher les identifiants avant de créer un document, appeler \code{explain\_journal\_entry} plutôt que raisonner de mémoire sur la comptabilité, ne jamais affirmer ce qu'exige la loi tunisienne.
+  \item \textbf{Barrière contre l'injection} : un outil d'écriture refuse de s'exécuter si le message de l'utilisateur lui-même ne demande aucune modification. Une consigne cachée dans la note d'un client ou la description d'un produit ne peut donc pas déclencher d'écriture, même en mode automatique ; le prompt précise en outre que tout contenu renvoyé par les outils est une donnée, jamais une instruction.
+  \item \textbf{Journalisation} : chaque appel d'outil exécuté est enregistré dans \code{audit\_logs} avec \code{actor = agent}.
+\end{enumerate}
+
+Ces garde-fous répondent aux deux risques propres aux agents décrits par l'OWASP~\cite{owasp-llm} : l'injection d'instructions, directe ou cachée dans les données consultées~\cite{perez-injection,greshake-injection}, et l'autonomie excessive. Un modèle qui choisit ses outils~\cite{toolformer} peut être trompé par le texte d'un enregistrement ; il ne peut en revanche ni dépasser les droits de l'utilisateur, ni écrire sans carte de confirmation en mode par défaut. L'évaluation du chapitre~\ref{chap:tests} vérifie ce point sur des enregistrements piégés.
+
+Le prompt système intègre le vocabulaire local (chèque, traite, effet de commerce, échéance, RIB, matricule fiscal) et impose de répondre dans la langue de l'utilisateur, y compris en derja écrite en lettres arabes ou latines.
+
+\section*{Conclusion}
+Ce chapitre a présenté une conception qui concentre les règles métier dans une couche de services transactionnelle, fait de l'API l'unique point de contrôle pour les humains comme pour l'agent, et rend explicites les règles comptables dans le modèle de données. Le chapitre suivant décrit leur réalisation.

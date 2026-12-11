@@ -74,7 +74,10 @@ class ProfitabilityService
         $cogs = round($cogs, 3);
         $salaries = round($salaries, 3);
         $otherExpenses = round($otherExpenses, 3);
-        $totalExpenses = round($cogs + $salaries + $otherExpenses, 3);
+        // Operating expenses exclude the cost of goods sold, which is already
+        // taken off in the gross profit: net = gross profit - operating expenses.
+        $operatingExpenses = round($salaries + $otherExpenses, 3);
+        $totalExpenses = round($cogs + $operatingExpenses, 3);
         $grossProfit = round($revenue - $cogs, 3);
         $netProfit = round($revenue - $totalExpenses, 3);
 
@@ -90,6 +93,8 @@ class ProfitabilityService
             'gross_margin_pct' => $revenue > 0 ? round($grossProfit / $revenue * 100, 1) : 0,
             'salaries' => $salaries,
             'other_expenses' => $otherExpenses,
+            'operating_expenses' => $operatingExpenses,
+            // Every cost of the period, cost of goods sold included.
             'total_expenses' => $totalExpenses,
             'net_profit' => $netProfit,
             'net_margin_pct' => $revenue > 0 ? round($netProfit / $revenue * 100, 1) : 0,

@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class FixedAsset extends Model
 {
@@ -30,9 +31,9 @@ class FixedAsset extends Model
         return [
             'acquisition_date' => 'date:Y-m-d',
             'disposed_date' => 'date:Y-m-d',
-            'acquisition_cost' => 'decimal:2',
-            'salvage_value' => 'decimal:2',
-            'accumulated_depreciation' => 'decimal:2',
+            'acquisition_cost' => Money::CAST,
+            'salvage_value' => Money::CAST,
+            'accumulated_depreciation' => Money::CAST,
             'useful_life_months' => 'integer',
         ];
     }
@@ -49,12 +50,12 @@ class FixedAsset extends Model
 
     public function depreciableBase(): float
     {
-        return round((float) $this->acquisition_cost - (float) $this->salvage_value, 2);
+        return round((float) $this->acquisition_cost - (float) $this->salvage_value, Money::SCALE);
     }
 
     public function bookValue(): float
     {
-        return round((float) $this->acquisition_cost - (float) $this->accumulated_depreciation, 2);
+        return round((float) $this->acquisition_cost - (float) $this->accumulated_depreciation, Money::SCALE);
     }
 
     /** Fully depreciated when accumulated has reached the depreciable base. */

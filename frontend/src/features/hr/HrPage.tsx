@@ -7,7 +7,7 @@ import * as hr from "@/api/hr";
 import { useI18n } from "@/lib/i18n";
 
 type Tab = "leave" | "attendance" | "expenses";
-const money = (n: string | number) => Number(n).toFixed(2);
+const money = (n: string | number) => Number(n).toFixed(3);
 
 const STATUS_COLOR: Record<string, string> = {
   pending: "var(--amber-400,#d99a2b)", approved: "var(--emerald-400)",
@@ -160,7 +160,7 @@ function ExpensesTab({ employee }: { employee: number }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10, alignItems: "end" }}>
           <Field label={t("common.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label={t("hr.category")}><Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("hr.categoryPlaceholder")} /></Field>
-          <Field label={t("subs.amount")}><Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+          <Field label={t("subs.amount")}><Input type="number" min={0} step="0.001" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
           <Field label={t("field.description")}><Input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t("prj.optional")} /></Field>
           <Button loading={create.isPending} disabled={!date || !(Number(amount) > 0)} onClick={() => create.mutate()}>{t("hr.submitClaim")}</Button>
         </div>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 /**
  * One rule inside a pricelist.
@@ -47,8 +48,8 @@ class PricelistRule extends Model
     public function priceFor(float $basePrice): float
     {
         return $this->mode === self::DISCOUNT
-            ? round($basePrice * (1 - (float) $this->value / 100), 2)
-            : round((float) $this->value, 2);
+            ? round($basePrice * (1 - (float) $this->value / 100), Money::SCALE)
+            : round((float) $this->value, Money::SCALE);
     }
 
     public function toApi(): array

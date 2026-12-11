@@ -253,7 +253,7 @@ class PermissionEngineTest extends TestCase
         $filtered = PermissionService::filterFields(
             $this->employee,
             \App\Models\Product::class,
-            ['sku' => 'P-1', 'cost_price' => '6.00', 'sale_price' => '10.00'],
+            ['sku' => 'P-1', 'cost_price' => '6.000', 'sale_price' => '10.000'],
         );
         $this->assertArrayNotHasKey('cost_price', $filtered);
         $this->assertArrayHasKey('sale_price', $filtered);

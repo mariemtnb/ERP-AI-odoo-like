@@ -1,0 +1,39 @@
+@startuml deploiement
+!include _style.iuml
+
+node "Poste client" as pc {
+  artifact "Navigateur web" as browser
+}
+
+node "Hôte Docker (production)\ndocker-compose.prod.yml" as host {
+  node "web\n(nginx, image frontend-prod)" as web {
+    artifact "SPA compilée (dist/)" as dist
+    artifact "en-têtes de sécurité + CSP" as csp
+  }
+  node "backend\n(FrankenPHP, PHP 8.4)" as be {
+    artifact "API Laravel\nconfig/routes en cache\nAPP_DEBUG=false" as laravel
+  }
+  node "ai-service\n(uvicorn)" as ais {
+    artifact "FastAPI + LangGraph" as fa
+  }
+  node "ollama" as ol {
+    artifact "qwen3:14b" as model
+  }
+  node "db\n(postgres:16-alpine)" as pg {
+    database "volume pgdata_prod" as vol
+  }
+}
+
+browser --> web : HTTP :8080 (seul port exposé)
+web --> be : proxy_pass /api/ → backend:8000
+be --> pg : TCP 5432 (réseau interne)
+be --> ais : HTTP 8001 (interne)
+ais --> ol : HTTP 11434 (interne)
+ais --> be : HTTP (outils, JWT)
+
+note bottom of host
+  Secrets (APP_KEY, JWT_SECRET, mot de passe BD)
+  injectés depuis .env, jamais intégrés aux images.
+  Pas encore de HTTPS ni de worker de files d'attente.
+end note
+@enduml

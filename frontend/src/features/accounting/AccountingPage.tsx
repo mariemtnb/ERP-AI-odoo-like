@@ -40,7 +40,7 @@ function firstOfMonth() {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (n: number | string) =>
-  Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  Number(n).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 export default function AccountingPage() {
   const { user } = useAuth();
@@ -376,7 +376,7 @@ function ManualEntryDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 aria-label="je-debit"
                 className="w-28"
                 type="number"
-                step="0.01"
+                step="0.001"
                 min="0"
                 placeholder={t("acc.debit")}
                 value={l.debit}
@@ -386,7 +386,7 @@ function ManualEntryDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 aria-label="je-credit"
                 className="w-28"
                 type="number"
-                step="0.01"
+                step="0.001"
                 min="0"
                 placeholder={t("acc.credit")}
                 value={l.credit}

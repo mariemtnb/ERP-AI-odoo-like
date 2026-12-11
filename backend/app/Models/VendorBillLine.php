@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class VendorBillLine extends Model
 {
@@ -13,7 +14,7 @@ class VendorBillLine extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price' => 'decimal:2'];
+        return ['quantity' => 'decimal:3', 'unit_price' => Money::CAST];
     }
 
     public function product(): BelongsTo
@@ -29,7 +30,7 @@ class VendorBillLine extends Model
             'product_name' => $this->product?->name,
             'quantity' => $this->quantity,
             'unit_price' => $this->unit_price,
-            'subtotal' => number_format($this->quantity * $this->unit_price, 2, '.', ''),
+            'subtotal' => number_format($this->quantity * $this->unit_price, Money::SCALE, '.', ''),
         ];
     }
 }

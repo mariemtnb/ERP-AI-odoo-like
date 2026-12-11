@@ -135,7 +135,7 @@ function RulesDialog({ id, onClose }: { id: number; onClose: () => void }) {
                   <tr key={r.id}>
                     <Td>{r.product_name ? `Product: ${r.product_name}` : r.category_name ? `Category: ${r.category_name}` : "All products"}</Td>
                     <Td>{Number(r.min_qty)}</Td>
-                    <Td>{r.mode === "discount" ? `${Number(r.value)}% off` : `Fixed ${Number(r.value).toFixed(2)}`}</Td>
+                    <Td>{r.mode === "discount" ? `${Number(r.value)}% off` : `Fixed ${Number(r.value).toFixed(3)}`}</Td>
                     <Td className="text-right"><Button size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></Td>
                   </tr>
                 ))}

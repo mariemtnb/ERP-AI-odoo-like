@@ -8,6 +8,7 @@ use App\Models\FixedAsset;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Straight-line depreciation of fixed assets. The monthly charge is the
@@ -23,7 +24,7 @@ class AssetService
             return 0.0;
         }
 
-        return round($asset->depreciableBase() / $asset->useful_life_months, 2);
+        return round($asset->depreciableBase() / $asset->useful_life_months, Money::SCALE);
     }
 
     /** Depreciate one month. $period is any date in the target month. */
@@ -43,7 +44,7 @@ class AssetService
 
         return DB::transaction(function () use ($asset, $month, $user) {
             $asset = FixedAsset::lockForUpdate()->find($asset->id);
-            $remaining = round($asset->depreciableBase() - (float) $asset->accumulated_depreciation, 2);
+            $remaining = round($asset->depreciableBase() - (float) $asset->accumulated_depreciation, Money::SCALE);
             $amount = min(self::monthlyCharge($asset), $remaining);
 
             $asset->accumulated_depreciation = (float) $asset->accumulated_depreciation + $amount;
@@ -73,12 +74,12 @@ class AssetService
         $i = 0;
         while ($accumulated + 0.001 < $base && $i < 1200) {
             $i++;
-            $amount = min($charge, round($base - $accumulated, 2));
-            $accumulated = round($accumulated + $amount, 2);
+            $amount = min($charge, round($base - $accumulated, Money::SCALE));
+            $accumulated = round($accumulated + $amount, Money::SCALE);
             $rows[] = [
                 'month' => $i,
                 'amount' => $amount,
-                'book_value_after' => round((float) $asset->acquisition_cost - $accumulated, 2),
+                'book_value_after' => round((float) $asset->acquisition_cost - $accumulated, Money::SCALE),
             ];
         }
 

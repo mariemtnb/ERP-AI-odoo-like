@@ -97,10 +97,10 @@ class PricingTest extends TestCase
             'lines' => [['product' => $p->id, 'quantity' => 2, 'discount_pct' => 10]],
         ])->assertCreated();
 
-        $res->assertJsonPath('lines.0.unit_price', '80.00');
+        $res->assertJsonPath('lines.0.unit_price', '80.000');
         $res->assertJsonPath('lines.0.discount_pct', '10.00');
         $res->assertJsonPath('lines.0.subtotal', '144.00');
-        $res->assertJsonPath('total_amount', '144.00');
+        $res->assertJsonPath('total_amount', '144.000');
     }
 
     public function test_the_resolve_endpoint_returns_the_pricelist_price(): void
@@ -113,7 +113,7 @@ class PricingTest extends TestCase
         $this->actingAs($user, 'api')
             ->getJson("/api/v1/pricing/resolve?product={$p->id}&quantity=1")
             ->assertOk()
-            ->assertJsonPath('unit_price', '80.00')
-            ->assertJsonPath('base_price', '100.00');
+            ->assertJsonPath('unit_price', '80.000')
+            ->assertJsonPath('base_price', '100.000');
     }
 }
