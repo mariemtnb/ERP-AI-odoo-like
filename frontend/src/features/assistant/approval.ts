@@ -45,7 +45,7 @@ export const TITLES: Record<string, Record<Lang, string>> = {
   clear_instrument: { ar: "تحصيل شيك", fr: "Encaisser un chèque", en: "Mark a cheque as cleared" },
   bounce_instrument: { ar: "تسجيل شيك بدون رصيد", fr: "Enregistrer un chèque impayé", en: "Mark a cheque as bounced" },
   record_payment: { ar: "تسجيل دفعة", fr: "Enregistrer un paiement", en: "Record a payment" },
-  create_installment_plan: { ar: "إنشاء تقسيط (خلاص بالتقسيط)", fr: "Créer un paiement par facilités", en: "Set up an instalment plan" },
+  create_installment_plan: { ar: "إنشاء خطة تقسيط", fr: "Créer un paiement par facilités", en: "Set up an instalment plan" },
   settle_installment: { ar: "تسديد قسط", fr: "Régler une échéance", en: "Settle an instalment" },
   reconcile_bank_transaction: { ar: "تسوية حركة بنكية", fr: "Rapprocher une opération bancaire", en: "Reconcile a bank line" },
 };

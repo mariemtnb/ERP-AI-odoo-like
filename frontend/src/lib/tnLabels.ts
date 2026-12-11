@@ -2,9 +2,8 @@
  * Tunisian business vocabulary.
  *
  * Tunisian SMEs run their books in French, but the everyday spoken terms are
- * Arabic/Derja — a "traite" is a *kembya*, paying in instalments is *khlas bel
- * taqsit*. Showing the French term with the familiar one underneath is what
- * makes these screens readable to the person actually doing the work.
+ * Arabic. Showing the French term with the Arabic one underneath is what makes
+ * these screens readable to the person actually doing the work.
  *
  * `en` stays the interface language; `fr` and `local` are shown as helper text.
  */
@@ -18,7 +17,7 @@ export interface TnLabel {
 
 export const INSTRUMENT_KIND: Record<string, TnLabel> = {
   cheque: { en: "Cheque", fr: "Chèque", local: "Chèque / صك" },
-  traite: { en: "Commercial paper", fr: "Traite / Effet de commerce", local: "Kembya / كمبيالة" },
+  traite: { en: "Commercial paper", fr: "Traite / Effet de commerce", local: "كمبيالة" },
 };
 
 export const INSTRUMENT_STATUS: Record<string, TnLabel> = {
@@ -52,7 +51,7 @@ export const PAYMENT_METHOD: Record<string, TnLabel> = {
   cash: { en: "Cash", fr: "Espèces", local: "Cash / كاش" },
   bank_transfer: { en: "Bank transfer", fr: "Virement bancaire" },
   cheque: { en: "Cheque", fr: "Chèque" },
-  traite: { en: "Commercial paper", fr: "Traite", local: "Kembya" },
+  traite: { en: "Commercial paper", fr: "Traite", local: "كمبيالة" },
   card: { en: "Card", fr: "Carte bancaire" },
   bank_deposit: { en: "Cash deposit", fr: "Versement en banque" },
   bank_withdrawal: { en: "Bank withdrawal", fr: "Retrait bancaire" },
@@ -101,7 +100,7 @@ export function label(map: Record<string, TnLabel>, key: string): string {
   return map[key]?.en ?? key.replace(/_/g, " ");
 }
 
-/** "Émis" or "Traite / Effet de commerce · Kembya" — for tooltips and hints. */
+/** "Émis" or "Traite / Effet de commerce · كمبيالة", for tooltips and hints. */
 export function frLabel(map: Record<string, TnLabel>, key: string): string {
   const entry = map[key];
   if (!entry) return "";
