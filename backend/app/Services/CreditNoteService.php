@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Sales returns. A credit note credits some or all of a confirmed sale.
@@ -85,7 +86,7 @@ class CreditNoteService
             ]);
 
             foreach ($lines as $line) {
-                $lineTotal = round((float) $line['quantity'] * (float) $line['unit_price'], 2);
+                $lineTotal = round((float) $line['quantity'] * (float) $line['unit_price'], Money::SCALE);
                 $total += $lineTotal;
                 CreditNoteLine::create([
                     'credit_note_id' => $note->id,
@@ -108,7 +109,7 @@ class CreditNoteService
                 }
             }
 
-            $note->update(['total_amount' => round($total, 2)]);
+            $note->update(['total_amount' => round($total, Money::SCALE)]);
             self::postAccounting($note->fresh('lines'), $restock, $user);
 
             return $note->load(['lines.product', 'sale', 'customer', 'creator']);
@@ -122,7 +123,7 @@ class CreditNoteService
      */
     private static function postAccounting(CreditNote $note, bool $restock, User $user): void
     {
-        $revenue = round((float) $note->total_amount, 2);
+        $revenue = round((float) $note->total_amount, Money::SCALE);
         if ($revenue <= 0) {
             return;
         }
@@ -137,7 +138,7 @@ class CreditNoteService
             foreach ($note->lines as $line) {
                 $cost += (float) $line->quantity * (float) ($line->product->cost_price ?? 0);
             }
-            $cost = round($cost, 2);
+            $cost = round($cost, Money::SCALE);
             if ($cost > 0) {
                 $lines[] = ['account' => Account::INVENTORY, 'debit' => $cost, 'label' => "Return {$note->number}"];
                 $lines[] = ['account' => Account::COGS, 'credit' => $cost, 'label' => "Return {$note->number}"];

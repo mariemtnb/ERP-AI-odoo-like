@@ -93,14 +93,14 @@ export default function ReportsPage() {
                   <Td className="text-text-2">{r.category}</Td>
                   <Td className={cn("text-right", r.low && "text-danger")}>{Number(r.quantity)}</Td>
                   <Td className="text-right text-text-2">{Number(r.min_level)}</Td>
-                  <Td className="text-right">{Number(r.value).toFixed(2)}</Td>
+                  <Td className="text-right">{Number(r.value).toFixed(3)}</Td>
                 </tr>
               ))}
             </TBody>
           </Table>
           <p className="text-right text-sm text-text-2">
             {data.count} {t("rep.productsSuffix")} · {t("rep.totalStockValue")}{" "}
-            <span className="font-semibold">{Number(data.total).toFixed(2)}</span>
+            <span className="font-semibold">{Number(data.total).toFixed(3)}</span>
           </p>
         </>
       ) : (
@@ -119,14 +119,14 @@ export default function ReportsPage() {
                   <Td className="text-text-2">{r.date}</Td>
                   <Td>{r.customer}</Td>
                   <Td className="text-text-2">{t(`status.${r.status}`)}</Td>
-                  <Td className="text-right">{Number(r.total).toFixed(2)}</Td>
+                  <Td className="text-right">{Number(r.total).toFixed(3)}</Td>
                 </tr>
               ))}
             </TBody>
           </Table>
           <p className="text-right text-sm text-text-2">
             {data.count} {t("rep.docsSuffix")} · {t("rep.totalLabel")}{" "}
-            <span className="font-semibold">{Number(data.total).toFixed(2)}</span>
+            <span className="font-semibold">{Number(data.total).toFixed(3)}</span>
           </p>
         </>
       )}

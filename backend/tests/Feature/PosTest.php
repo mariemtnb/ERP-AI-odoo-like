@@ -53,7 +53,7 @@ class PosTest extends TestCase
         $session = PosService::openSession($this->cashier, 50);
 
         $this->assertTrue($session->isOpen());
-        $this->assertEquals('50.00', $session->opening_float);
+        $this->assertEquals('50.000', $session->opening_float);
         $this->assertSame($session->id, PosService::openSessionFor($this->cashier)->id);
     }
 
@@ -77,8 +77,8 @@ class PosTest extends TestCase
             $this->cashier,
         );
 
-        $this->assertEquals('3.60', $order->total_amount);
-        $this->assertEquals('1.40', $order->change_due); // 5.00 - 3.60
+        $this->assertEquals('3.600', $order->total_amount);
+        $this->assertEquals('1.400', $order->change_due); // 5.00 - 3.60
         $this->assertEquals(97.0, $this->stock());        // 100 - 3
         $this->assertCount(1, $order->payments);
     }
@@ -126,7 +126,7 @@ class PosTest extends TestCase
 
         $closed = PosService::closeSession($session, 41.50);
 
-        $this->assertEquals('42.00', $closed->expected_cash); // 30 float + 12 cash
+        $this->assertEquals('42.000', $closed->expected_cash); // 30 float + 12 cash
         $this->assertEquals(-0.50, $closed->variance());      // 41.50 counted - 42.00
         $this->assertFalse($closed->isOpen());
     }
@@ -154,14 +154,14 @@ class PosTest extends TestCase
                 'payments' => [['method' => 'cash', 'amount' => 3]],
             ])
             ->assertCreated()
-            ->assertJsonPath('total_amount', '2.40')
-            ->assertJsonPath('change_due', '0.60');
+            ->assertJsonPath('total_amount', '2.400')
+            ->assertJsonPath('change_due', '0.600');
 
         $session = PosSession::where('user_id', $this->cashier->id)->firstOrFail();
         $this->as($this->cashier)
             ->postJson("/api/v1/pos/session/{$session->id}/close", ['counted_cash' => 23])
             ->assertOk()
             ->assertJsonPath('status', 'closed')
-            ->assertJsonPath('expected_cash', '23.00'); // 20 + 3 cash
+            ->assertJsonPath('expected_cash', '23.000'); // 20 + 3 cash
     }
 }

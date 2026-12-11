@@ -32,15 +32,15 @@
         <td>{{ $r['code'] }}</td>
         <td>{{ $r['name'] }}</td>
         <td>{{ ucfirst($r['type']) }}</td>
-        <td class="r">{{ number_format($r['debit'], 2) }}</td>
-        <td class="r">{{ number_format($r['credit'], 2) }}</td>
-        <td class="r">{{ number_format($r['balance'], 2) }}</td>
+        <td class="r">{{ number_format($r['debit'], 3) }}</td>
+        <td class="r">{{ number_format($r['credit'], 3) }}</td>
+        <td class="r">{{ number_format($r['balance'], 3) }}</td>
       </tr>
       @endforeach
       <tr class="totals">
         <td colspan="3">Total</td>
-        <td class="r">{{ number_format($total_debit, 2) }}</td>
-        <td class="r">{{ number_format($total_credit, 2) }}</td>
+        <td class="r">{{ number_format($total_debit, 3) }}</td>
+        <td class="r">{{ number_format($total_credit, 3) }}</td>
         <td class="r">{{ $total_debit == $total_credit ? 'Balanced' : 'OUT OF BALANCE' }}</td>
       </tr>
     </tbody>

@@ -31,11 +31,11 @@
     <thead><tr><th>Code</th><th>Account</th><th class="r">Amount</th></tr></thead>
     <tbody>
       @forelse($income as $r)
-        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 2) }}</td></tr>
+        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 3) }}</td></tr>
       @empty
         <tr><td colspan="3">No income recorded in this period.</td></tr>
       @endforelse
-      <tr class="subtotal"><td colspan="2">Total income</td><td class="r">{{ number_format($total_income, 2) }}</td></tr>
+      <tr class="subtotal"><td colspan="2">Total income</td><td class="r">{{ number_format($total_income, 3) }}</td></tr>
     </tbody>
   </table>
 
@@ -44,17 +44,17 @@
     <thead><tr><th>Code</th><th>Account</th><th class="r">Amount</th></tr></thead>
     <tbody>
       @forelse($expenses as $r)
-        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 2) }}</td></tr>
+        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 3) }}</td></tr>
       @empty
         <tr><td colspan="3">No expenses recorded in this period.</td></tr>
       @endforelse
-      <tr class="subtotal"><td colspan="2">Total expenses</td><td class="r">{{ number_format($total_expenses, 2) }}</td></tr>
+      <tr class="subtotal"><td colspan="2">Total expenses</td><td class="r">{{ number_format($total_expenses, 3) }}</td></tr>
     </tbody>
   </table>
 
   <p class="net">
     Net {{ $net_profit >= 0 ? 'profit' : 'loss' }}:
-    <span class="{{ $net_profit >= 0 ? 'profit' : 'loss' }}">{{ number_format(abs($net_profit), 2) }}</span>
+    <span class="{{ $net_profit >= 0 ? 'profit' : 'loss' }}">{{ number_format(abs($net_profit), 3) }}</span>
   </p>
 </body>
 </html>

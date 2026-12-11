@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\InvalidTransition;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Report builder. Runs a small, safe query spec (source / group-by dimension /
@@ -84,7 +85,7 @@ class BiService
     {
         return $rows->map(fn ($r) => [
             'label' => (string) $r->label,
-            'value' => round((float) $r->value, 2),
+            'value' => round((float) $r->value, Money::SCALE),
         ])->values()->all();
     }
 }

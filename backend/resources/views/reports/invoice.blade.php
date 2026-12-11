@@ -50,13 +50,13 @@
         <td>{{ $line->product->sku }}</td>
         <td>{{ $line->product->name }}</td>
         <td class="r">{{ $line->quantity }}</td>
-        <td class="r">{{ number_format($line->unit_price, 2) }}</td>
-        <td class="r">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
+        <td class="r">{{ number_format($line->unit_price, 3) }}</td>
+        <td class="r">{{ number_format($line->quantity * $line->unit_price, 3) }}</td>
       </tr>
       @endforeach
       <tr class="total-row">
         <td colspan="4" class="r">Total due</td>
-        <td class="r">{{ number_format($sale->total_amount, 2) }}</td>
+        <td class="r">{{ number_format($sale->total_amount, 3) }}</td>
       </tr>
     </tbody>
   </table>

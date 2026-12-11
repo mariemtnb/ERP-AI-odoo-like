@@ -51,7 +51,7 @@ class VendorBillTest extends TestCase
         $this->postBill([
             'supplier' => $this->supplier->id, 'purchase_order' => $po->id, 'bill_date' => '2026-01-05',
             'lines' => [['product' => $this->product->id, 'quantity' => 10, 'unit_price' => 2]],
-        ])->assertCreated()->assertJsonPath('status', 'matched')->assertJsonPath('total_amount', '20.00');
+        ])->assertCreated()->assertJsonPath('status', 'matched')->assertJsonPath('total_amount', '20.000');
     }
 
     public function test_over_billing_more_than_received_is_an_exception(): void

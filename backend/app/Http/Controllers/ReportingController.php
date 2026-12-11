@@ -10,6 +10,7 @@ use App\Models\SaleLine;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /** Dashboard stats and reports — same payloads as the Django reporting app. */
 class ReportingController extends Controller
@@ -164,20 +165,20 @@ class ReportingController extends Controller
             ->whereBetween(DB::raw('COALESCE(received_date, order_date)'), [$from, $to])->get();
         [$purchasesGross, $inputVat, $inputByRate] = self::sumVat($purchases);
 
-        $net = round($outputVat - $inputVat, 2);
+        $net = round($outputVat - $inputVat, Money::SCALE);
 
         return response()->json([
             'title' => 'VAT return',
             'date_from' => $from,
             'date_to' => $to,
             'rate' => (float) (CompanyProfile::current()->default_vat_rate ?? 19), // default, for reference
-            'sales_gross' => round($salesGross, 2),
-            'sales_net' => round($salesGross - $outputVat, 2),
-            'output_vat' => round($outputVat, 2),
+            'sales_gross' => round($salesGross, Money::SCALE),
+            'sales_net' => round($salesGross - $outputVat, Money::SCALE),
+            'output_vat' => round($outputVat, Money::SCALE),
             'output_by_rate' => $outputByRate,
-            'purchases_gross' => round($purchasesGross, 2),
-            'purchases_net' => round($purchasesGross - $inputVat, 2),
-            'input_vat' => round($inputVat, 2),
+            'purchases_gross' => round($purchasesGross, Money::SCALE),
+            'purchases_net' => round($purchasesGross - $inputVat, Money::SCALE),
+            'input_vat' => round($inputVat, Money::SCALE),
             'input_by_rate' => $inputByRate,
             'net_vat_due' => max(0.0, $net),
             'vat_credit' => max(0.0, -$net),
@@ -210,11 +211,11 @@ class ReportingController extends Controller
 
         $rows = [];
         foreach ($byRate as $rate => $sums) {
-            $rows[] = ['rate' => (float) $rate, 'base' => round($sums['base'], 2), 'vat' => round($sums['vat'], 2)];
+            $rows[] = ['rate' => (float) $rate, 'base' => round($sums['base'], Money::SCALE), 'vat' => round($sums['vat'], Money::SCALE)];
         }
         usort($rows, fn ($a, $b) => $a['rate'] <=> $b['rate']);
 
-        return [round($gross, 2), round($vat, 2), $rows];
+        return [round($gross, Money::SCALE), round($vat, Money::SCALE), $rows];
     }
 
     /**
@@ -265,7 +266,7 @@ class ReportingController extends Controller
             $x = $n + $i;
             $projection[] = [
                 'date' => now()->addDays($i + 1)->format('Y-m-d'),
-                'revenue' => round(max(0, $a + $b * $x), 2),
+                'revenue' => round(max(0, $a + $b * $x), Money::SCALE),
             ];
         }
 
@@ -301,9 +302,9 @@ class ReportingController extends Controller
             'window_days' => $days,
             'horizon_days' => $horizon,
             'daily_revenue' => $daily->values()->all(),
-            'trend_per_day' => round($b, 2),
+            'trend_per_day' => round($b, Money::SCALE),
             'projection' => $projection,
-            'projected_total' => round(array_sum(array_column($projection, 'revenue')), 2),
+            'projected_total' => round(array_sum(array_column($projection, 'revenue')), Money::SCALE),
             'stockout_risk' => $risk->all(),
         ]);
     }

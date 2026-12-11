@@ -11,6 +11,7 @@ use App\Models\RfqBidLine;
 use App\Models\RfqLine;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Requests for quotation and supplier bids. A bid prices every RFQ line; the
@@ -85,7 +86,7 @@ class RfqService
                     'unit_price' => $unitPrice,
                 ]);
             }
-            $bid->update(['total_amount' => round($total, 2)]);
+            $bid->update(['total_amount' => round($total, Money::SCALE)]);
 
             return $bid->load('lines');
         });

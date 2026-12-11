@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class ExpenseClaim extends Model
 {
@@ -28,7 +29,7 @@ class ExpenseClaim extends Model
     {
         return [
             'claim_date' => 'date:Y-m-d',
-            'amount' => 'decimal:2',
+            'amount' => Money::CAST,
             'decided_at' => 'datetime',
             'created_at' => 'datetime',
         ];

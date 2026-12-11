@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Support\Money;
 
 class Sale extends Model
 {
@@ -25,7 +26,7 @@ class Sale extends Model
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => 'decimal:2', 'emailed_at' => 'datetime'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'emailed_at' => 'datetime'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */

@@ -69,7 +69,7 @@ class PortalEmailTest extends TestCase
             ->assertOk()
             ->assertJsonPath('number', 'SO-1')
             ->assertJsonPath('customer.name', 'Ahmed')
-            ->assertJsonPath('total_amount', '100.00')
+            ->assertJsonPath('total_amount', '100.000')
             ->assertJsonCount(1, 'lines');
     }
 

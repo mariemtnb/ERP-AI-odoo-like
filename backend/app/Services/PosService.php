@@ -10,6 +10,7 @@ use App\Models\PosSession;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Point of Sale lifecycle. Stock only ever moves through StockService, exactly
@@ -43,7 +44,7 @@ class PosService
 
         return PosSession::create([
             'user_id' => $cashier->id,
-            'opening_float' => round($openingFloat, 2),
+            'opening_float' => round($openingFloat, Money::SCALE),
             'opened_at' => now(),
         ]);
     }
@@ -81,14 +82,14 @@ class PosService
                 $product, (float) $line['quantity'], $customer
             );
             $discount = (float) ($line['discount_pct'] ?? 0);
-            $lineTotal = round((float) $line['quantity'] * (float) $price * (1 - $discount / 100), 2);
+            $lineTotal = round((float) $line['quantity'] * (float) $price * (1 - $discount / 100), Money::SCALE);
 
             $lines[$i]['unit_price'] = $price;
             $lines[$i]['discount_pct'] = $discount;
             $lines[$i]['_line_total'] = $lineTotal;
             $total += $lineTotal;
         }
-        $total = round($total, 2);
+        $total = round($total, Money::SCALE);
 
         $paid = 0.0;
         foreach ($payments as $p) {
@@ -97,7 +98,7 @@ class PosService
             }
             $paid += (float) $p['amount'];
         }
-        $paid = round($paid, 2);
+        $paid = round($paid, Money::SCALE);
 
         if ($paid + 0.001 < $total) {
             throw new InvalidTransition(
@@ -112,7 +113,7 @@ class PosService
                 'customer_id' => $customerId,
                 'total_amount' => $total,
                 'paid_amount' => $paid,
-                'change_due' => round($paid - $total, 2),
+                'change_due' => round($paid - $total, Money::SCALE),
                 'created_by' => $user->id,
             ]);
 
@@ -141,7 +142,7 @@ class PosService
                 PosPayment::create([
                     'pos_order_id' => $order->id,
                     'method' => $p['method'],
-                    'amount' => round((float) $p['amount'], 2),
+                    'amount' => round((float) $p['amount'], Money::SCALE),
                 ]);
             }
 
@@ -171,8 +172,8 @@ class PosService
 
         $session->update([
             'status' => PosSession::STATUS_CLOSED,
-            'expected_cash' => round((float) $session->opening_float + $cashTaken, 2),
-            'closing_counted' => round($countedCash, 2),
+            'expected_cash' => round((float) $session->opening_float + $cashTaken, Money::SCALE),
+            'closing_counted' => round($countedCash, Money::SCALE),
             'closed_at' => now(),
         ]);
 

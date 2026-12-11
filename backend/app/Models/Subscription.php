@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class Subscription extends Model
 {
@@ -28,7 +29,7 @@ class Subscription extends Model
     protected function casts(): array
     {
         return [
-            'amount' => 'decimal:2',
+            'amount' => Money::CAST,
             'start_date' => 'date:Y-m-d',
             'next_invoice_date' => 'date:Y-m-d',
         ];

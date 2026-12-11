@@ -9,7 +9,7 @@ import * as rfqApi from "@/api/rfq";
 import type { Product } from "@/types";
 import { useI18n } from "@/lib/i18n";
 
-const money = (n: string | number) => Number(n).toFixed(2);
+const money = (n: string | number) => Number(n).toFixed(3);
 
 export default function RfqPage() {
   const { t } = useI18n();
@@ -135,7 +135,7 @@ function BidForm({ rfq, onDone }: { rfq: rfqApi.Rfq; onDone: () => void }) {
           {rfq.lines.map((l) => (
             <tr key={l.id} style={{ borderTop: "1px solid var(--border)" }}>
               <Td>{l.product_name}</Td><Td right mono>{l.quantity}</Td>
-              <Td right><input type="number" min={0} step="0.01" value={prices[l.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [l.id]: e.target.value }))}
+              <Td right><input type="number" min={0} step="0.001" value={prices[l.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [l.id]: e.target.value }))}
                 style={{ width: 100, textAlign: "right", background: "var(--surface-hover)", border: "1px solid var(--border)", borderRadius: 8, padding: "6px 8px", color: "var(--text-strong)" }} /></Td>
             </tr>
           ))}

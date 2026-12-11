@@ -130,7 +130,7 @@ export default function ProductsPage() {
                     <Badge tone="red" className="ml-2">{t("products.low")}</Badge>
                   )}
                 </Td>
-                <Td className="text-right">{Number(p.sale_price).toFixed(2)}</Td>
+                <Td className="text-right">{Number(p.sale_price).toFixed(3)}</Td>
                 <Td>
                   <Badge tone={p.is_active ? "green" : "red"}>
                     {p.is_active ? t("common.active") : t("common.inactive")}

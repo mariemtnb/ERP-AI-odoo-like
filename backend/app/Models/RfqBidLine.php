@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class RfqBidLine extends Model
 {
@@ -13,7 +14,7 @@ class RfqBidLine extends Model
 
     protected function casts(): array
     {
-        return ['unit_price' => 'decimal:2'];
+        return ['unit_price' => Money::CAST];
     }
 
     public function bid(): BelongsTo

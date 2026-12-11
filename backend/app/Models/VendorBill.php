@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class VendorBill extends Model
 {
@@ -25,7 +26,7 @@ class VendorBill extends Model
 
     protected function casts(): array
     {
-        return ['bill_date' => 'date:Y-m-d', 'total_amount' => 'decimal:2', 'approved_at' => 'datetime'];
+        return ['bill_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'approved_at' => 'datetime'];
     }
 
     public function supplier(): BelongsTo

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class PosOrderLine extends Model
 {
@@ -19,9 +20,9 @@ class PosOrderLine extends Model
     {
         return [
             'quantity' => 'decimal:3',
-            'unit_price' => 'decimal:2',
+            'unit_price' => Money::CAST,
             'discount_pct' => 'decimal:2',
-            'line_total' => 'decimal:2',
+            'line_total' => Money::CAST,
         ];
     }
 

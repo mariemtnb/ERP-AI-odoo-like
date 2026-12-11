@@ -87,7 +87,7 @@ class ReorderTest extends TestCase
         $this->assertEquals(PurchaseOrder::STATUS_DRAFT, $po->status);
         $this->assertEquals(2, $po->lines->count());
         // total = 30*4 + 50*7 = 120 + 350 = 470
-        $this->assertEquals('470.00', $po->total_amount);
+        $this->assertEquals('470.000', $po->total_amount);
     }
 
     public function test_rules_without_supplier_are_reported_unassigned(): void

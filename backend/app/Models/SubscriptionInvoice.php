@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class SubscriptionInvoice extends Model
 {
@@ -13,7 +14,7 @@ class SubscriptionInvoice extends Model
 
     protected function casts(): array
     {
-        return ['period_start' => 'date:Y-m-d', 'amount' => 'decimal:2', 'issued_at' => 'datetime'];
+        return ['period_start' => 'date:Y-m-d', 'amount' => Money::CAST, 'issued_at' => 'datetime'];
     }
 
     public function subscription(): BelongsTo

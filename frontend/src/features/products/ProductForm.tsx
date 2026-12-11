@@ -95,7 +95,7 @@ export function ProductForm({
           <Input
             id="cost_price"
             type="number"
-            step="0.01"
+            step="0.001"
             min="0"
             value={values.cost_price}
             onChange={set("cost_price")}
@@ -106,7 +106,7 @@ export function ProductForm({
           <Input
             id="sale_price"
             type="number"
-            step="0.01"
+            step="0.001"
             min="0"
             value={values.sale_price}
             onChange={set("sale_price")}

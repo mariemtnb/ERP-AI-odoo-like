@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\AccountMap;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Support\Money;
 
 /**
  * Bank reconciliation: import statement lines, match them against what the
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 class ReconciliationService
 {
     /** Amounts within this tolerance are treated as equal. */
-    private const EPSILON = 0.005;
+    private const EPSILON = Money::EPSILON;
 
     /** Days either side of the bank date to consider a candidate. */
     private const DATE_WINDOW = 7;

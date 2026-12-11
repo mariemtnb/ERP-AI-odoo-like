@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class PosOrder extends Model
 {
@@ -26,9 +27,9 @@ class PosOrder extends Model
     protected function casts(): array
     {
         return [
-            'total_amount' => 'decimal:2',
-            'paid_amount' => 'decimal:2',
-            'change_due' => 'decimal:2',
+            'total_amount' => Money::CAST,
+            'paid_amount' => Money::CAST,
+            'change_due' => Money::CAST,
             'created_at' => 'datetime',
         ];
     }

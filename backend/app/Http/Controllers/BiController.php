@@ -6,6 +6,7 @@ use App\Exceptions\InvalidTransition;
 use App\Models\SavedReport;
 use App\Services\BiService;
 use Illuminate\Http\Request;
+use App\Support\Money;
 
 class BiController extends Controller
 {
@@ -27,7 +28,7 @@ class BiController extends Controller
             'group_by' => $data['group_by'],
             'measure' => $data['measure'],
             'rows' => $rows,
-            'total' => round(array_sum(array_map(fn ($r) => $r['value'], $rows)), 2),
+            'total' => round(array_sum(array_map(fn ($r) => $r['value'], $rows)), Money::SCALE),
         ]);
     }
 
@@ -63,7 +64,7 @@ class BiController extends Controller
 
         return response()->json($report->toApi() + [
             'rows' => $rows,
-            'total' => round(array_sum(array_map(fn ($r) => $r['value'], $rows)), 2),
+            'total' => round(array_sum(array_map(fn ($r) => $r['value'], $rows)), Money::SCALE),
         ]);
     }
 

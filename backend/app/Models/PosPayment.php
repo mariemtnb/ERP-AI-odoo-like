@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Money;
 
 class PosPayment extends Model
 {
@@ -17,7 +18,7 @@ class PosPayment extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'created_at' => 'datetime'];
+        return ['amount' => Money::CAST, 'created_at' => 'datetime'];
     }
 
     public function order(): BelongsTo

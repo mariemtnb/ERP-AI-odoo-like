@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class PurchaseOrder extends Model
 {
@@ -30,7 +31,7 @@ class PurchaseOrder extends Model
         return [
             'order_date' => 'date:Y-m-d',
             'received_date' => 'date:Y-m-d',
-            'total_amount' => 'decimal:2',
+            'total_amount' => Money::CAST,
             'approved_at' => 'datetime',
         ];
     }

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n";
 import * as sub from "@/api/subscriptions";
 
-const money = (n: string | number) => Number(n).toFixed(2);
+const money = (n: string | number) => Number(n).toFixed(3);
 const STATUS_COLOR: Record<string, string> = { active: "var(--emerald-400)", paused: "var(--amber-400,#d99a2b)", cancelled: "var(--rose-400)" };
 
 export default function SubscriptionsPage() {
@@ -92,7 +92,7 @@ function NewSubscription({ onDone, onCancel }: { onDone: () => void; onCancel: (
         </select>
       </Field>
       <Field label={t("field.description")}><Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("subs.descPlaceholder")} /></Field>
-      <Field label={t("subs.amountLabel")}><Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+      <Field label={t("subs.amountLabel")}><Input type="number" min={0} step="0.001" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label={t("subs.interval")}>
         <select value={interval} onChange={(e) => setInterval(e.target.value)} style={selectStyle}>
           <option value="monthly">{t("subs.monthly")}</option><option value="quarterly">{t("subs.quarterly")}</option><option value="yearly">{t("subs.yearly")}</option>

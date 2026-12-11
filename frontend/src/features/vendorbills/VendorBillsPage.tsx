@@ -56,7 +56,7 @@ export default function VendorBillsPage() {
                 </Td>
                 <Td>{b.supplier_name}</Td>
                 <Td>{b.purchase_order_number ?? "—"}</Td>
-                <Td className="text-right">{Number(b.total_amount).toFixed(2)}</Td>
+                <Td className="text-right">{Number(b.total_amount).toFixed(3)}</Td>
                 <Td><Badge tone={STATUS_TONE[b.status] ?? "neutral"}>{b.status}</Badge></Td>
               </tr>
             ))}
@@ -87,7 +87,7 @@ function DetailDialog({ id, onClose, onChanged }: { id: number; onClose: () => v
             <Badge tone={STATUS_TONE[b.status] ?? "neutral"}>{b.status}</Badge>
             <span className="text-text-2">{b.supplier_name}</span>
             {b.purchase_order_number && <span className="text-text-3">vs {b.purchase_order_number}</span>}
-            <span className="ml-auto font-semibold">Total {Number(b.total_amount).toFixed(2)}</span>
+            <span className="ml-auto font-semibold">Total {Number(b.total_amount).toFixed(3)}</span>
           </div>
 
           <Table>
@@ -105,8 +105,8 @@ function DetailDialog({ id, onClose, onChanged }: { id: number; onClose: () => v
                   <Td className="text-right">{m.billed_qty}</Td>
                   <Td className="text-right">{m.ordered_qty}</Td>
                   <Td className="text-right">{m.received_qty}</Td>
-                  <Td className="text-right">{m.billed_price.toFixed(2)}</Td>
-                  <Td className="text-right">{m.ordered_price != null ? m.ordered_price.toFixed(2) : "—"}</Td>
+                  <Td className="text-right">{m.billed_price.toFixed(3)}</Td>
+                  <Td className="text-right">{m.ordered_price != null ? m.ordered_price.toFixed(3) : "—"}</Td>
                   <Td>
                     {m.flags.length === 0 ? (
                       <span className="inline-flex items-center gap-1 text-emerald-500"><CheckCircle2 className="h-4 w-4" /> OK</span>
@@ -211,7 +211,7 @@ function CreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               </Select>
               <Input type="number" step="0.001" min="0" placeholder="Qty" value={l.quantity}
                 onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} required />
-              <Input type="number" step="0.01" min="0" placeholder="Price" value={l.unit_price}
+              <Input type="number" step="0.001" min="0" placeholder="Price" value={l.unit_price}
                 onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, unit_price: e.target.value } : x))} />
               <Button type="button" size="sm" variant="ghost" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>

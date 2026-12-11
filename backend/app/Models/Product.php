@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Money;
 
 class Product extends Model
 {
@@ -28,9 +29,9 @@ class Product extends Model
     {
         return [
             'is_active' => 'boolean',
-            'cost_price' => 'decimal:2',
+            'cost_price' => Money::CAST,
             'avg_cost' => 'decimal:4',
-            'sale_price' => 'decimal:2',
+            'sale_price' => Money::CAST,
             'quantity_in_stock' => 'decimal:3',
             'min_stock_level' => 'decimal:3',
         ];

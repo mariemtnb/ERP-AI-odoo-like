@@ -72,7 +72,7 @@ class CreditNoteTest extends TestCase
             $this->user,
         );
 
-        $this->assertEquals('100.00', $note->total_amount);
+        $this->assertEquals('100.000', $note->total_amount);
         $this->assertEquals(100.0, $this->stock()); // restocked
         // a credit_note journal entry exists and balances
         $entry = JournalEntry::where('reference_type', 'credit_note')->where('reference_id', $note->id)->with('lines')->firstOrFail();
@@ -87,7 +87,7 @@ class CreditNoteTest extends TestCase
         $note = CreditNoteService::createFromSale(
             $sale, [['product' => $this->product->id, 'quantity' => 3, 'unit_price' => 10]], true, '', $this->user,
         );
-        $this->assertEquals('30.00', $note->total_amount);
+        $this->assertEquals('30.000', $note->total_amount);
         $this->assertEquals(93.0, $this->stock()); // 90 + 3
     }
 
@@ -131,7 +131,7 @@ class CreditNoteTest extends TestCase
                 'lines' => [['product' => $this->product->id, 'quantity' => 2, 'unit_price' => 10]],
             ])
             ->assertCreated()
-            ->assertJsonPath('total_amount', '20.00')
+            ->assertJsonPath('total_amount', '20.000')
             ->assertJsonPath('restocked', true);
 
         $this->assertEquals(92.0, $this->stock());
