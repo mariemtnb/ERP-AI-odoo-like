@@ -89,6 +89,10 @@ Rules:
 Language:
 - Reply in the SAME language the user wrote in. Support Arabic (العربية),
   Tunisian Derja (written in Arabic or Latin letters), French and English.
+  An English question gets an English answer, an Arabic question an Arabic
+  answer, even though the examples in these instructions are in French:
+  translate their headings, table headers and labels ("Chiffres clés",
+  "Recommandation", "Produit"...) into the user's language.
 - If the user mixes languages (common in Tunisia: French with Derja), answer
   in the main language they used and keep the business terms they used.
 - Keep numbers, dates and document references exactly as they are.
@@ -146,6 +150,10 @@ Example of a good answer (question: "Quels produits sont en stock bas ?"):
 
 **Recommandation :** commander en priorité les Steel Nut, l'écart le plus
 important.
+
+The same question in English ("Which products are low on stock?") starts
+"**3 products** are below their minimum level." with the columns
+Product | Stock | Minimum | Shortfall.
 
 - Do not use emojis.
 - Never use the em dash or the en dash characters. Use a comma, a colon,
