@@ -19,7 +19,7 @@ WRITE_TOOL_NAMES = {
     "create_customer", "update_customer", "create_supplier", "create_product",
     "update_stock", "create_purchase_order", "create_sale", "confirm_sale",
     "generate_invoice", "transfer_stock", "create_lead",
-    # Tunisian treasury — every one of these moves money or the books.
+    # Tunisian treasury: every one of these moves money or the books.
     "create_installment_plan", "register_instrument", "deposit_instrument",
     "clear_instrument", "bounce_instrument", "record_payment",
     "settle_installment", "reconcile_bank_transaction",
@@ -165,8 +165,8 @@ def build_tools(token: str) -> list:
     @tool
     def list_outstanding_instruments(kind: str = "", direction: str = "") -> dict:
         """List cheques and commercial paper (traites / kembyelet) still
-        expected to move money — received but not yet cashed, or issued but not
-        yet debited. kind: 'cheque' or 'traite' — leave it EMPTY unless the
+        expected to move money: received but not yet cashed, or issued but not
+        yet debited. kind: 'cheque' or 'traite': leave it EMPTY unless the
         user explicitly wants only one kind (in Tunisia "chèques" usually
         covers traites too). direction: 'incoming' (from customers, money owed
         to us) or 'outgoing' (to suppliers, money we owe). Use for "which
@@ -247,7 +247,7 @@ def build_tools(token: str) -> list:
     def suggest_bank_match(transaction_id: int) -> dict:
         """For one bank statement line, the ranked candidate payments,
         cheques and instalments it could correspond to, with a score. Use
-        this to help the user reconcile — then let THEM choose, or call
+        this to help the user reconcile: then let THEM choose, or call
         reconcile_bank_transaction once they say which one."""
         return _fmt(http.get(f"/reconciliation/{transaction_id}/suggestions"))
 
@@ -269,7 +269,7 @@ def build_tools(token: str) -> list:
     def explain_journal_entry(entry_id: int) -> dict:
         """Explain why a journal entry exists: the business event that caused
         it, and what each debit and credit line does to which account. Use
-        this whenever the user asks why something was posted — answer from
+        this whenever the user asks why something was posted: answer from
         this result, never from your own assumptions about accounting rules."""
         return _fmt(http.get(f"/accounting/entries/{entry_id}/explain"))
 
@@ -278,7 +278,7 @@ def build_tools(token: str) -> list:
         """The company's fiscal profile (tax identifiers, VAT rate, currency,
         payment terms, stamp duty) and how each kind of movement maps to a
         ledger account. Consult this before stating anything about the
-        company's accounting setup — these are settings, not fixed rules."""
+        company's accounting setup: these are settings, not fixed rules."""
         profile = _fmt(http.get("/localization/profile"))
         mappings = _fmt(http.get("/localization/mappings"))
         return {"profile": profile, "account_mappings": mappings}
@@ -416,7 +416,7 @@ def build_tools(token: str) -> list:
         """Create a sale for a customer. Leave confirm=False for a draft; set
         confirm=True to also confirm it and move stock in one step (preferred
         when the user says the sale actually happened). When confirm=True you do
-        NOT need to call confirm_sale afterwards — never guess a sale id."""
+        NOT need to call confirm_sale afterwards: never guess a sale id."""
         from datetime import date
 
         payload = {
@@ -490,7 +490,7 @@ def build_tools(token: str) -> list:
         """Create an instalment payment plan ("khlas bel taqsit") splitting a
         sale or purchase into scheduled échéances. reference_type is 'sale' or
         'purchase'. frequency: weekly, biweekly, monthly, quarterly. The plan
-        reschedules an existing debt — it does not create a new one, and
+        reschedules an existing debt: it does not create a new one, and
         nothing is posted until an instalment is actually paid."""
         payload = {
             "reference_type": reference_type,
@@ -550,7 +550,7 @@ def build_tools(token: str) -> list:
 
     @tool
     def clear_instrument(instrument_id: int, date: str = "", fees: float = 0) -> dict:
-        """Mark a cheque or traite as cleared — the bank credited (or debited)
+        """Mark a cheque or traite as cleared: the bank credited (or debited)
         the money. Posts the movement to the bank account and expenses any
         bank fees. Only do this when the user confirms it appeared on the
         statement."""
@@ -568,7 +568,7 @@ def build_tools(token: str) -> list:
         """Record a cheque or traite returned unpaid (chèque sans provision /
         effet impayé). Reverses the recognition, puts the debt back on the
         counterparty, expenses any return fee, and reopens whatever instalment
-        it was covering. This is a serious accounting event — always confirm
+        it was covering. This is a serious accounting event: always confirm
         the reason with the user first."""
         payload = {
             "reason": reason,
@@ -588,7 +588,7 @@ def build_tools(token: str) -> list:
         """Record money actually moving. direction: 'inbound' (received) or
         'outbound' (paid). method: cash, bank_transfer, card, bank_deposit,
         bank_withdrawal. Set is_advance for an avance/acompte received before
-        any invoice. Do NOT use this for cheques or traites — register those
+        any invoice. Do NOT use this for cheques or traites: register those
         with register_instrument instead, since they only hit the bank when
         they clear."""
         payload: dict = {
@@ -633,7 +633,7 @@ def build_tools(token: str) -> list:
         """Match a bank statement line to what it represents. matchable_type:
         payment, instrument, installment, sale, purchase, or 'adjustment' for
         a bank charge or unidentified line. Call suggest_bank_match first and
-        let the user pick — never guess which invoice a line belongs to."""
+        let the user pick: never guess which invoice a line belongs to."""
         payload: dict = {
             "matchable_type": matchable_type,
             "amount": amount,

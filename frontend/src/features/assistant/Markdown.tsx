@@ -4,7 +4,7 @@
  * Supports what the agent is told to write: headings, paragraphs, bullet and
  * numbered lists, tables, block quotes, fenced code, rules, and inline
  * **bold**, *italic*, `code` and [links](https://…). It builds React elements
- * directly — never HTML strings — so model output cannot inject markup.
+ * directly (never HTML strings), so model output cannot inject markup.
  * Deliberately tolerant: it also renders a half-written answer while tokens
  * are still streaming in.
  */
