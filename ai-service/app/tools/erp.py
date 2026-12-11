@@ -46,11 +46,22 @@ def _fmt(response: httpx.Response) -> dict | list | str:
         return response.text[:500]
 
 
+class ActionCancelled(Exception):
+    """The user declined a proposed write. Not a permission problem."""
+
+
 def _confirm(action: str, details: dict):
     """Pause the graph until the user approves this write action."""
     decision = interrupt({"action": action, "details": details})
     if not (isinstance(decision, dict) and decision.get("approved")):
-        raise PermissionError("The user rejected this action. Do not retry it.")
+        # Named so the model reads it as a cancellation: raising
+        # PermissionError made it tell the user they lacked the rights.
+        raise ActionCancelled(
+            "CANCELLED BY THE USER: the user clicked Reject, so nothing was "
+            "written. Tell the user the action was cancelled as they asked. "
+            "This is not a permission error. Do not retry it. Answer in "
+            "the language of the user's original request."
+        )
 
 
 def build_tools(token: str) -> list:

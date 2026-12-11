@@ -13,9 +13,18 @@ import { useI18n } from "@/lib/i18n";
 
 let nextLocalId = -1;
 
-/** Voice input via the browser's Web Speech API (Chrome/Edge). */
+/**
+ * Voice input via the browser's Web Speech API (Chrome/Edge).
+ *
+ * In Chrome and Edge this API normally sends the audio to the browser
+ * vendor's speech service: it is the one place where data can leave the
+ * company's servers. When the browser can recognise the language on the
+ * device (SpeechRecognition.available with processLocally), recognition is
+ * forced to stay local; otherwise the tooltip says the audio goes out.
+ */
 function useSpeech(onResult: (text: string) => void) {
   const [listening, setListening] = useState(false);
+  const [onDevice, setOnDevice] = useState(false);
   const recRef = useRef<any>(null);
   const supported =
     typeof window !== "undefined" &&
@@ -30,6 +39,7 @@ function useSpeech(onResult: (text: string) => void) {
     const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
     const rec = new SR();
     rec.lang = navigator.language.startsWith("fr") ? "fr-FR" : "en-US";
+    if (onDevice && "processLocally" in rec) rec.processLocally = true;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     rec.onresult = (e: any) => onResult(e.results[0][0].transcript);
@@ -40,7 +50,16 @@ function useSpeech(onResult: (text: string) => void) {
     rec.start();
   }
 
-  return { supported, listening, toggle };
+  useEffect(() => {
+    const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+    if (!SR?.available) return;
+    const lang = navigator.language.startsWith("fr") ? "fr-FR" : "en-US";
+    SR.available({ langs: [lang], processLocally: true })
+      .then((state: string) => setOnDevice(state === "available"))
+      .catch(() => setOnDevice(false));
+  }, []);
+
+  return { supported, listening, toggle, onDevice };
 }
 
 /** The answer being written right now: the steps taken and the text so far. */
@@ -255,7 +274,7 @@ export default function AssistantPage() {
           className="border-0 bg-transparent shadow-none hover:shadow-none focus:shadow-none"
         />
         {speech.supported && (
-          <Tooltip label={speech.listening ? tr("asst.stopListening") : tr("asst.talkTip")}>
+          <Tooltip label={speech.listening ? tr("asst.stopListening") : `${tr("asst.talkTip")} ${tr(speech.onDevice ? "asst.voiceLocal" : "asst.voiceCloud")}`}>
             <Button
               type="button"
               size="icon"
