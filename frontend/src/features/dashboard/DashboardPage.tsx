@@ -51,6 +51,9 @@ function greetingKey() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  // Treasury figures and purchase orders are manager-level (see the rights
+  // matrix); the API refuses them to employees, so the UI does not offer them.
+  const canManage = user?.role === "admin" || user?.role === "manager" || user?.role === "super_admin";
   const { t } = useI18n();
   const navigate = useNavigate();
   const range = useMemo(monthRange, []);
@@ -70,12 +73,13 @@ export default function DashboardPage() {
   const firstName = user?.first_name || (user?.email?.split("@")[0] ?? "there");
 
   // headline insight, derived from the most urgent real signal
+  const reorderHint = canManage ? "Consider a purchase order" : "Let a manager know so they can reorder";
   const risk = forecast?.stockout_risk?.[0];
   const low = data?.low_stock?.[0];
   const insight = risk
-    ? `${risk.name} is selling ~${risk.daily_consumption}/day and will run out in about ${risk.days_until_stockout} days. Consider a purchase order to avoid a stockout.`
+    ? `${risk.name} is selling ~${risk.daily_consumption}/day and will run out in about ${risk.days_until_stockout} days. ${reorderHint} to avoid a stockout.`
     : low
-      ? `${low.name} is low on stock (${Number(low.quantity_in_stock)}/${Number(low.min_stock_level)}). Consider a purchase order to restock before it runs out.`
+      ? `${low.name} is low on stock (${Number(low.quantity_in_stock)}/${Number(low.min_stock_level)}). ${reorderHint} before it runs out.`
       : "Everything looks healthy right now — no stockouts on the horizon and stock is above minimums.";
 
   return (
@@ -127,7 +131,7 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <TreasuryCards />
+      {canManage && <TreasuryCards />}
 
       {/* Revenue trend + AI insight */}
       <div className="mb-5 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
@@ -169,9 +173,11 @@ export default function DashboardPage() {
             </div>
             <p style={{ margin: 0, font: "400 14px/1.55 var(--font-sans)", color: "var(--text-body)" }}>{insight}</p>
             <div className="mt-auto flex gap-2">
-              <Button variant="primary" size="sm" icon={<Check size={14} />} onClick={() => navigate("/purchases")}>
-                {t("dash.draftPO")}
-              </Button>
+              {canManage && (
+                <Button variant="primary" size="sm" icon={<Check size={14} />} onClick={() => navigate("/purchases")}>
+                  {t("dash.draftPO")}
+                </Button>
+              )}
               <Button variant="ghost" size="sm">{t("dash.dismiss")}</Button>
             </div>
           </div>

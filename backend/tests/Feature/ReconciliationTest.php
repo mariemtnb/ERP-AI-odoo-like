@@ -349,7 +349,7 @@ class ReconciliationTest extends TestCase
 
         $this->actingAs($employee, 'api')
             ->getJson("/api/v1/reconciliation/{$tx->id}/suggestions")
-            ->assertOk();
+            ->assertStatus(403);
 
         $this->actingAs($employee, 'api')
             ->postJson("/api/v1/reconciliation/{$tx->id}/match", [

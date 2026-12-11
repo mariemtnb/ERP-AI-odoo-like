@@ -17,10 +17,15 @@ import { useI18n } from "@/lib/i18n";
 export function TreasuryCards() {
   const navigate = useNavigate();
   const { t } = useI18n();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["treasury"],
     queryFn: () => getTreasuryDashboard(),
+    retry: false,
   });
+
+  // A role without treasury access gets 403: show nothing rather than a
+  // skeleton that never resolves.
+  if (isError) return null;
 
   if (isLoading || !data) {
     return (

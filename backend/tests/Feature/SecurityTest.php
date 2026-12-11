@@ -125,7 +125,7 @@ class SecurityTest extends TestCase
         // Orphan the attachment: the id alone must no longer be a key to the file.
         $instrument->forceDelete();
 
-        $this->actingAs($this->employee, 'api')
+        $this->actingAs($this->admin, 'api')
             ->get("/api/v1/attachments/{$attachment->id}")
             ->assertStatus(404);
     }

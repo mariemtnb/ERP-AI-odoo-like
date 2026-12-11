@@ -408,12 +408,12 @@ class InstallmentTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_employee_can_read_plans_but_not_create_them(): void
+    public function test_employee_can_neither_read_nor_create_plans(): void
     {
         $employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         $this->plan();
 
-        $this->actingAs($employee, 'api')->getJson('/api/v1/installment-plans')->assertOk();
+        $this->actingAs($employee, 'api')->getJson('/api/v1/installment-plans')->assertStatus(403);
         $this->actingAs($employee, 'api')
             ->postJson('/api/v1/installment-plans', [
                 'reference_type' => 'sale',
