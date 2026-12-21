@@ -23,6 +23,11 @@ export interface Employee {
   is_active: boolean;
   outstanding_advance: string;
   notes: string;
+  cin?: string;
+  id_type?: string;
+  cnss_number?: string;
+  marital_status?: number;
+  address?: string;
 }
 
 export interface EmployeeAdvance {

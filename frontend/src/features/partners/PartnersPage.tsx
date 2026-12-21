@@ -14,8 +14,10 @@ import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useI18n } from "@/lib/i18n";
 import type { Partner } from "@/types";
+import { Select } from "@/components/ui/select";
+import { listWithholdingRates } from "@/api/withholding";
 
-const empty = { name: "", email: "", phone: "", address: "", notes: "" };
+const empty = { name: "", email: "", phone: "", address: "", notes: "", tax_id: "", stamp_exempt: false, withholding_code: "", credit_limit: "", payment_terms_days: "", credit_hold: false };
 
 export default function PartnersPage({
   kind,
@@ -44,11 +46,20 @@ export default function PartnersPage({
 
   const invalidate = () => qc.invalidateQueries({ queryKey: [kind] });
 
+  function payload() {
+    const { stamp_exempt, withholding_code, credit_limit, payment_terms_days, credit_hold, ...common } = form;
+    return kind === "customers"
+      ? { ...common, stamp_exempt, credit_hold,
+          credit_limit: credit_limit === "" ? null : Number(credit_limit),
+          payment_terms_days: payment_terms_days === "" ? null : Number(payment_terms_days) }
+      : { ...common, withholding_code: withholding_code || null };
+  }
+
   const saveMutation = useMutation({
     mutationFn: () =>
       dialog === "create"
-        ? client.create(form)
-        : client.update((dialog as Partner).id, form),
+        ? client.create(payload())
+        : client.update((dialog as Partner).id, payload()),
     onSuccess: () => {
       invalidate();
       setDialog(null);
@@ -75,6 +86,12 @@ export default function PartnersPage({
             phone: target.phone,
             address: target.address,
             notes: target.notes,
+            tax_id: target.tax_id ?? "",
+            stamp_exempt: !!target.stamp_exempt,
+            withholding_code: target.withholding_code ?? "",
+            credit_limit: target.credit_limit != null ? String(target.credit_limit) : "",
+            payment_terms_days: target.payment_terms_days != null ? String(target.payment_terms_days) : "",
+            credit_hold: !!target.credit_hold,
           }
     );
     setDialog(target);
@@ -87,6 +104,7 @@ export default function PartnersPage({
 
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+  const rates = useQuery({ queryKey: ["withholding-rates"], queryFn: listWithholdingRates, enabled: kind === "suppliers" && canModify });
 
   return (
     <div className="space-y-6">
@@ -194,6 +212,45 @@ export default function PartnersPage({
             <Label htmlFor="p-address">{t("field.address")}</Label>
             <Input id="p-address" value={form.address} onChange={set("address")} />
           </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="p-taxid">{t("partners.taxId")}</Label>
+              <Input id="p-taxid" value={form.tax_id} onChange={set("tax_id")} placeholder="1234567/A/M/000" />
+            </div>
+            {kind === "suppliers" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="p-wh">{t("partners.withholding")}</Label>
+                <Select id="p-wh" value={form.withholding_code} onChange={set("withholding_code")}>
+                  <option value="">{t("wh.none")}</option>
+                  {(rates.data ?? []).filter((r) => r.is_active).map((r) => (
+                    <option key={r.code} value={r.code}>{r.label} — {Number(r.rate)} %</option>
+                  ))}
+                </Select>
+              </div>
+            ) : (
+              <label className="mt-6 flex items-center gap-2 text-sm text-text-2">
+                <input type="checkbox" checked={form.stamp_exempt}
+                  onChange={(e) => setForm((f) => ({ ...f, stamp_exempt: e.target.checked }))} />
+                {t("partners.stampExempt")}
+              </label>
+            )}
+          </div>
+          {kind === "customers" && (
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="p-limit">{t("cc.creditLimit")}</Label>
+                <Input id="p-limit" type="number" step="0.001" min="0" value={form.credit_limit} onChange={set("credit_limit")} placeholder={t("cc.noLimit")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-terms">{t("cc.paymentTerms")}</Label>
+                <Input id="p-terms" type="number" min="0" value={form.payment_terms_days} onChange={set("payment_terms_days")} placeholder={t("cc.companyDefault")} />
+              </div>
+              <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
+                <input type="checkbox" checked={form.credit_hold} onChange={(e) => setForm((f) => ({ ...f, credit_hold: e.target.checked }))} />
+                {t("cc.hold")}
+              </label>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="p-notes">{t("field.notes")}</Label>
             <Input id="p-notes" value={form.notes} onChange={set("notes")} />

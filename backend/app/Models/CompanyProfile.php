@@ -22,7 +22,12 @@ class CompanyProfile extends Model
         'tax_id', 'vat_code', 'category_code', 'establishment_code',
         'trade_register', 'customs_code',
         'fiscal_regime', 'vat_registered', 'default_vat_rate', 'withholding_rate',
-        'stamp_duty_amount', 'stamp_duty_enabled', 'fiscal_year_start_month',
+        'stamp_duty_amount', 'stamp_duty_enabled', 'stamp_duty_brackets', 'fiscal_year_start_month',
+        'activity', 'tfp_rate', 'foprolos_rate', 'tcl_rate', 'fodec_rate', 'declaration_due_day', 'recette_name', 'recette_code',
+        'late_penalty_monthly_rate', 'late_penalty_fixed_rate', 'late_penalty_fixed_after_days',
+        'cnss_employer_number', 'cnss_operating_code',
+        'late_interest_rate', 'dunning_days', 'dunning_repeat_days', 'sms_gateway_url', 'cheque_cnp_working_days', 'cheque_regularisation_months',
+        'corporate_tax_rate', 'minimum_tax_rate', 'minimum_tax_floor', 'css_company_rate', 'css_company_minimum', 'provisional_installment_rate',
         'currency', 'currency_decimals', 'locale',
         'invoice_number_format', 'default_payment_terms_days', 'late_payment_grace_days',
         'enforce_legal_validation',
@@ -37,6 +42,15 @@ class CompanyProfile extends Model
             'default_vat_rate' => 'decimal:2',
             'withholding_rate' => 'decimal:2',
             'stamp_duty_amount' => 'decimal:3',
+            'stamp_duty_brackets' => 'array',
+            'tfp_rate' => 'decimal:2',
+            'late_interest_rate' => 'decimal:2',
+            'dunning_days' => 'array',
+            'foprolos_rate' => 'decimal:2',
+            'tcl_rate' => 'decimal:3',
+            'fodec_rate' => 'decimal:2',
+            'late_penalty_monthly_rate' => 'decimal:2',
+            'late_penalty_fixed_rate' => 'decimal:2',
         ];
     }
 
@@ -44,6 +58,12 @@ class CompanyProfile extends Model
     public static function current(): self
     {
         return static::query()->orderBy('id')->firstOrCreate([], ['country' => 'TN', 'currency' => 'TND']);
+    }
+
+    /** VAT rate (percent) used when a document line does not give its own. */
+    public static function defaultVatRate(): float
+    {
+        return (float) (static::current()->default_vat_rate ?? 0);
     }
 
     /**
@@ -85,6 +105,32 @@ class CompanyProfile extends Model
             'withholding_rate' => (string) $this->withholding_rate,
             'stamp_duty_amount' => (string) $this->stamp_duty_amount,
             'stamp_duty_enabled' => $this->stamp_duty_enabled,
+            'stamp_duty_brackets' => $this->stamp_duty_brackets ?? [],
+            'activity' => $this->activity,
+            'tfp_rate' => (string) $this->tfp_rate,
+            'foprolos_rate' => (string) $this->foprolos_rate,
+            'tcl_rate' => (string) $this->tcl_rate,
+            'fodec_rate' => (string) $this->fodec_rate,
+            'declaration_due_day' => (int) $this->declaration_due_day,
+            'recette_name' => $this->recette_name,
+            'recette_code' => $this->recette_code,
+            'late_penalty_monthly_rate' => (string) $this->late_penalty_monthly_rate,
+            'late_penalty_fixed_rate' => (string) $this->late_penalty_fixed_rate,
+            'late_penalty_fixed_after_days' => (int) $this->late_penalty_fixed_after_days,
+            'corporate_tax_rate' => (string) $this->corporate_tax_rate,
+            'cnss_employer_number' => $this->cnss_employer_number,
+            'cnss_operating_code' => $this->cnss_operating_code,
+            'late_interest_rate' => (string) $this->late_interest_rate,
+            'dunning_days' => $this->dunning_days ?? [7, 30, 60],
+            'dunning_repeat_days' => (int) $this->dunning_repeat_days,
+            'sms_gateway_url' => $this->sms_gateway_url,
+            'cheque_cnp_working_days' => (int) $this->cheque_cnp_working_days,
+            'cheque_regularisation_months' => (int) $this->cheque_regularisation_months,
+            'minimum_tax_rate' => (string) $this->minimum_tax_rate,
+            'minimum_tax_floor' => (string) $this->minimum_tax_floor,
+            'css_company_rate' => (string) $this->css_company_rate,
+            'css_company_minimum' => (string) $this->css_company_minimum,
+            'provisional_installment_rate' => (string) $this->provisional_installment_rate,
             'fiscal_year_start_month' => $this->fiscal_year_start_month,
             'currency' => $this->currency,
             'currency_decimals' => $this->currency_decimals,

@@ -45,6 +45,7 @@ class VendorBillController extends Controller
             'lines.*.product' => ['required', 'integer', 'exists:products,id'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'lines.*.tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $po = ! empty($data['purchase_order']) ? PurchaseOrder::find($data['purchase_order']) : null;

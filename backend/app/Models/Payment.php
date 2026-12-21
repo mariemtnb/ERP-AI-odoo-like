@@ -38,10 +38,12 @@ class Payment extends Model
         'customer_id', 'supplier_id', 'bank_account_id', 'instrument_id',
         'installment_id', 'reference_type', 'reference_id', 'is_advance',
         'journal_entry_id', 'reference', 'notes', 'created_by',
+        'withholding_code', 'withholding_rate', 'withholding_amount', 'withholding_entry_id', 'certificate_number',
     ];
 
     protected $attributes = [
         'reference_type' => '', 'is_advance' => false, 'reference' => '', 'notes' => '',
+        'withholding_rate' => 0, 'withholding_amount' => 0, 'certificate_number' => '',
     ];
 
     protected function casts(): array
@@ -49,6 +51,8 @@ class Payment extends Model
         return [
             'payment_date' => 'date:Y-m-d',
             'is_advance' => 'boolean',
+            'withholding_rate' => 'decimal:2',
+            'withholding_amount' => \App\Support\Money::CAST,
         ];
     }
 
@@ -107,6 +111,12 @@ class Payment extends Model
             'journal_entry_number' => $this->journalEntry?->number,
             'reference' => $this->reference,
             'notes' => $this->notes,
+            // Retenue à la source: amount is what moved; gross = amount + retenue.
+            'withholding_code' => $this->withholding_code,
+            'withholding_rate' => (string) $this->withholding_rate,
+            'withholding_amount' => (string) $this->withholding_amount,
+            'gross_amount' => number_format((float) $this->amount + (float) $this->withholding_amount, \App\Support\Money::SCALE, '.', ''),
+            'certificate_number' => $this->certificate_number,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

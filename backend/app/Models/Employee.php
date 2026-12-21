@@ -20,6 +20,7 @@ class Employee extends Model
         'code', 'user_id', 'first_name', 'last_name', 'job_title', 'department',
         'base_salary', 'head_of_family', 'dependent_children', 'currency', 'hire_date',
         'end_date', 'phone', 'email', 'rib', 'bank_account_id', 'is_active', 'notes',
+        'cin', 'id_type', 'cnss_number', 'marital_status', 'address',
     ];
 
     protected $attributes = [
@@ -95,6 +96,11 @@ class Employee extends Model
             'phone' => $this->phone,
             'email' => $this->email,
             'rib' => $this->rib,
+            'cin' => $this->cin,
+            'id_type' => $this->id_type,
+            'cnss_number' => $this->cnss_number,
+            'marital_status' => (int) $this->marital_status,
+            'address' => $this->address,
             'bank_account_id' => $this->bank_account_id,
             'is_active' => $this->is_active,
             'outstanding_advance' => number_format($this->outstandingAdvance(), 3, '.', ''),

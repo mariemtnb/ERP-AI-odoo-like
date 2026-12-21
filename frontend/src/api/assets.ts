@@ -31,6 +31,7 @@ export async function createAsset(input: {
   acquisition_cost: number;
   salvage_value?: number;
   useful_life_months: number;
+  funding?: "none" | "bank" | "payable";
 }) {
   const { data } = await api.post<FixedAsset>("/assets/", input);
   return data;

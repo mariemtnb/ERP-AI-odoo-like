@@ -42,12 +42,22 @@ abstract class PartnerController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             // Customers only; harmless for suppliers.
             'pricelist_id' => ['sometimes', 'nullable', 'integer', 'exists:pricelists,id'],
+            // Matricule fiscal — printed on invoices and certificats de retenue.
+            'tax_id' => ['sometimes', 'nullable', 'string', 'max:40'],
+            // Customers only: no timbre fiscal on their invoices.
+            'stamp_exempt' => ['sometimes', 'boolean'],
+            // Suppliers only: retenue type proposed when paying them.
+            'withholding_code' => ['sometimes', 'nullable', 'string', 'exists:withholding_rates,code'],
+            // Customers only: credit control.
+            'credit_limit' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'credit_hold' => ['sometimes', 'boolean'],
+            'payment_terms_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],
         ];
     }
 
     private static function clean(array $data): array
     {
-        foreach (['email', 'phone', 'address', 'notes'] as $field) {
+        foreach (['email', 'phone', 'address', 'notes', 'tax_id'] as $field) {
             if (array_key_exists($field, $data) && is_null($data[$field])) {
                 $data[$field] = '';
             }

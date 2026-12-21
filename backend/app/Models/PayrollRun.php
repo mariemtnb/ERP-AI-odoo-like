@@ -20,6 +20,7 @@ class PayrollRun extends Model
     protected $fillable = [
         'number', 'period_month', 'label', 'status', 'gross_total', 'net_total',
         'journal_entry_id', 'created_by', 'approved_by', 'approved_at', 'paid_at', 'notes',
+        'cnss_employer_total', 'tfp_total', 'foprolos_total',
     ];
 
     protected $attributes = [
@@ -58,6 +59,10 @@ class PayrollRun extends Model
             'number' => $this->number,
             'period_month' => $this->period_month?->format('Y-m-d'),
             'period_label' => $this->period_month?->translatedFormat('F Y'),
+            // Employer charges on top of gross pay (booked at approval).
+            'cnss_employer_total' => (string) $this->cnss_employer_total,
+            'tfp_total' => (string) $this->tfp_total,
+            'foprolos_total' => (string) $this->foprolos_total,
             'label' => $this->label,
             'status' => $this->status,
             'gross_total' => (string) $this->gross_total,

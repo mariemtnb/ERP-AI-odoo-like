@@ -10,9 +10,9 @@ class Supplier extends Model
 {
     use Auditable;
 
-    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active'];
+    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active', 'tax_id', 'withholding_code'];
 
-    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => ''];
+    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => '', 'tax_id' => ''];
 
     protected function casts(): array
     {
@@ -34,6 +34,8 @@ class Supplier extends Model
             'address' => $this->address,
             'notes' => $this->notes,
             'is_active' => $this->is_active,
+            'tax_id' => $this->tax_id,
+            'withholding_code' => $this->withholding_code,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

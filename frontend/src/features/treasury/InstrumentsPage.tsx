@@ -391,6 +391,7 @@ function InstrumentDetail({
   const { t } = useI18n();
   const [error, setError] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
+  const [agios, setAgios] = useState({ interest: "", commission: "", commission_vat: "" });
   const [fees, setFees] = useState("");
   const [reason, setReason] = useState("");
   const [doubtful, setDoubtful] = useState(false);
@@ -431,11 +432,12 @@ function InstrumentDetail({
   const incoming = instrument.direction === "incoming";
   const canDeposit = incoming && s === "received";
   const canClear = incoming
-    ? ["deposited", "pending_clearance"].includes(s)
+    ? ["deposited", "pending_clearance", "discounted"].includes(s)
     : s === "issued";
   const canBounce = incoming
-    ? ["deposited", "pending_clearance"].includes(s)
+    ? ["deposited", "pending_clearance", "discounted"].includes(s)
     : s === "issued";
+  const canDiscount = incoming && s === "received" && instrument.kind === "traite";
   const canSettle = s === "bounced";
   const canCancel = ["draft", "received", "issued"].includes(s);
 
@@ -506,6 +508,27 @@ function InstrumentDetail({
                   disabled={act.isPending}
                 >
                   <Landmark className="h-4 w-4" /> {t("inst.deposit")}
+                </Button>
+              </Tooltip>
+            </div>
+          )}
+
+          {canDiscount && (
+            <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
+              {(["interest", "commission", "commission_vat"] as const).map((k) => (
+                <div key={k} className="w-28 space-y-1.5">
+                  <Label htmlFor={`disc-${k}`}>{t(`inst.disc.${k}`)}</Label>
+                  <Input id={`disc-${k}`} type="number" step="0.001" min="0" value={agios[k]}
+                    onChange={(e) => setAgios((a) => ({ ...a, [k]: e.target.value }))} />
+                </div>
+              ))}
+              <Tooltip label={t("inst.discountTip")}>
+                <Button size="sm" variant="outline" disabled={act.isPending || !(bankAccountId || instrument.bank_account_id)}
+                  onClick={() => act.mutate({ action: "discount", payload: {
+                    bank_account_id: Number(bankAccountId || instrument.bank_account_id),
+                    interest: Number(agios.interest || 0), commission: Number(agios.commission || 0), commission_vat: Number(agios.commission_vat || 0),
+                  } })}>
+                  <Banknote className="h-4 w-4" /> {t("inst.discount")}
                 </Button>
               </Tooltip>
             </div>

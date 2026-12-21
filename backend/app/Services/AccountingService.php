@@ -11,6 +11,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\AccountMap;
 use App\Support\Money;
 
 /**
@@ -45,6 +46,7 @@ class AccountingService
         ?int $referenceId = null,
         ?string $date = null,
         ?string $journalCode = null,
+        ?array $partner = null,
     ): JournalEntry {
         if (count($lines) < 2) {
             throw new UnbalancedEntry('A journal entry needs at least two lines.');
@@ -67,7 +69,13 @@ class AccountingService
             throw new UnbalancedEntry('Entry total must be greater than zero.');
         }
 
-        return DB::transaction(function () use ($lines, $user, $memo, $referenceType, $referenceId, $date, $journalCode) {
+        // A closed (or locked) fiscal year accepts no new entries.
+        $year = \App\Models\FiscalYear::forDate($date ?? now()->toDateString());
+        if ($year && ! $year->acceptsPostings()) {
+            throw new \App\Exceptions\InvalidTransition("Fiscal year {$year->name} is closed: nothing can be posted on ".($date ?? now()->toDateString()).'.');
+        }
+
+        return DB::transaction(function () use ($lines, $user, $memo, $referenceType, $referenceId, $date, $journalCode, $partner) {
             $entry = JournalEntry::create([
                 'number' => DocumentService::nextNumber('JE', JournalEntry::class),
                 'entry_date' => $date ?? now()->toDateString(),
@@ -94,21 +102,29 @@ class AccountingService
                 ]);
             }
 
+            // Customer / supplier on the third-party lines (for lettrage and partner ledgers).
+            LedgerPartnerService::stamp($entry->id, $partner ?? LedgerPartnerService::resolve($referenceType, $referenceId, $entry->id));
+
             return $entry->load('lines.account');
         });
     }
 
     /**
      * Sale confirmed — recognise the revenue and relieve inventory:
-     *   Dr Accounts receivable / Cr Sales revenue   (selling price)
-     *   Dr Cost of goods sold  / Cr Inventory       (cost price)
+     *   Dr Accounts receivable (TTC + timbre)
+     *      / Cr Sales revenue (HT) / Cr TVA collectée / Cr Timbre fiscal
+     *   Dr Cost of goods sold  / Cr Inventory       (cost price, HT)
      */
     public static function postSaleConfirmed(Sale $sale, User $user): ?JournalEntry
     {
-        $revenue = round((float) $sale->total_amount, Money::SCALE);
-        if ($revenue <= 0) {
+        $total = round((float) $sale->total_amount, Money::SCALE);
+        if ($total <= 0) {
             return null;
         }
+        // The timbre fiscal and the TVA are collected for the State, not revenue.
+        $stamp = round((float) $sale->stamp_duty, Money::SCALE);
+        $vat = round((float) $sale->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
+        $revenue = round($total - $stamp - $vat, Money::SCALE);
 
         $cogs = 0.0;
         foreach ($sale->lines as $line) {
@@ -120,12 +136,18 @@ class AccountingService
         $cogs = round($cogs, Money::SCALE);
 
         $lines = [
-            ['account' => Account::RECEIVABLE, 'debit' => $revenue, 'label' => "Sale {$sale->number}"],
-            ['account' => Account::REVENUE, 'credit' => $revenue, 'label' => "Sale {$sale->number}"],
+            ['account' => AccountMap::code('receivable'), 'debit' => $total, 'label' => "Sale {$sale->number}"],
+            ['account' => AccountMap::code('revenue'), 'credit' => $revenue, 'label' => "Sale {$sale->number}"],
         ];
+        if ($vat > 0) {
+            $lines[] = ['account' => AccountMap::code('vat_collected'), 'credit' => $vat, 'label' => "TVA {$sale->number}"];
+        }
+        if ($stamp > 0) {
+            $lines[] = ['account' => AccountMap::code('stamp_duty'), 'credit' => $stamp, 'label' => "Timbre fiscal {$sale->number}"];
+        }
         if ($cogs > 0) {
-            $lines[] = ['account' => Account::COGS, 'debit' => $cogs, 'label' => "COGS {$sale->number}"];
-            $lines[] = ['account' => Account::INVENTORY, 'credit' => $cogs, 'label' => "COGS {$sale->number}"];
+            $lines[] = ['account' => AccountMap::code('cogs'), 'debit' => $cogs, 'label' => "COGS {$sale->number}"];
+            $lines[] = ['account' => AccountMap::code('inventory'), 'credit' => $cogs, 'label' => "COGS {$sale->number}"];
         }
 
         return self::post(
@@ -141,15 +163,17 @@ class AccountingService
 
     /**
      * A point-of-sale ticket — cash in, revenue recognised, inventory relieved:
-     *   Dr Cash / Cr Sales revenue        (ticket total, paid at the till)
+     *   Dr Cash (TTC) / Cr Sales revenue (HT) / Cr TVA collectée
      *   Dr Cost of goods sold / Cr Inventory   (moving-average cost)
      */
     public static function postPosSale(\App\Models\PosOrder $order, User $user): ?JournalEntry
     {
-        $revenue = round((float) $order->total_amount, Money::SCALE);
-        if ($revenue <= 0) {
+        $total = round((float) $order->total_amount, Money::SCALE);
+        if ($total <= 0) {
             return null;
         }
+        $vat = round((float) $order->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
+        $revenue = round($total - $vat, Money::SCALE);
 
         $cogs = 0.0;
         foreach ($order->lines as $line) {
@@ -159,12 +183,15 @@ class AccountingService
         $cogs = round($cogs, Money::SCALE);
 
         $lines = [
-            ['account' => Account::CASH, 'debit' => $revenue, 'label' => "POS {$order->number}"],
-            ['account' => Account::REVENUE, 'credit' => $revenue, 'label' => "POS {$order->number}"],
+            ['account' => AccountMap::code('cash'), 'debit' => $total, 'label' => "POS {$order->number}"],
+            ['account' => AccountMap::code('revenue'), 'credit' => $revenue, 'label' => "POS {$order->number}"],
         ];
+        if ($vat > 0) {
+            $lines[] = ['account' => AccountMap::code('vat_collected'), 'credit' => $vat, 'label' => "TVA {$order->number}"];
+        }
         if ($cogs > 0) {
-            $lines[] = ['account' => Account::COGS, 'debit' => $cogs, 'label' => "COGS {$order->number}"];
-            $lines[] = ['account' => Account::INVENTORY, 'credit' => $cogs, 'label' => "COGS {$order->number}"];
+            $lines[] = ['account' => AccountMap::code('cogs'), 'debit' => $cogs, 'label' => "COGS {$order->number}"];
+            $lines[] = ['account' => AccountMap::code('inventory'), 'credit' => $cogs, 'label' => "COGS {$order->number}"];
         }
 
         return self::post(
@@ -179,21 +206,28 @@ class AccountingService
 
     /**
      * Goods received — the stock is now an asset owed to the supplier:
-     *   Dr Inventory / Cr Accounts payable
+     *   Dr Inventory (HT) / Dr TVA déductible / Cr Accounts payable (TTC)
+     *
+     * `$amount` is the TTC value received now (partial receipts) and `$vat`
+     * the TVA inside it; without them, the whole order.
      */
-    public static function postPurchaseReceived(PurchaseOrder $po, User $user, ?float $amount = null): ?JournalEntry
+    public static function postPurchaseReceived(PurchaseOrder $po, User $user, ?float $amount = null, ?float $vat = null): ?JournalEntry
     {
-        // Post the value received now (partial receipts), or the whole order.
         $total = round($amount ?? (float) $po->total_amount, Money::SCALE);
         if ($total <= 0) {
             return null;
         }
+        $vat = round($vat ?? (float) $po->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
+        $lines = [
+            ['account' => AccountMap::code('inventory'), 'debit' => round($total - $vat, Money::SCALE), 'label' => "Receipt {$po->number}"],
+            ['account' => AccountMap::code('payable'), 'credit' => $total, 'label' => "Receipt {$po->number}"],
+        ];
+        if ($vat > 0) {
+            $lines[] = ['account' => AccountMap::code('vat_deductible'), 'debit' => $vat, 'label' => "TVA {$po->number}"];
+        }
 
         return self::post(
-            lines: [
-                ['account' => Account::INVENTORY, 'debit' => $total, 'label' => "Receipt {$po->number}"],
-                ['account' => Account::PAYABLE, 'credit' => $total, 'label' => "Receipt {$po->number}"],
-            ],
+            lines: $lines,
             user: $user,
             memo: "Goods receipt {$po->number}",
             referenceType: 'purchase',
@@ -238,11 +272,12 @@ class AccountingService
     // ---------------- reports ----------------
 
     /** Trial balance: per-account debit/credit totals and net balance. */
-    public static function trialBalance(?string $from = null, ?string $to = null): array
+    public static function trialBalance(?string $from = null, ?string $to = null, bool $excludeClosing = false): array
     {
         $rows = DB::table('journal_entry_lines as l')
             ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->when($excludeClosing, fn ($q) => $q->where(fn ($w) => $w->whereNull('e.reference_type')->orWhere('e.reference_type', '!=', 'year_closing')))
             ->when($from, fn ($q) => $q->where('e.entry_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('e.entry_date', '<=', $to))
             ->groupBy('a.id', 'a.code', 'a.name', 'a.type')
@@ -281,7 +316,8 @@ class AccountingService
     /** Income statement: revenue − expenses over the period. */
     public static function incomeStatement(?string $from = null, ?string $to = null): array
     {
-        $tb = self::trialBalance($from, $to);
+        // The year-end closing entry empties income and expenses into 13: leave it out.
+        $tb = self::trialBalance($from, $to, true);
         $income = array_values(array_filter($tb['rows'], fn ($r) => $r['type'] === Account::TYPE_INCOME));
         $expense = array_values(array_filter($tb['rows'], fn ($r) => $r['type'] === Account::TYPE_EXPENSE));
         $totalIncome = round(array_sum(array_column($income, 'balance')), Money::SCALE);

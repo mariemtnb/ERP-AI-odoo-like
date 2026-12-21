@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import {
   createAsset,
   depreciateAsset,
@@ -107,9 +108,10 @@ function AddAsset({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
   const [cost, setCost] = useState("");
   const [salvage, setSalvage] = useState("");
   const [life, setLife] = useState("");
+  const [funding, setFunding] = useState<"none" | "bank" | "payable">("bank");
   const [error, setError] = useState<string | null>(null);
   const add = useMutation({
-    mutationFn: () => createAsset({ name, category, acquisition_date: date, acquisition_cost: Number(cost), salvage_value: Number(salvage) || 0, useful_life_months: Number(life) }),
+    mutationFn: () => createAsset({ name, category, acquisition_date: date, acquisition_cost: Number(cost), salvage_value: Number(salvage) || 0, useful_life_months: Number(life), funding }),
     onSuccess: onDone,
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("ast.addError")),
   });
@@ -122,6 +124,13 @@ function AddAsset({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
       <Field label={t("ast.costLabel")}><Input type="number" min={0} step="0.001" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
       <Field label={t("ast.salvage")}><Input type="number" min={0} step="0.001" value={salvage} onChange={(e) => setSalvage(e.target.value)} /></Field>
       <Field label={t("ast.life")}><Input type="number" min={1} value={life} onChange={(e) => setLife(e.target.value)} /></Field>
+      <Field label={t("ast.funding")}>
+        <Select value={funding} onChange={(e) => setFunding(e.target.value as "none" | "bank" | "payable")}>
+          <option value="bank">{t("ast.funding.bank")}</option>
+          <option value="payable">{t("ast.funding.payable")}</option>
+          <option value="none">{t("ast.funding.none")}</option>
+        </Select>
+      </Field>
       <div style={{ display: "flex", gap: 8 }}>
         <Button variant="outline" onClick={onCancel}>{t("common.cancel")}</Button>
         <Button loading={add.isPending} disabled={!ok} onClick={() => add.mutate()}>{t("common.add")}</Button>

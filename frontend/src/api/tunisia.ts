@@ -229,7 +229,8 @@ type InstrumentAction =
   | "clear"
   | "bounce"
   | "settle"
-  | "cancel";
+  | "cancel"
+  | "discount";
 
 export async function instrumentAction(
   id: number,

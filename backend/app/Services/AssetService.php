@@ -50,12 +50,24 @@ class AssetService
             $asset->accumulated_depreciation = (float) $asset->accumulated_depreciation + $amount;
             $asset->save();
 
+            // Into the ledger when the asset itself is there (bought through the
+            // ERP or taken in leasing): Dr 6811 / Cr 282, dated the month's end.
+            $entry = null;
+            if ($asset->acquisition_entry_id && $amount > 0) {
+                $entry = AccountingService::post(lines: [
+                    ['account' => \App\Support\AccountMap::code('depreciation_expense'), 'debit' => $amount, 'label' => "Amortissement {$asset->name}"],
+                    ['account' => \App\Support\AccountMap::code('accumulated_depreciation'), 'credit' => $amount, 'label' => "Amortissement {$asset->name}"],
+                ], user: $user, memo: "Dotation aux amortissements {$asset->name} — {$month}", referenceType: 'fixed_asset',
+                    referenceId: $asset->id, date: Carbon::parse($month)->endOfMonth()->toDateString(), journalCode: \App\Models\Journal::MISC);
+            }
+
             return DepreciationEntry::create([
                 'fixed_asset_id' => $asset->id,
                 'period' => $month,
                 'amount' => $amount,
                 'book_value_after' => $asset->bookValue(),
                 'created_by' => $user->id,
+                'journal_entry_id' => $entry?->id,
             ]);
         });
     }

@@ -19,14 +19,14 @@ class Sale extends Model
 
     protected $fillable = [
         'number', 'portal_token', 'customer_id', 'status', 'sale_date',
-        'total_amount', 'emailed_at', 'created_by',
+        'total_amount', 'stamp_duty', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason',
     ];
 
-    protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0];
+    protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0];
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'emailed_at' => 'datetime'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'emailed_at' => 'datetime'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */
@@ -71,7 +71,8 @@ class Sale extends Model
 
     public function recomputeTotal(): void
     {
-        $this->total_amount = $this->lines->sum(fn ($l) => $l->subtotal());
+        // Lines are VAT-inclusive; the timbre fiscal (set when invoiced) is on top.
+        $this->total_amount = round($this->lines->sum(fn ($l) => $l->subtotal()) + (float) $this->stamp_duty, Money::SCALE);
         $this->save();
     }
 
@@ -85,6 +86,7 @@ class Sale extends Model
             'status' => $this->status,
             'sale_date' => $this->sale_date?->format('Y-m-d'),
             'total_amount' => $this->total_amount,
+            'stamp_duty' => $this->stamp_duty,
             'vat_total' => number_format($this->lines->sum(fn ($l) => $l->vatAmount()), 2, '.', ''),
             'net_total' => number_format($this->lines->sum(fn ($l) => $l->netAmount()), 2, '.', ''),
             'portal_token' => $this->portal_token,

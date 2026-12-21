@@ -16,6 +16,8 @@ import * as vb from "@/api/vendorBills";
 import { partnersApi } from "@/api/partners";
 import { documentsApi } from "@/api/documents";
 import { listProducts } from "@/api/catalog";
+import { PayBillDialog } from "@/features/withholding/PaymentWithWithholdingDialog";
+import { useI18n } from "@/lib/i18n";
 
 const STATUS_TONE: Record<string, string> = { matched: "green", approved: "sky", exception: "amber", paid: "neutral" };
 const FLAG_LABEL: Record<string, string> = {
@@ -78,6 +80,8 @@ function DetailDialog({ id, onClose, onChanged }: { id: number; onClose: () => v
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["vendor-bill", id] }); onChanged(); },
   });
   const b = q.data;
+  const { t } = useI18n();
+  const [paying, setPaying] = useState(false);
 
   return (
     <Dialog open onClose={onClose} title={b ? `${b.number}` : "Bill"} className="max-w-3xl">
@@ -135,6 +139,18 @@ function DetailDialog({ id, onClose, onChanged }: { id: number; onClose: () => v
           )}
           {b.status === "approved" && b.approved_by_email && (
             <p className="text-sm text-text-3">Exception approved by {b.approved_by_email}.</p>
+          )}
+          {(b.status === "matched" || b.status === "approved") && (
+            <div className="flex justify-end">
+              <Button onClick={() => setPaying(true)}>{t("wh.payBill")}</Button>
+            </div>
+          )}
+          {paying && (
+            <PayBillDialog
+              bill={b}
+              onClose={() => setPaying(false)}
+              onPaid={() => { qc.invalidateQueries({ queryKey: ["vendor-bill", id] }); onChanged(); }}
+            />
           )}
         </div>
       )}

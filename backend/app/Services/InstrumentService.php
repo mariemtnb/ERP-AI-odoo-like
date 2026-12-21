@@ -36,7 +36,9 @@ class InstrumentService
     public const TRANSITIONS = [
         PaymentInstrument::DIRECTION_IN => [
             PaymentInstrument::STATUS_DRAFT => [PaymentInstrument::STATUS_RECEIVED, PaymentInstrument::STATUS_CANCELLED],
-            PaymentInstrument::STATUS_RECEIVED => [PaymentInstrument::STATUS_DEPOSITED, PaymentInstrument::STATUS_CANCELLED],
+            PaymentInstrument::STATUS_RECEIVED => [PaymentInstrument::STATUS_DEPOSITED, PaymentInstrument::STATUS_DISCOUNTED, PaymentInstrument::STATUS_CANCELLED],
+            // Escompte: the bank advanced the money; at maturity the customer pays the bank (cleared) or not (bounced).
+            PaymentInstrument::STATUS_DISCOUNTED => [PaymentInstrument::STATUS_CLEARED, PaymentInstrument::STATUS_BOUNCED],
             PaymentInstrument::STATUS_DEPOSITED => [PaymentInstrument::STATUS_PENDING, PaymentInstrument::STATUS_CLEARED, PaymentInstrument::STATUS_BOUNCED],
             PaymentInstrument::STATUS_PENDING => [PaymentInstrument::STATUS_CLEARED, PaymentInstrument::STATUS_BOUNCED],
             PaymentInstrument::STATUS_BOUNCED => [PaymentInstrument::STATUS_DEPOSITED, PaymentInstrument::STATUS_SETTLED],
@@ -281,7 +283,14 @@ class InstrumentService
             $fees = round($fees, 3);
             $bank = self::bankCode($i);
 
-            if ($i->isIncoming()) {
+            if ($from === PaymentInstrument::STATUS_DISCOUNTED) {
+                // Paid at maturity to the bank that discounted it: the bank
+                // already credited us, so only the commitment closes.
+                $lines = [
+                    ['account' => AccountMap::code('notes_discounted'), 'debit' => $amount, 'label' => "Maturity {$i->number}"],
+                    ['account' => AccountMap::code(self::accountKey($i)), 'credit' => $amount, 'label' => "Maturity {$i->number}"],
+                ];
+            } elseif ($i->isIncoming()) {
                 // Money in, minus whatever the bank kept.
                 $lines = [
                     ['account' => $bank, 'debit' => round($amount - $fees, 3), 'label' => "Collection {$i->number}"],
@@ -354,6 +363,7 @@ class InstrumentService
              * treasury accounts permanently overstated.
              */
             $carryingCode = match (true) {
+                $from === PaymentInstrument::STATUS_DISCOUNTED => AccountMap::code(self::accountKey($i)),
                 $from === PaymentInstrument::STATUS_CLEARED => self::bankCode($i),
                 $from === PaymentInstrument::STATUS_RECEIVED => AccountMap::code(self::accountKey($i)),
                 default => AccountMap::code(self::accountKey($i, 'collection')),
@@ -374,6 +384,12 @@ class InstrumentService
                     ['account' => $carryingCode, 'debit' => $amount, 'label' => "Unpaid {$i->number}"],
                     ['account' => AccountMap::code(self::partyKey($i)), 'credit' => $amount, 'label' => "Unpaid {$i->number}"],
                 ];
+
+            if ($from === PaymentInstrument::STATUS_DISCOUNTED) {
+                // The discounting bank debits the unpaid traite back from our account.
+                $lines[] = ['account' => AccountMap::code('notes_discounted'), 'debit' => $amount, 'label' => "Unpaid discounted {$i->number}"];
+                $lines[] = ['account' => self::bankCode($i), 'credit' => $amount, 'label' => "Unpaid discounted {$i->number}"];
+            }
 
             if ($fees > 0) {
                 // Return charges are ours until they are re-invoiced.
@@ -401,6 +417,8 @@ class InstrumentService
 
             // Any installment this instrument was covering goes back to unpaid.
             InstallmentService::unsettleFromInstrument($i);
+            // Legal follow-up of an unpaid cheque (bank notice, CNP, complaint).
+            CollectionService::startFollowup($i->refresh());
 
             return $i->refresh();
         });
@@ -419,6 +437,60 @@ class InstrumentService
         self::record($i, 'settled', $from, PaymentInstrument::STATUS_SETTLED, $user, null, $notes);
 
         return $i->refresh();
+    }
+
+    /**
+     * Escompte: hand an incoming traite to the bank before its due date. The
+     * bank credits the amount minus its agios; until maturity we remain liable.
+     *   Dr Bank (net) / Dr 6512 interest / Dr 627 commission / Dr 4366 TVA
+     *     / Cr 5114 effets escomptés non échus (face value)
+     */
+    public static function discount(
+        PaymentInstrument $i,
+        User $user,
+        int $bankAccountId,
+        float $interest,
+        float $commission = 0,
+        float $commissionVat = 0,
+        ?string $date = null,
+    ): PaymentInstrument {
+        if ($i->kind !== PaymentInstrument::KIND_TRAITE || ! $i->isIncoming()) {
+            throw new InvalidTransition('Only a traite received from a customer can be discounted.');
+        }
+        self::assertTransition($i, PaymentInstrument::STATUS_DISCOUNTED);
+        $from = $i->status;
+        $amount = round((float) $i->amount, 3);
+        $charges = round($interest + $commission + $commissionVat, 3);
+        if ($charges >= $amount) {
+            throw new InvalidTransition('The agios exceed the traite.');
+        }
+
+        return DB::transaction(function () use ($i, $user, $bankAccountId, $interest, $commission, $commissionVat, $date, $from, $amount, $charges) {
+            $i->update(['bank_account_id' => $bankAccountId]);
+            $label = "Escompte {$i->number}";
+            $lines = [['account' => self::bankCode($i->refresh()), 'debit' => round($amount - $charges, 3), 'label' => $label]];
+            if ($interest > 0) {
+                $lines[] = ['account' => AccountMap::code('discount_charges'), 'debit' => round($interest, 3), 'label' => $label];
+            }
+            if ($commission > 0) {
+                $lines[] = ['account' => AccountMap::code('bank_fees'), 'debit' => round($commission, 3), 'label' => $label];
+            }
+            if ($commissionVat > 0) {
+                $lines[] = ['account' => AccountMap::code('vat_deductible'), 'debit' => round($commissionVat, 3), 'label' => $label];
+            }
+            $lines[] = ['account' => AccountMap::code('notes_discounted'), 'credit' => $amount, 'label' => $label];
+
+            $entry = AccountingService::post(lines: $lines, user: $user, memo: "Escompte traite {$i->instrument_reference}",
+                referenceType: 'instrument', referenceId: $i->id, date: $date, journalCode: self::journalCode($i));
+            $i->update([
+                'status' => PaymentInstrument::STATUS_DISCOUNTED, 'discounted_at' => $date ?? now()->toDateString(),
+                'discount_interest' => round($interest, 3), 'discount_commission' => round($commission, 3),
+                'discount_commission_vat' => round($commissionVat, 3),
+            ]);
+            self::record($i, 'discounted', $from, PaymentInstrument::STATUS_DISCOUNTED, $user, $entry);
+
+            return $i->refresh();
+        });
     }
 
     // ---------------- outgoing ----------------

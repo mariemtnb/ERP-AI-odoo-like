@@ -456,6 +456,121 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('payments', [PaymentController::class, 'store'])->middleware('role:admin,manager');
 
+        // --- retenue à la source ---
+        // Rates are read by anyone paying; the listing, export and
+        // certificates are managers'; only admins change the rate table.
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('withholding-rates', [\App\Http\Controllers\WithholdingController::class, 'rates']);
+            Route::get('withholdings', [\App\Http\Controllers\WithholdingController::class, 'index']);
+            Route::get('withholdings/export', [\App\Http\Controllers\WithholdingController::class, 'export']);
+            Route::get('payments/{payment}/certificate', [\App\Http\Controllers\WithholdingController::class, 'certificate']);
+        });
+        // --- calendrier fiscal & attestations ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('fiscal-calendar', [\App\Http\Controllers\FiscalCalendarController::class, 'index']);
+            Route::get('fiscal-calendar/penalty', [\App\Http\Controllers\FiscalCalendarController::class, 'penalty']);
+            Route::post('fiscal-calendar/{code}/{dueMonth}/done', [\App\Http\Controllers\FiscalCalendarController::class, 'markDone'])->where('dueMonth', '\d{4}-\d{2}');
+            Route::delete('fiscal-calendar/{code}/{dueMonth}/done', [\App\Http\Controllers\FiscalCalendarController::class, 'undo'])->where('dueMonth', '\d{4}-\d{2}');
+            Route::get('fiscal-obligations', [\App\Http\Controllers\FiscalCalendarController::class, 'obligations']);
+            Route::get('fiscal-certificates', [\App\Http\Controllers\FiscalCalendarController::class, 'certificates']);
+            Route::post('fiscal-certificates', [\App\Http\Controllers\FiscalCalendarController::class, 'storeCertificate']);
+            Route::get('fiscal-certificates/{certificate}/file', [\App\Http\Controllers\FiscalCalendarController::class, 'downloadCertificate']);
+            Route::delete('fiscal-certificates/{certificate}', [\App\Http\Controllers\FiscalCalendarController::class, 'destroyCertificate']);
+        });
+        Route::patch('fiscal-obligations/{obligation}', [\App\Http\Controllers\FiscalCalendarController::class, 'updateObligation'])->middleware('role:admin');
+
+        // --- impôt sur les sociétés & acomptes provisionnels ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('corporate-tax/{year}', [\App\Http\Controllers\CorporateTaxController::class, 'show'])->whereNumber('year');
+            Route::post('corporate-tax', [\App\Http\Controllers\CorporateTaxController::class, 'store']);
+            Route::post('corporate-tax/returns/{return}/refresh', [\App\Http\Controllers\CorporateTaxController::class, 'refresh']);
+            Route::post('corporate-tax/returns/{return}/lock', [\App\Http\Controllers\CorporateTaxController::class, 'lock']);
+            Route::post('corporate-tax/returns/{return}/file', [\App\Http\Controllers\CorporateTaxController::class, 'file']);
+            Route::post('corporate-tax/returns/{return}/pay', [\App\Http\Controllers\CorporateTaxController::class, 'pay']);
+            Route::get('corporate-tax/returns/{return}/pdf', [\App\Http\Controllers\CorporateTaxController::class, 'pdf']);
+            Route::post('corporate-tax/installments', [\App\Http\Controllers\CorporateTaxController::class, 'generateInstallments']);
+            Route::post('corporate-tax/installments/{installment}/pay', [\App\Http\Controllers\CorporateTaxController::class, 'payInstallment']);
+        });
+
+        // --- déclarations sociales (CNSS, déclaration de l'employeur) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('cnss-declarations', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssIndex']);
+            Route::post('cnss-declarations', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssStore']);
+            Route::post('cnss-declarations/{declaration}/refresh', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssRefresh']);
+            Route::post('cnss-declarations/{declaration}/file', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssFileAction']);
+            Route::post('cnss-declarations/{declaration}/pay', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssPay']);
+            Route::get('cnss-declarations/{declaration}/download', [\App\Http\Controllers\PayrollDeclarationController::class, 'cnssDownload']);
+            Route::get('employer-declaration/{year}', [\App\Http\Controllers\PayrollDeclarationController::class, 'employer'])->whereNumber('year');
+            Route::get('employer-declaration/{year}/files', [\App\Http\Controllers\PayrollDeclarationController::class, 'employerFiles'])->whereNumber('year');
+            Route::get('employer-declaration/{year}/certificates/{employee}', [\App\Http\Controllers\PayrollDeclarationController::class, 'certificate'])->whereNumber('year');
+        });
+
+        // --- recouvrement (credit control & collections) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('collections/aging', [\App\Http\Controllers\CollectionController::class, 'aging']);
+            Route::get('collections/customers/{customer}', [\App\Http\Controllers\CollectionController::class, 'customerStatus']);
+            Route::post('collections/plans/{plan}/interest', [\App\Http\Controllers\CollectionController::class, 'chargeInterest']);
+            Route::get('collections/interest-notes/{charge}/pdf', [\App\Http\Controllers\CollectionController::class, 'debitNote']);
+            Route::get('collections/dunning', [\App\Http\Controllers\CollectionController::class, 'dunning']);
+            Route::post('collections/customers/{customer}/reminders', [\App\Http\Controllers\CollectionController::class, 'createReminder']);
+            Route::post('collections/reminders/{reminder}/send', [\App\Http\Controllers\CollectionController::class, 'sendReminder']);
+            Route::get('collections/reminders/{reminder}/letter', [\App\Http\Controllers\CollectionController::class, 'reminderLetter']);
+            Route::post('collections/customers/{customer}/doubtful', [\App\Http\Controllers\CollectionController::class, 'markDoubtful']);
+            Route::post('collections/customers/{customer}/provision', [\App\Http\Controllers\CollectionController::class, 'setProvision']);
+            Route::post('collections/customers/{customer}/write-off', [\App\Http\Controllers\CollectionController::class, 'writeOff']);
+            Route::get('collections/bounced', [\App\Http\Controllers\CollectionController::class, 'bounced']);
+            Route::post('collections/instruments/{instrument}/followup', [\App\Http\Controllers\CollectionController::class, 'followup']);
+        });
+
+        // --- crédits bancaires: emprunts, leasing, escompte ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('loans', [\App\Http\Controllers\LoanController::class, 'index']);
+            Route::post('loans/preview', [\App\Http\Controllers\LoanController::class, 'preview']);
+            Route::post('loans', [\App\Http\Controllers\LoanController::class, 'store']);
+            Route::get('loans/{loan}', [\App\Http\Controllers\LoanController::class, 'show']);
+            Route::patch('loans/{loan}', [\App\Http\Controllers\LoanController::class, 'update']);
+            Route::post('loans/{loan}/activate', [\App\Http\Controllers\LoanController::class, 'activate']);
+            Route::post('loan-installments/{installment}/pay', [\App\Http\Controllers\LoanController::class, 'pay']);
+            Route::post('instruments/{instrument}/discount', [\App\Http\Controllers\LoanController::class, 'discount']);
+        });
+
+        // --- états financiers, grand livre, journaux, lettrage ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('statements/balance-sheet', [\App\Http\Controllers\FinancialStatementController::class, 'balanceSheet']);
+            Route::get('statements/cash-flow', [\App\Http\Controllers\FinancialStatementController::class, 'cashFlow']);
+            Route::get('statements/general-ledger', [\App\Http\Controllers\FinancialStatementController::class, 'generalLedger']);
+            Route::get('statements/journals', [\App\Http\Controllers\FinancialStatementController::class, 'journals']);
+            Route::get('lettering/partners', [\App\Http\Controllers\FinancialStatementController::class, 'letteringPartners']);
+            Route::get('lettering/{type}/{id}/lines', [\App\Http\Controllers\FinancialStatementController::class, 'letteringLines'])->whereNumber('id');
+            Route::post('lettering/letter', [\App\Http\Controllers\FinancialStatementController::class, 'letter']);
+            Route::post('lettering/{type}/{id}/auto', [\App\Http\Controllers\FinancialStatementController::class, 'autoLetter'])->whereNumber('id');
+            Route::delete('lettering/{type}/{id}/{code}', [\App\Http\Controllers\FinancialStatementController::class, 'unletter'])->whereNumber('id');
+            Route::get('fiscal-years/{fiscalYear}/result', [\App\Http\Controllers\FinancialStatementController::class, 'yearResult']);
+        });
+        Route::post('fiscal-years/{fiscalYear}/allocate', [\App\Http\Controllers\FinancialStatementController::class, 'allocate'])->middleware('role:admin');
+
+        // --- déclaration mensuelle ---
+        // Managers prepare, lock, file and pay; only an admin reopens a locked month.
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('tax-declarations', [\App\Http\Controllers\TaxDeclarationController::class, 'index']);
+            Route::get('tax-declarations/preview', [\App\Http\Controllers\TaxDeclarationController::class, 'preview']);
+            Route::get('tax-declarations/{declaration}', [\App\Http\Controllers\TaxDeclarationController::class, 'show'])->whereNumber('declaration');
+            Route::get('tax-declarations/{declaration}/pdf', [\App\Http\Controllers\TaxDeclarationController::class, 'pdf']);
+            Route::get('tax-declarations/{declaration}/receipt', [\App\Http\Controllers\TaxDeclarationController::class, 'downloadReceipt']);
+            Route::post('tax-declarations', [\App\Http\Controllers\TaxDeclarationController::class, 'store']);
+            Route::post('tax-declarations/{declaration}/refresh', [\App\Http\Controllers\TaxDeclarationController::class, 'refresh']);
+            Route::post('tax-declarations/{declaration}/lock', [\App\Http\Controllers\TaxDeclarationController::class, 'lock']);
+            Route::post('tax-declarations/{declaration}/file', [\App\Http\Controllers\TaxDeclarationController::class, 'file']);
+            Route::post('tax-declarations/{declaration}/pay', [\App\Http\Controllers\TaxDeclarationController::class, 'pay']);
+            Route::post('tax-declarations/{declaration}/receipt', [\App\Http\Controllers\TaxDeclarationController::class, 'uploadReceipt']);
+        });
+        Route::post('tax-declarations/{declaration}/unlock', [\App\Http\Controllers\TaxDeclarationController::class, 'unlock'])->middleware('role:admin');
+
+        Route::middleware('role:admin')->group(function () {
+            Route::post('withholding-rates', [\App\Http\Controllers\WithholdingController::class, 'storeRate']);
+            Route::patch('withholding-rates/{rate}', [\App\Http\Controllers\WithholdingController::class, 'updateRate']);
+        });
+
         // --- treasury dashboard ---
         // Company cash position: admins and managers only.
         Route::middleware('role:admin,manager')->group(function () {

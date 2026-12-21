@@ -11,6 +11,7 @@ use App\Models\JournalEntry;
 use App\Models\Payment;
 use App\Models\PaymentInstrument;
 use App\Models\User;
+use App\Models\VendorBill;
 use App\Support\AccountMap;
 use Illuminate\Support\Facades\DB;
 
@@ -68,9 +69,26 @@ class PaymentService
     public static function record(array $data, User $user): Payment
     {
         $decimals = (int) CompanyProfile::current()->currency_decimals;
-        $amount = round((float) $data['amount'], $decimals);
         $direction = $data['direction'];
         $method = $data['method'];
+
+        // Retenue à la source: `amount` is what actually moves (net); the
+        // retenue clears the rest of the invoice through its own entry.
+        $wh = WithholdingService::resolve($data, $decimals);
+        if ($wh['withholding'] > 0) {
+            TaxDeclarationService::assertOpen($data['payment_date'] ?? null, 'a payment with a retenue');
+        }
+        $amount = $wh['net'];
+        $data['amount'] = $amount;
+
+        $bill = null;
+        if (($data['reference_type'] ?? '') === 'vendor_bill') {
+            $bill = VendorBill::find($data['reference_id'] ?? 0);
+            if (! $bill || ! $bill->isPayable()) {
+                throw new InvalidTransition('Only matched or approved supplier bills can be paid.');
+            }
+            $data['supplier_id'] ??= $bill->supplier_id;
+        }
 
         if ($amount <= 0) {
             throw new InvalidTransition('The payment amount must be greater than zero.');
@@ -80,7 +98,7 @@ class PaymentService
             throw new InvalidTransition('This payment method needs a bank account.');
         }
 
-        return DB::transaction(function () use ($data, $user, $amount, $direction, $method, $decimals) {
+        return DB::transaction(function () use ($data, $user, $amount, $direction, $method, $decimals, $wh, $bill) {
             $installment = ! empty($data['installment_id'])
                 ? Installment::with('plan')->find($data['installment_id'])
                 : null;
@@ -105,20 +123,47 @@ class PaymentService
                 'reference' => $data['reference'] ?? '',
                 'notes' => $data['notes'] ?? '',
                 'created_by' => $user->id,
+                'withholding_code' => $wh['code'],
+                'withholding_rate' => $wh['rate'],
+                'withholding_amount' => $wh['withholding'],
+                // We issue the certificate when we withhold; when a customer
+                // withheld, we keep the number of the certificate they gave us.
+                'certificate_number' => $wh['withholding'] > 0
+                    ? ($direction === Payment::DIRECTION_OUT
+                        ? DocumentService::nextNumber('RS', Payment::class)
+                        : (string) ($data['certificate_number'] ?? ''))
+                    : '',
             ]);
+
+            if ($wh['withholding'] > 0) {
+                $whEntry = WithholdingService::post($payment, $user);
+                $payment->update(['withholding_entry_id' => $whEntry?->id]);
+            }
 
             // Keep the schedule in step with the money — but only when the
             // money actually moved. A cheque or traite is a promise: the
             // instalment is credited when that instrument clears, by
             // InstallmentService::settleFromInstrument. Crediting here too
             // would count the same payment twice.
-            if ($installment && ! self::isInstrumentMethod($method)) {
+            // The retenue settles its share of the instalment at once, even
+            // when the money itself comes by cheque or traite later.
+            $credit = self::isInstrumentMethod($method) ? $wh['withholding'] : $amount + $wh['withholding'];
+            if ($installment && $credit > 0) {
                 InstallmentService::applyPayment(
                     $installment,
-                    $amount,
+                    round($credit, $decimals),
                     $method,
                     $payment->payment_date?->toDateString(),
                 );
+            }
+
+            // A supplier bill is paid once payments (net + retenue) cover it.
+            if ($bill) {
+                $settled = Payment::where('reference_type', 'vendor_bill')->where('reference_id', $bill->id)
+                    ->get()->sum(fn (Payment $p) => (float) $p->amount + (float) $p->withholding_amount);
+                if ($settled + 0.0005 >= (float) $bill->total_amount) {
+                    $bill->update(['status' => VendorBill::STATUS_PAID]);
+                }
             }
 
             self::touchBankBalance($payment, $decimals);
@@ -179,8 +224,10 @@ class PaymentService
 
         // An advance is money received before any invoice exists: it is a debt
         // to the customer, not a settled receivable.
+        $doubtful = $inbound && ! empty($data['customer_id'])
+            && (bool) \App\Models\Customer::whereKey($data['customer_id'])->value('is_doubtful');
         $counterKey = $inbound
-            ? ($isAdvance ? 'customer_advances' : 'receivable')
+            ? ($isAdvance ? 'customer_advances' : ($doubtful ? 'doubtful_receivable' : 'receivable'))
             : ($isAdvance ? 'supplier_advances' : 'payable');
 
         $lines = $inbound
@@ -201,6 +248,8 @@ class PaymentService
             referenceId: $refId,
             date: $date,
             journalCode: $isAdvance ? Journal::ADVANCE : self::journalFor($method),
+            partner: ! empty($data['customer_id']) ? ['customer', (int) $data['customer_id']]
+                : (! empty($data['supplier_id']) ? ['supplier', (int) $data['supplier_id']] : null),
         );
     }
 

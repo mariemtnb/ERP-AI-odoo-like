@@ -60,6 +60,35 @@ class LocalizationController extends Controller
             'withholding_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'stamp_duty_amount' => ['sometimes', 'numeric', 'min:0'],
             'stamp_duty_enabled' => ['sometimes', 'boolean'],
+            'stamp_duty_brackets' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'stamp_duty_brackets.*.from' => ['required', 'numeric', 'min:0'],
+            'stamp_duty_brackets.*.amount' => ['required', 'numeric', 'min:0'],
+            'activity' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'tfp_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'foprolos_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'tcl_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'fodec_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'declaration_due_day' => ['sometimes', 'integer', 'min:1', 'max:31'],
+            'recette_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'recette_code' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'late_penalty_monthly_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'late_penalty_fixed_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'late_penalty_fixed_after_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
+            'corporate_tax_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'cnss_employer_number' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'cnss_operating_code' => ['sometimes', 'nullable', 'string', 'size:2'],
+            'late_interest_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'dunning_days' => ['sometimes', 'array', 'size:3'],
+            'dunning_days.*' => ['integer', 'min:0', 'max:365'],
+            'dunning_repeat_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
+            'sms_gateway_url' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^(https?:\/\/.*)?$/'],
+            'cheque_cnp_working_days' => ['sometimes', 'integer', 'min:1', 'max:60'],
+            'cheque_regularisation_months' => ['sometimes', 'integer', 'min:1', 'max:36'],
+            'minimum_tax_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'minimum_tax_floor' => ['sometimes', 'numeric', 'min:0'],
+            'css_company_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'css_company_minimum' => ['sometimes', 'numeric', 'min:0'],
+            'provisional_installment_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'fiscal_year_start_month' => ['sometimes', 'integer', 'min:1', 'max:12'],
 
             'currency' => ['sometimes', 'string', 'size:3'],
@@ -73,7 +102,7 @@ class LocalizationController extends Controller
         ]);
 
         foreach ($data as $key => $value) {
-            if ($value === null && ! in_array($key, ['opening_date'], true)) {
+            if ($value === null && ! in_array($key, ['opening_date', 'stamp_duty_brackets', 'dunning_days'], true)) {
                 $data[$key] = '';
             }
         }
@@ -197,6 +226,8 @@ class LocalizationController extends Controller
             'vat_collected' => '4367',
             'vat_deductible' => '4366',
             'stamp_duty' => '4458',
+            'withholding_payable' => '4322',
+            'withholding_receivable' => '4341',
             'bank_fees' => '627',
             'suspense' => '471',
         ];

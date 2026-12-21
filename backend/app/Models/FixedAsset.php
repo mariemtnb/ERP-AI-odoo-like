@@ -18,7 +18,7 @@ class FixedAsset extends Model
     protected $fillable = [
         'name', 'category', 'acquisition_date', 'acquisition_cost', 'salvage_value',
         'useful_life_months', 'method', 'accumulated_depreciation', 'status',
-        'disposed_date', 'created_by',
+        'disposed_date', 'created_by', 'acquisition_entry_id',
     ];
 
     protected $attributes = [

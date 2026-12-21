@@ -242,6 +242,11 @@ class PayrollService
             $deductions = round((float) $run->payslips->sum('deductions_total'), 3);
             $cnss = round((float) $run->payslips->sum('cnss_employee'), 3);
             $tax = round((float) $run->payslips->sum('irpp') + (float) $run->payslips->sum('css'), 3);
+            // Employer charges on top of gross: CNSS employer share, TFP, FOPROLOS.
+            $profile = \App\Models\CompanyProfile::current();
+            $cnssEmployer = round((float) $run->payslips->sum('cnss_employer'), 3);
+            $tfp = round($gross * (float) $profile->tfp_rate / 100, 3);
+            $foprolos = round($gross * (float) $profile->foprolos_rate / 100, 3);
 
             // Gross (debit) is split across everything credited: net to the
             // employees, recovered advances, other deductions, and the CNSS /
@@ -261,6 +266,14 @@ class PayrollService
             }
             if ($tax > 0) {
                 $lines[] = ['account' => AccountMap::code('income_tax_payable'), 'credit' => $tax, 'label' => "IRPP & CSS withheld {$run->number}"];
+            }
+            if ($cnssEmployer > 0) {
+                $lines[] = ['account' => AccountMap::code('social_charges_expense'), 'debit' => $cnssEmployer, 'label' => "CNSS employer {$run->number}"];
+                $lines[] = ['account' => AccountMap::code('cnss_payable'), 'credit' => $cnssEmployer, 'label' => "CNSS employer {$run->number}"];
+            }
+            if ($tfp + $foprolos > 0) {
+                $lines[] = ['account' => AccountMap::code('taxes_expense'), 'debit' => round($tfp + $foprolos, 3), 'label' => "TFP & FOPROLOS {$run->number}"];
+                $lines[] = ['account' => AccountMap::code('payroll_taxes_payable'), 'credit' => round($tfp + $foprolos, 3), 'label' => "TFP & FOPROLOS {$run->number}"];
             }
 
             $entry = AccountingService::post(
@@ -295,6 +308,9 @@ class PayrollService
                 'status' => PayrollRun::STATUS_APPROVED,
                 'gross_total' => $gross,
                 'net_total' => $net,
+                'cnss_employer_total' => $cnssEmployer,
+                'tfp_total' => $tfp,
+                'foprolos_total' => $foprolos,
                 'journal_entry_id' => $entry?->id,
                 'approved_by' => $user->id,
                 'approved_at' => now(),

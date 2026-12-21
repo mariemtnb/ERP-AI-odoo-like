@@ -60,6 +60,11 @@ class PayrollController extends Controller
             'email' => ['sometimes', 'nullable', 'email'],
             'rib' => ['sometimes', 'nullable', 'string', 'max:30'],
             'bank_account_id' => ['sometimes', 'nullable', 'integer', 'exists:bank_accounts,id'],
+            'cin' => ['sometimes', 'nullable', 'string', 'max:13'],
+            'id_type' => ['sometimes', 'in:2,3'],
+            'cnss_number' => ['sometimes', 'nullable', 'string', 'max:12'],
+            'marital_status' => ['sometimes', 'integer', 'between:1,4'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:120'],
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
         ]);
         foreach (['last_name', 'job_title', 'department', 'phone', 'email', 'rib'] as $f) {
@@ -67,7 +72,7 @@ class PayrollController extends Controller
         }
         $data['code'] = \App\Services\DocumentService::nextNumber('EMP', Employee::class);
 
-        return response()->json(Employee::create($data)->toApi(), 201);
+        return response()->json(Employee::create(self::blankNulls($data))->toApi(), 201);
     }
 
     public function updateEmployee(Request $request, Employee $employee)
@@ -86,9 +91,14 @@ class PayrollController extends Controller
             'email' => ['sometimes', 'nullable', 'email'],
             'rib' => ['sometimes', 'nullable', 'string', 'max:30'],
             'bank_account_id' => ['sometimes', 'nullable', 'integer', 'exists:bank_accounts,id'],
+            'cin' => ['sometimes', 'nullable', 'string', 'max:13'],
+            'id_type' => ['sometimes', 'in:2,3'],
+            'cnss_number' => ['sometimes', 'nullable', 'string', 'max:12'],
+            'marital_status' => ['sometimes', 'integer', 'between:1,4'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:120'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
-        $employee->update($data);
+        $employee->update(self::blankNulls($data));
 
         return response()->json($employee->refresh()->toApi());
     }
@@ -301,5 +311,17 @@ class PayrollController extends Controller
         }
 
         return response()->json($run->toApi());
+    }
+
+    /** Text columns that are NOT NULL: an empty form field arrives as null. */
+    private static function blankNulls(array $data): array
+    {
+        foreach (['cin', 'cnss_number', 'address'] as $k) {
+            if (array_key_exists($k, $data) && $data[$k] === null) {
+                $data[$k] = '';
+            }
+        }
+
+        return $data;
     }
 }

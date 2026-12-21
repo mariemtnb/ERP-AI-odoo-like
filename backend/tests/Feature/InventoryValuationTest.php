@@ -114,8 +114,9 @@ class InventoryValuationTest extends TestCase
             $this->user,
         );
 
-        // Revenue 20 (Cr), cash 20 (Dr), COGS 6 (Dr), inventory −6.
-        $this->assertEqualsWithDelta(-20.0, $this->bal('4000'), 0.001);
+        // Cash 20 TTC (Dr), revenue 16.807 HT and TVA 3.193 at 19 % (Cr), COGS 6, inventory −6.
+        $this->assertEqualsWithDelta(-16.807, $this->bal('4000'), 0.001);
+        $this->assertEqualsWithDelta(-3.193, $this->bal('4367'), 0.001);
         $this->assertEqualsWithDelta(6.0, $this->bal('5000'), 0.001);
         $this->assertEqualsWithDelta(-6.0, $this->bal('1200'), 0.001);
 

@@ -53,9 +53,12 @@ class DashboardRevenueTest extends TestCase
             ->getJson("/api/v1/dashboard/stats?from={$today}&to={$today}")
             ->assertOk()->json();
 
-        $this->assertEqualsWithDelta(89.8, $stats['revenue'], 0.0005);
+        // Revenue is HT: the sale line has no TVA, the POS ticket carries the
+        // default 19 % (2.4 TTC → 2.017 HT); TTC total kept alongside.
+        $this->assertEqualsWithDelta(89.417, $stats['revenue'], 0.0005);
+        $this->assertEqualsWithDelta(89.8, $stats['revenue_incl_vat'], 0.0005);
         $this->assertEqualsWithDelta(88.0, $stats['revenue_breakdown']['sales'], 0.0005);
-        $this->assertEqualsWithDelta(2.4, $stats['revenue_breakdown']['pos'], 0.0005);
+        $this->assertEqualsWithDelta(2.017, $stats['revenue_breakdown']['pos'], 0.0005);
         $this->assertEqualsWithDelta(0.6, $stats['revenue_breakdown']['returns'], 0.0005);
 
         $owner = ProfitabilityService::summary($today, $today);

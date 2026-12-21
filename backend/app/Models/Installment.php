@@ -21,7 +21,7 @@ class Installment extends Model
 
     protected $fillable = [
         'plan_id', 'sequence', 'due_date', 'amount', 'paid_amount', 'status',
-        'payment_method', 'paid_at', 'is_down_payment', 'notes',
+        'payment_method', 'paid_at', 'is_down_payment', 'notes', 'interest_charged_until', 'is_interest',
     ];
 
     protected $attributes = [
@@ -33,6 +33,8 @@ class Installment extends Model
     {
         return [
             'due_date' => 'date:Y-m-d',
+            'interest_charged_until' => 'date:Y-m-d',
+            'is_interest' => 'boolean',
             'paid_at' => 'date:Y-m-d',
             'is_down_payment' => 'boolean',
         ];

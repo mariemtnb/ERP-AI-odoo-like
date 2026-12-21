@@ -70,6 +70,7 @@ class PosService
         if ($lines === []) {
             throw new InvalidTransition('Cannot check out an empty basket.');
         }
+        TaxDeclarationService::assertOpen(null, 'a POS sale');
 
         // Normalise every line: resolve the price from the pricelist when the
         // till didn't send one, apply any per-line discount, and cache the
@@ -86,6 +87,7 @@ class PosService
 
             $lines[$i]['unit_price'] = $price;
             $lines[$i]['discount_pct'] = $discount;
+            $lines[$i]['tax_rate'] = (float) ($line['tax_rate'] ?? \App\Models\CompanyProfile::defaultVatRate());
             $lines[$i]['_line_total'] = $lineTotal;
             $total += $lineTotal;
         }
@@ -124,6 +126,7 @@ class PosService
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
                     'discount_pct' => $line['discount_pct'] ?? 0,
+                    'tax_rate' => $line['tax_rate'],
                     'line_total' => $line['_line_total'],
                 ]);
                 // Throws InsufficientStock, rolling back the whole basket.

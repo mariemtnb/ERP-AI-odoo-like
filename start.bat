@@ -142,6 +142,31 @@ if !WAITED! geq 180 (
 goto :wait_db
 :db_ok
 echo    Database is ready.
+
+rem The backend container runs "php artisan migrate" itself before it starts
+rem serving (see docker-compose.yml). Running a second migrate at the same time
+rem on an empty database makes both try to create the same tables and fail
+rem ("duplicate key ... pg_type_typname_nsp_index"), so wait for it first.
+echo    Waiting for the backend to apply database migrations...
+set /a WAITED=0
+:wait_backend
+curl.exe -s -o nul http://localhost:8000/ 2>nul && goto :backend_ok
+for /f "delims=" %%S in ('%DC% ps backend --status running -q 2^>nul') do set "BACKEND_UP=%%S"
+if not defined BACKEND_UP (
+  echo    The backend stopped while migrating. See: %DC% logs backend
+  goto :fail
+)
+set "BACKEND_UP="
+timeout /t 2 /nobreak >nul
+set /a WAITED+=2
+if !WAITED! geq 300 (
+  echo    The backend did not start within 5 minutes. See: %DC% logs backend
+  goto :fail
+)
+goto :wait_backend
+:backend_ok
+rem Now safe (nothing else is migrating). Applies new migrations when the
+rem backend container was already running from an earlier start.
 %DC% exec -T backend php artisan migrate --force || goto :fail
 
 rem ---------------------------------------------------------------------------
@@ -164,6 +189,16 @@ echo [7/8] Demo data
 set "DO_SEED="
 if /i "%MODE%"=="seed" set "DO_SEED=1"
 if not exist .seeded set "DO_SEED=1"
+rem .seeded can be stale (folder copied, or database volume recreated): also
+rem seed when the database has no customers yet.
+set "PGUSER_ENV=" & set "PGDB_ENV="
+for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
+  if "%%A"=="POSTGRES_USER" set "PGUSER_ENV=%%B"
+  if "%%A"=="POSTGRES_DB" set "PGDB_ENV=%%B"
+)
+set "CUSTOMERS="
+for /f "delims=" %%C in ('%DC% exec -T db psql -U !PGUSER_ENV! -d !PGDB_ENV! -tAc "SELECT count(*) FROM customers" 2^>nul') do set "CUSTOMERS=%%C"
+if "!CUSTOMERS!"=="0" set "DO_SEED=1"
 if defined DO_SEED (
   %DC% exec -T backend php artisan db:seed --class=DemoSeeder --force || goto :fail
   %DC% exec -T backend php artisan erp:seed-showcase

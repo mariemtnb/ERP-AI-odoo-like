@@ -26,6 +26,23 @@ services:
       db:
         condition: service_healthy
 
+  # Scheduled jobs (hourly notification scan). Same image as the backend.
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/backend-prod.Dockerfile
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     environment:

@@ -30,6 +30,7 @@ export const INSTRUMENT_STATUS: Record<string, TnLabel> = {
   bounced: { en: "Bounced", fr: "Impayé / Sans provision" },
   cancelled: { en: "Cancelled", fr: "Annulé" },
   settled: { en: "Settled", fr: "Régularisé" },
+  discounted: { en: "Discounted", fr: "Escompté" },
 };
 
 export const INSTALLMENT_STATUS: Record<string, TnLabel> = {
@@ -83,6 +84,7 @@ export const STATUS_TONE: Record<string, string> = {
   bounced: "red",
   cancelled: "employee",
   settled: "green",
+  discounted: "violet",
   pending: "employee",
   partially_paid: "manager",
   paid: "green",

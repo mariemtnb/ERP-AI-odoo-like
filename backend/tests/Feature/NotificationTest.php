@@ -32,6 +32,8 @@ class NotificationTest extends TestCase
         $this->admin = User::create(['email' => 'a@t.t', 'password' => 'x', 'role' => 'admin']);
         $this->manager = User::create(['email' => 'm@t.t', 'password' => 'x', 'role' => 'manager']);
         $this->employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
+        // These tests cover the business alerts; tax deadlines have their own (FiscalCalendarTest).
+        \App\Models\FiscalObligation::query()->update(['is_active' => false]);
     }
 
     private function lowStockProduct(): Product

@@ -56,6 +56,13 @@ export interface Partner {
   address: string;
   notes: string;
   is_active: boolean;
+  tax_id?: string;
+  stamp_exempt?: boolean;
+  withholding_code?: string | null;
+  credit_limit?: string | number | null;
+  credit_hold?: boolean;
+  payment_terms_days?: number | null;
+  is_doubtful?: boolean;
   created_at: string;
 }
 
@@ -221,6 +228,32 @@ export interface CompanyProfile {
   withholding_rate: string;
   stamp_duty_amount: string;
   stamp_duty_enabled: boolean;
+  stamp_duty_brackets: { from: number; amount: number }[];
+  activity?: string;
+  tfp_rate?: string;
+  foprolos_rate?: string;
+  tcl_rate?: string;
+  fodec_rate?: string;
+  declaration_due_day?: number;
+  recette_name?: string;
+  recette_code?: string;
+  late_penalty_monthly_rate?: string;
+  late_penalty_fixed_rate?: string;
+  late_penalty_fixed_after_days?: number;
+  corporate_tax_rate?: string;
+  cnss_employer_number?: string;
+  cnss_operating_code?: string;
+  late_interest_rate?: string;
+  dunning_days?: number[];
+  dunning_repeat_days?: number;
+  sms_gateway_url?: string;
+  cheque_cnp_working_days?: number;
+  cheque_regularisation_months?: number;
+  minimum_tax_rate?: string;
+  minimum_tax_floor?: string;
+  css_company_rate?: string;
+  css_company_minimum?: string;
+  provisional_installment_rate?: string;
   fiscal_year_start_month: number;
   currency: string;
   currency_decimals: number;
@@ -498,6 +531,11 @@ export interface Payment {
   journal_entry_number: string | null;
   reference: string;
   notes: string;
+  withholding_code: string | null;
+  withholding_rate: string;
+  withholding_amount: string;
+  gross_amount: string;
+  certificate_number: string;
   created_at: string;
 }
 

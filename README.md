@@ -51,10 +51,10 @@ instalment, a product low on stock, or a purchase order waiting for approval.
 They go to the people who can act (managers/admins) and each person sees only
 their own. Clicking one opens the relevant screen.
 
-Time-based alerts are produced by a scan — `php artisan notifications:scan`,
-meant to run on a schedule, or `POST /notifications/scan` / the "check now"
-button in the bell for managers. (There is no scheduler worker in the
-deployment yet, so for now it is run on demand.) Email/SMS aren't built — they
+Time-based alerts (including tax deadlines and expiring attestations — see
+the **Calendrier fiscal** page) are produced by a scan, `php artisan
+notifications:scan`. The `scheduler` container runs it every hour; managers can
+also trigger it with `POST /notifications/scan` / the "check now" button. Email/SMS aren't built — they
 need a provider; the service is shaped so a channel can be added later.
 
 ## Tunisia localization
@@ -142,6 +142,16 @@ the dev Ollama volume so the model is not downloaded twice.
 
 Seed demo data: `docker compose -f docker-compose.prod.yml -p erp-prod exec backend php artisan db:seed --class=DemoSeeder --force`
 
+## Backup & restore
+
+```powershell
+.\scripts\backup-db.ps1                       # dump DB + attachments into backups\
+.\scripts\restore-db.ps1 -File <dump> -WithFiles
+```
+
+Add `-Prod` for the production stack. Full procedure, schedule and checks:
+[docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md).
+
 ## Troubleshooting
 
 - **Text lookups fail after changing the Postgres image** (e.g. login says
@@ -154,10 +164,9 @@ Seed demo data: `docker compose -f docker-compose.prod.yml -p erp-prod exec back
 Honest list of what is missing before this could run a real company:
 
 - **No HTTPS.** The production nginx listens on port 80 only.
-- **No queue worker**, so scheduled jobs and reminders cannot run.
+- **No queue worker** (scheduled jobs do run, in the `scheduler` container).
 - **The assistant forgets conversations when the AI service restarts**
   (in-process memory) and does not work with more than one worker.
-- **No backup procedure** is written down.
 - **No frontend or end-to-end tests** — the backend suite is solid, the UI is
   not covered.
 - **No two-factor login.**

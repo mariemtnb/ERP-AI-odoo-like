@@ -49,6 +49,14 @@ import RolesPage from "@/features/roles/RolesPage";
 import PricelistsPage from "@/features/pricelists/PricelistsPage";
 import VendorBillsPage from "@/features/vendorbills/VendorBillsPage";
 import VatReturnPage from "@/features/reports/VatReturnPage";
+import WithholdingPage from "@/features/withholding/WithholdingPage";
+import DeclarationsPage from "@/features/declarations/DeclarationsPage";
+import FiscalCalendarPage from "@/features/fiscal/FiscalCalendarPage";
+import CorporateTaxPage from "@/features/corporatetax/CorporateTaxPage";
+import PayrollDeclarationsPage from "@/features/payrolldecl/PayrollDeclarationsPage";
+import CollectionsPage from "@/features/collections/CollectionsPage";
+import LoansPage from "@/features/loans/LoansPage";
+import StatementsPage from "@/features/statements/StatementsPage";
 import PortalSalePage from "@/features/portal/PortalSalePage";
 import PortalPayPage from "@/features/portal/PortalPayPage";
 
@@ -92,6 +100,14 @@ export default function App() {
                 <Route element={<ProtectedRoute roles={["admin", "manager"]} />}>
                   <Route path="reports" element={<ReportsPage />} />
                   <Route path="reports/vat" element={<VatReturnPage />} />
+                  <Route path="withholdings" element={<WithholdingPage />} />
+                  <Route path="declarations" element={<DeclarationsPage />} />
+                  <Route path="fiscal-calendar" element={<FiscalCalendarPage />} />
+                  <Route path="corporate-tax" element={<CorporateTaxPage />} />
+                  <Route path="payroll-declarations" element={<PayrollDeclarationsPage />} />
+                  <Route path="collections" element={<CollectionsPage />} />
+                  <Route path="loans" element={<LoansPage />} />
+                  <Route path="statements" element={<StatementsPage />} />
                   <Route path="report-builder" element={<BiPage />} />
                   <Route path="accounting" element={<AccountingPage />} />
                   <Route path="instruments" element={<InstrumentsPage />} />

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, HandCoins, Plus, UserPlus, Wallet } from "lucide-react";
 import {
-  addPayslipLine, approveRun, cancelAdvance, createEmployee, createRun, getRun,
+  addPayslipLine, approveRun, cancelAdvance, createEmployee, updateEmployee, createRun, getRun,
   listAdvances, listEmployees, listRuns, payAdvance, payRun, requestAdvance,
   type EmployeeAdvance,
 } from "@/api/payroll";
@@ -52,23 +52,28 @@ export default function PayrollPage() {
 
 /* ─────────────── employees ─────────────── */
 
-const emptyEmp = { first_name: "", last_name: "", job_title: "", base_salary: "", head_of_family: false, dependent_children: "", phone: "", rib: "" };
+const emptyEmp = { first_name: "", last_name: "", job_title: "", base_salary: "", head_of_family: false, dependent_children: "", phone: "", rib: "", cin: "", id_type: "2", cnss_number: "", marital_status: "1", address: "" };
 
 function EmployeesTab() {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyEmp);
   const [error, setError] = useState("");
 
   const { data, isLoading } = useQuery({ queryKey: ["employees"], queryFn: () => listEmployees() });
 
   const create = useMutation({
-    mutationFn: () => createEmployee({
-      ...form,
-      base_salary: Number(form.base_salary),
-      dependent_children: Number(form.dependent_children || 0),
-    }),
+    mutationFn: () => {
+      const body = {
+        ...form,
+        base_salary: Number(form.base_salary),
+        dependent_children: Number(form.dependent_children || 0),
+        marital_status: Number(form.marital_status || 1),
+      };
+      return editId ? updateEmployee(editId, body) : createEmployee(body);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
       setOpen(false);
@@ -87,7 +92,7 @@ function EmployeesTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => { setError(""); setOpen(true); }}>
+        <Button onClick={() => { setError(""); setEditId(null); setForm(emptyEmp); setOpen(true); }}>
           <UserPlus className="h-4 w-4" /> {t("pay.newEmployee")}
         </Button>
       </div>
@@ -103,7 +108,15 @@ function EmployeesTab() {
           </THead>
           <TBody>
             {rows.map((e) => (
-              <tr key={e.id}>
+              <tr key={e.id} className="cursor-pointer" onClick={() => {
+                setError(""); setEditId(e.id);
+                setForm({
+                  first_name: e.first_name, last_name: e.last_name, job_title: e.job_title, base_salary: e.base_salary,
+                  head_of_family: e.head_of_family, dependent_children: String(e.dependent_children ?? ""), phone: e.phone, rib: e.rib,
+                  cin: e.cin ?? "", id_type: e.id_type ?? "2", cnss_number: e.cnss_number ?? "", marital_status: String(e.marital_status ?? 1), address: e.address ?? "",
+                });
+                setOpen(true);
+              }}>
                 <Td>
                   <span className="font-medium">{e.full_name}</span>
                   <span className="ml-2 text-xs text-text-3">{e.code}</span>
@@ -120,7 +133,7 @@ function EmployeesTab() {
         </Table>
       )}
 
-      <Dialog open={open} onClose={() => setOpen(false)} title={t("pay.newEmployeeTitle")}>
+      <Dialog open={open} onClose={() => setOpen(false)} title={editId ? t("pay.editEmployeeTitle") : t("pay.newEmployeeTitle")}>
         <form onSubmit={(ev: FormEvent) => { ev.preventDefault(); create.mutate(); }} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5"><Label htmlFor="e-fn">{t("field.firstName")}</Label>
@@ -142,10 +155,25 @@ function EmployeesTab() {
               <Input id="e-ph" value={form.phone} onChange={set("phone")} /></div>
             <div className="space-y-1.5"><Label htmlFor="e-rib">{t("pay.rib")}</Label>
               <Input id="e-rib" value={form.rib} onChange={set("rib")} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-idtype">{t("pay.idType")}</Label>
+              <Select id="e-idtype" value={form.id_type} onChange={set("id_type")}>
+                <option value="2">CIN</option><option value="3">{t("pay.residencePermit")}</option>
+              </Select></div>
+            <div className="space-y-1.5"><Label htmlFor="e-cin">{t("pay.idNumber")}</Label>
+              <Input id="e-cin" value={form.cin} onChange={set("cin")} maxLength={13} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-cnss">{t("pay.cnssNumber")}</Label>
+              <Input id="e-cnss" value={form.cnss_number} onChange={set("cnss_number")} placeholder="12345678-90" /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-ms">{t("pay.maritalStatus")}</Label>
+              <Select id="e-ms" value={form.marital_status} onChange={set("marital_status")}>
+                <option value="1">{t("pay.ms.1")}</option><option value="2">{t("pay.ms.2")}</option>
+                <option value="3">{t("pay.ms.3")}</option><option value="4">{t("pay.ms.4")}</option>
+              </Select></div>
+            <div className="col-span-2 space-y-1.5"><Label htmlFor="e-addr">{t("field.address")}</Label>
+              <Input id="e-addr" value={form.address} onChange={set("address")} /></div>
           </div>
           {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={create.isPending}>
-            {create.isPending ? t("common.saving") : t("pay.addEmployee")}
+            {create.isPending ? t("common.saving") : editId ? t("common.save") : t("pay.addEmployee")}
           </Button>
         </form>
       </Dialog>

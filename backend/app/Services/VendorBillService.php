@@ -37,6 +37,7 @@ class VendorBillService
         if ($lines === []) {
             throw new InvalidTransition('A bill needs at least one line.');
         }
+        TaxDeclarationService::assertOpen($billDate, 'a supplier bill');
 
         return DB::transaction(function () use ($supplier, $po, $lines, $billDate, $user, $supplierRef) {
             $bill = VendorBill::create([
@@ -48,12 +49,19 @@ class VendorBillService
                 'created_by' => $user->id,
             ]);
 
+            // Rate: as given, else the purchase-order line's, else the company default.
+            $poRates = [];
+            foreach ($po?->lines ?? [] as $pl) {
+                $poRates[$pl->product_id] ??= (float) $pl->tax_rate;
+            }
+
             foreach ($lines as $line) {
                 VendorBillLine::create([
                     'vendor_bill_id' => $bill->id,
                     'product_id' => $line['product'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
+                    'tax_rate' => $line['tax_rate'] ?? $poRates[(int) $line['product']] ?? \App\Models\CompanyProfile::defaultVatRate(),
                 ]);
             }
 

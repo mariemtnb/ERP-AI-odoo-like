@@ -169,11 +169,22 @@ class AdministrationController extends Controller
             'status' => ['required', Rule::in(FiscalYear::STATUSES)],
         ]);
 
-        $fiscalYear->update([
-            'status' => $data['status'],
-            'closed_at' => $data['status'] === FiscalYear::OPEN ? null : now(),
-            'closed_by' => $data['status'] === FiscalYear::OPEN ? null : $request->user()->id,
-        ]);
+        try {
+            if ($data['status'] === FiscalYear::CLOSED && $fiscalYear->status === FiscalYear::OPEN) {
+                // Closing books the result (journal CL) before the year locks.
+                \App\Services\YearEndService::close($fiscalYear, $request->user());
+            } elseif ($data['status'] === FiscalYear::OPEN && $fiscalYear->status !== FiscalYear::OPEN) {
+                \App\Services\YearEndService::reopen($fiscalYear, $request->user());
+            } else {
+                $fiscalYear->update([
+                    'status' => $data['status'],
+                    'closed_at' => $data['status'] === FiscalYear::OPEN ? null : now(),
+                    'closed_by' => $data['status'] === FiscalYear::OPEN ? null : $request->user()->id,
+                ]);
+            }
+        } catch (\App\Exceptions\InvalidTransition|\App\Exceptions\UnbalancedEntry $e) {
+            return response()->json(['detail' => $e->getMessage()], 422);
+        }
 
         return response()->json($fiscalYear->refresh()->toApi());
     }

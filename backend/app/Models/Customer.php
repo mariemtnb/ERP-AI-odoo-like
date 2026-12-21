@@ -10,13 +10,15 @@ class Customer extends Model
 {
     use Auditable;
 
-    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active', 'pricelist_id'];
+    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active', 'pricelist_id', 'tax_id', 'stamp_exempt',
+        'credit_limit', 'credit_hold', 'payment_terms_days', 'is_doubtful', 'doubtful_at', 'doubtful_amount', 'provision_amount', 'written_off_amount'];
 
-    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => ''];
+    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => '', 'tax_id' => '', 'stamp_exempt' => false];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'stamp_exempt' => 'boolean', 'credit_hold' => 'boolean', 'is_doubtful' => 'boolean',
+            'credit_limit' => \App\Support\Money::CAST, 'doubtful_at' => 'date:Y-m-d'];
     }
 
     public function sales(): HasMany
@@ -35,6 +37,12 @@ class Customer extends Model
             'notes' => $this->notes,
             'is_active' => $this->is_active,
             'pricelist_id' => $this->pricelist_id,
+            'tax_id' => $this->tax_id,
+            'stamp_exempt' => (bool) $this->stamp_exempt,
+            'credit_limit' => $this->credit_limit,
+            'credit_hold' => (bool) $this->credit_hold,
+            'payment_terms_days' => $this->payment_terms_days,
+            'is_doubtful' => (bool) $this->is_doubtful,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

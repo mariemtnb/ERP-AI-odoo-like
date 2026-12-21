@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import {
   BarChart3, BookOpen, Boxes, Building2, CalendarClock, ClipboardList, Coffee, Coins, Contact, Factory, FileText, FolderKanban, Landmark,
   LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
-  ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, ShoppingBag,
+  FileSpreadsheet, Percent, ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, ShoppingBag,
   ShoppingCart, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet,
 } from "lucide-react";
 import { useTheme, THEME_ORDER } from "@/lib/theme";
@@ -87,6 +87,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/owner", label: "nav.profit", icon: TrendingUp, roles: ["admin", "manager"] },
       { to: "/accounting", label: "nav.accounting", icon: BookOpen, roles: ["admin", "manager"], feature: "accounting" },
+      { to: "/statements", label: "nav.statements", icon: Scale, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/assets", label: "nav.assets", icon: Building2, roles: ["admin", "manager"], feature: "assets" },
     ],
   },
@@ -104,6 +105,8 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/installments", label: "nav.installments", icon: CalendarClock, roles: ["admin", "manager"], feature: "treasury" },
       { to: "/banking", label: "nav.banking", icon: Landmark, roles: ["admin", "manager"], feature: "banking" },
       { to: "/reconciliation", label: "nav.reconciliation", icon: Scale, roles: ["admin", "manager"], feature: "banking" },
+      { to: "/collections", label: "nav.collections", icon: Coins, roles: ["admin", "manager"], feature: "banking" },
+      { to: "/loans", label: "nav.loans", icon: Landmark, roles: ["admin", "manager"], feature: "banking" },
     ],
   },
   {
@@ -111,6 +114,11 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/reports", label: "nav.reports", icon: FileText, roles: ["admin", "manager"], feature: "reports" },
       { to: "/reports/vat", label: "nav.vatReturn", icon: Scale, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/fiscal-calendar", label: "nav.fiscalCalendar", icon: CalendarClock, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/declarations", label: "nav.declarations", icon: FileSpreadsheet, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/corporate-tax", label: "nav.corporateTax", icon: Landmark, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/payroll-declarations", label: "nav.payrollDeclarations", icon: FileSpreadsheet, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/withholdings", label: "nav.withholdings", icon: Percent, roles: ["admin", "manager"], feature: "reports" },
       { to: "/report-builder", label: "nav.reportBuilder", icon: BarChart3, roles: ["admin", "manager"], feature: "bi" },
       { to: "/assistant", label: "nav.assistant", icon: Sparkles, live: true, feature: "ai" },
     ],

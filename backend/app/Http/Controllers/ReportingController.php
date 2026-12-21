@@ -9,6 +9,8 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\SaleLine;
+use App\Models\VendorBill;
+use App\Services\VatService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,18 +57,19 @@ class ReportingController extends Controller
             ->get(['id', 'sku', 'name', 'quantity_in_stock', 'min_stock_level']);
 
         // Revenue is counted like the ledger and the profitability view:
-        // confirmed sales + paid POS tickets - customer returns (credit notes).
-        // Counting sales alone made the dashboard disagree with the owner view.
-        $endOfDay = $to.' 23:59:59';
-        $salesRevenue = (float) $sales->clone()->sum('total_amount');
-        $posRevenue = (float) PosOrder::where('status', PosOrder::STATUS_PAID)
-            ->whereBetween('created_at', [$from, $endOfDay])->sum('total_amount');
-        $returns = (float) CreditNote::whereBetween('created_at', [$from, $endOfDay])->sum('total_amount');
+        // confirmed sales + paid POS tickets - customer returns (credit notes),
+        // excluding TVA and timbre (collected for the State, not revenue).
+        $v = VatService::forPeriod($from, $to);
+        $net = fn (array $b) => round($b['gross'] - $b['vat'], Money::SCALE);
+        $salesRevenue = $net($v['sales']);
+        $posRevenue = $net($v['pos']);
+        $returns = $net($v['credit_notes']);
 
         return response()->json([
             'date_from' => $from,
             'date_to' => $to,
             'revenue' => round($salesRevenue + $posRevenue - $returns, Money::SCALE),
+            'revenue_incl_vat' => $v['output_gross'],
             'revenue_breakdown' => [
                 'sales' => round($salesRevenue, Money::SCALE),
                 'pos' => round($posRevenue, Money::SCALE),
@@ -157,81 +160,65 @@ class ReportingController extends Controller
     }
 
     /**
-     * VAT declaration for a period.
+     * VAT return (TVA) for a period.
      *
-     * Output VAT is what was collected on sales; input VAT is what was paid
-     * (and is deductible) on purchases received in the period; the difference
-     * is what is owed to the treasury (or a credit carried forward). Document
-     * totals are treated as VAT-inclusive at the company's configured rate —
-     * the usual case for a Tunisian SME, where the price on the invoice already
-     * includes the TVA. The rate is a setting, so it moves with the law.
+     * Output VAT (TVA collectée) = VAT in confirmed sales + paid POS tickets
+     * − VAT reversed by credit notes (at the original sale rate).
+     * Input VAT (TVA déductible) = VAT on accepted vendor bills — the invoice is
+     * the legal basis for deduction, not the purchase order. Bills still in
+     * exception and goods received without a bill are reported for information
+     * but not deducted.
+     * Crédit de TVA reporté: the credit left over from earlier months, folded
+     * month by month from the first document; pass `credit_carried` to use the
+     * figure from the last filed declaration instead.
+     * Prices are VAT-inclusive everywhere; each line carries its own rate.
      */
     public function vatReturn(Request $request)
     {
+        $request->validate(['credit_carried' => ['sometimes', 'nullable', 'numeric', 'min:0']]);
         [$from, $to] = self::range($request);
+        $p = VatService::forPeriod($from, $to);
 
-        // Output VAT: sum the VAT within every line of confirmed sales in the
-        // period, each at its own rate — so a mix of 0/7/13/19 % is exact.
-        $sales = Sale::with('lines')->where('status', Sale::STATUS_CONFIRMED)
-            ->whereBetween('sale_date', [$from, $to])->get();
-        [$salesGross, $outputVat, $outputByRate] = self::sumVat($sales);
+        if ($request->filled('credit_carried')) {
+            $carried = round((float) $request->query('credit_carried'), Money::SCALE);
+            $carriedSource = 'manual';
+        } else {
+            $carried = VatService::creditBefore($from);
+            $carriedSource = 'computed';
+        }
 
-        // Input VAT: same, over purchases already received (receipt date, else order date).
-        $purchases = PurchaseOrder::with('lines')->where('status', PurchaseOrder::STATUS_RECEIVED)
-            ->whereBetween(DB::raw('COALESCE(received_date, order_date)'), [$from, $to])->get();
-        [$purchasesGross, $inputVat, $inputByRate] = self::sumVat($purchases);
-
-        $net = round($outputVat - $inputVat, Money::SCALE);
+        $beforeCredit = round($p['output_vat'] - $p['input_vat'], Money::SCALE);
+        $net = round($beforeCredit - $carried, Money::SCALE);
 
         return response()->json([
             'title' => 'VAT return',
             'date_from' => $from,
             'date_to' => $to,
-            'rate' => (float) (CompanyProfile::current()->default_vat_rate ?? 19), // default, for reference
-            'sales_gross' => round($salesGross, Money::SCALE),
-            'sales_net' => round($salesGross - $outputVat, Money::SCALE),
-            'output_vat' => round($outputVat, Money::SCALE),
-            'output_by_rate' => $outputByRate,
-            'purchases_gross' => round($purchasesGross, Money::SCALE),
-            'purchases_net' => round($purchasesGross - $inputVat, Money::SCALE),
-            'input_vat' => round($inputVat, Money::SCALE),
-            'input_by_rate' => $inputByRate,
+            'rate' => CompanyProfile::defaultVatRate(), // default, for reference
+            // Output side, by source.
+            'sales' => $p['sales'],
+            'pos' => $p['pos'],
+            'credit_notes' => $p['credit_notes'],
+            'sales_gross' => $p['output_gross'],
+            'sales_net' => round($p['output_gross'] - $p['output_vat'], Money::SCALE),
+            'output_vat' => $p['output_vat'],
+            'output_by_rate' => $p['output_by_rate'],
+            // Input side.
+            'bills' => $p['bills'],
+            'purchases_gross' => $p['bills']['gross'],
+            'purchases_net' => round($p['bills']['gross'] - $p['input_vat'], Money::SCALE),
+            'input_vat' => $p['input_vat'],
+            'input_by_rate' => $p['bills']['by_rate'],
+            // For information only — not deducted.
+            'pending_bills' => $p['pending_bills'],
+            'unbilled_receipts' => $p['unbilled_receipts'],
+            // Result.
+            'vat_before_credit' => $beforeCredit,
+            'credit_carried' => $carried,
+            'credit_carried_source' => $carriedSource,
             'net_vat_due' => max(0.0, $net),
             'vat_credit' => max(0.0, -$net),
         ]);
-    }
-
-    /**
-     * Total gross, total VAT, and a per-rate breakdown over a set of documents
-     * whose lines expose subtotal() and vatAmount().
-     *
-     * @return array{0: float, 1: float, 2: array<int,array{rate: float, base: float, vat: float}>}
-     */
-    private static function sumVat($documents): array
-    {
-        $gross = 0.0;
-        $vat = 0.0;
-        $byRate = [];   // rate => [base, vat]
-        foreach ($documents as $doc) {
-            foreach ($doc->lines as $line) {
-                $sub = $line->subtotal();
-                $v = $line->vatAmount();
-                $rate = (float) $line->tax_rate;
-                $gross += $sub;
-                $vat += $v;
-                $byRate[(string) $rate] ??= ['base' => 0.0, 'vat' => 0.0];
-                $byRate[(string) $rate]['base'] += $sub - $v;
-                $byRate[(string) $rate]['vat'] += $v;
-            }
-        }
-
-        $rows = [];
-        foreach ($byRate as $rate => $sums) {
-            $rows[] = ['rate' => (float) $rate, 'base' => round($sums['base'], Money::SCALE), 'vat' => round($sums['vat'], Money::SCALE)];
-        }
-        usort($rows, fn ($a, $b) => $a['rate'] <=> $b['rate']);
-
-        return [round($gross, Money::SCALE), round($vat, Money::SCALE), $rows];
     }
 
     /**

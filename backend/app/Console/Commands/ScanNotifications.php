@@ -8,10 +8,10 @@ use Illuminate\Console\Command;
 /**
  * `php artisan notifications:scan`
  *
- * Generates the time-based notifications (cheques due, instalments overdue,
- * low stock, pending approvals). Meant to run on a schedule — but note the
- * project's deployment has no queue/scheduler worker yet, so for now it is run
- * by hand or through the POST /notifications/scan endpoint.
+ * Generates the time-based notifications (tax deadlines and attestations,
+ * cheques due, instalments overdue, low stock, pending approvals). Runs every
+ * hour from the `scheduler` container (see routes/console.php); can also be
+ * run by hand or through POST /notifications/scan.
  */
 class ScanNotifications extends Command
 {

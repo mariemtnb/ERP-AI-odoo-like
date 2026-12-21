@@ -4,14 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Concerns\HasInclusiveVat;
 use App\Support\Money;
 
 class CreditNoteLine extends Model
 {
+    use HasInclusiveVat;
+
     public $timestamps = false;
 
     protected $fillable = [
-        'credit_note_id', 'product_id', 'quantity', 'unit_price', 'line_total',
+        'credit_note_id', 'product_id', 'quantity', 'unit_price', 'tax_rate', 'line_total',
     ];
 
     protected function casts(): array
@@ -19,6 +22,7 @@ class CreditNoteLine extends Model
         return [
             'quantity' => 'decimal:3',
             'unit_price' => Money::CAST,
+            'tax_rate' => Money::CAST,
             'line_total' => Money::CAST,
         ];
     }
@@ -26,6 +30,12 @@ class CreditNoteLine extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Inclusive amount credited on this line. */
+    public function subtotal(): float
+    {
+        return round((float) $this->line_total, Money::SCALE);
     }
 
     public function toApi(): array
@@ -36,6 +46,7 @@ class CreditNoteLine extends Model
             'sku' => $this->product?->sku,
             'quantity' => $this->quantity,
             'unit_price' => $this->unit_price,
+            'tax_rate' => $this->tax_rate,
             'line_total' => $this->line_total,
         ];
     }

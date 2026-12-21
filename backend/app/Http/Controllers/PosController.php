@@ -61,6 +61,7 @@ class PosController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'lines.*.discount_pct' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'lines.*.tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'payments' => ['required', 'array', 'min:1'],
             'payments.*.method' => ['required', 'string', 'in:cash,card,cheque'],
             'payments.*.amount' => ['required', 'numeric', 'min:0'],

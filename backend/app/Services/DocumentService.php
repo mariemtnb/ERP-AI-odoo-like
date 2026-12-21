@@ -28,6 +28,10 @@ class DocumentService
         'EFF' => 'traite',
         'PAY' => 'payment',
         'PLAN' => 'installment_plan',
+        'RS' => 'withholding_certificate',
+        'ND' => 'debit_note',
+        'LOAN' => 'loan',
+        'LSG' => 'leasing',
     ];
 
     /**
@@ -123,6 +127,7 @@ class DocumentService
         return DB::transaction(function () use ($po, $user, $receiveLines) {
             $po->load('lines');
             $receivedValue = 0.0;
+            $receivedVat = 0.0;
 
             foreach ($po->lines as $line) {
                 $remaining = $line->remaining();
@@ -138,8 +143,11 @@ class DocumentService
                 }
 
                 // Blend this receipt's cost into the average BEFORE stock rises.
+                // Stock is valued HT: the TVA is recovered, it is not a cost.
+                $rate = (float) $line->tax_rate;
+                $unitHt = (float) $line->unit_price * 100 / (100 + $rate);
                 if ($product = \App\Models\Product::find($line->product_id)) {
-                    \App\Services\InventoryValuationService::registerReceipt($product, $qty, (float) $line->unit_price);
+                    \App\Services\InventoryValuationService::registerReceipt($product, $qty, $unitHt);
                 }
                 StockService::recordMovement(
                     productId: $line->product_id,
@@ -151,7 +159,9 @@ class DocumentService
                     referenceId: $po->id,
                 );
                 $line->update(['received_qty' => round((float) $line->received_qty + $qty, 3)]);
-                $receivedValue += round($qty * (float) $line->unit_price, Money::SCALE);
+                $value = round($qty * (float) $line->unit_price, Money::SCALE);
+                $receivedValue += $value;
+                $receivedVat += $rate > 0 ? round($value * $rate / (100 + $rate), Money::SCALE) : 0.0;
             }
 
             if ($receivedValue <= 0) {
@@ -167,7 +177,7 @@ class DocumentService
 
             // Post only the value that arrived now — Dr Inventory / Cr AP —
             // in the same transaction as the stock movement.
-            AccountingService::postPurchaseReceived($po->refresh(), $user, round($receivedValue, Money::SCALE));
+            AccountingService::postPurchaseReceived($po->refresh(), $user, round($receivedValue, Money::SCALE), round($receivedVat, Money::SCALE));
 
             return $po;
         });
@@ -190,7 +200,7 @@ class DocumentService
 
     // ---------- sales ----------
 
-    public static function confirmSale(Sale $sale, User $user): Sale
+    public static function confirmSale(Sale $sale, User $user, bool $overrideCredit = false, string $overrideReason = ''): Sale
     {
         if ($sale->status !== Sale::STATUS_DRAFT) {
             throw new InvalidTransition("Only draft sales can be confirmed (status: {$sale->status}).");
@@ -198,6 +208,9 @@ class DocumentService
         if (! $sale->lines()->exists()) {
             throw new InvalidTransition('Cannot confirm a sale without lines.');
         }
+        TaxDeclarationService::assertOpen($sale->sale_date?->toDateString(), 'a sale');
+        // Credit control: limit, hold, arrears, doubtful customer.
+        CustomerCreditService::assertCanSell($sale->load('lines', 'customer'), $user, $overrideCredit, $overrideReason);
 
         return DB::transaction(function () use ($sale, $user) {
             foreach ($sale->lines as $line) {
@@ -211,9 +224,13 @@ class DocumentService
                     referenceId: $sale->id,
                 );
             }
-            $sale->update(['status' => Sale::STATUS_CONFIRMED]);
+            // Timbre fiscal: fixed when the sale becomes an invoice, added on top of the lines.
+            $sale->load('lines', 'customer');
+            $sale->stamp_duty = TaxStampService::forSale($sale);
+            $sale->status = Sale::STATUS_CONFIRMED;
+            $sale->recomputeTotal();
 
-            // Dr Receivable / Cr Revenue, plus Dr COGS / Cr Inventory.
+            // Dr Receivable / Cr Revenue (+ Cr Stamp duty), plus Dr COGS / Cr Inventory.
             AccountingService::postSaleConfirmed($sale->load('lines.product'), $user);
 
             return $sale;
@@ -224,6 +241,9 @@ class DocumentService
     {
         if ($sale->status === Sale::STATUS_CANCELLED) {
             throw new InvalidTransition('Sale is already cancelled.');
+        }
+        if ($sale->status === Sale::STATUS_CONFIRMED) {
+            TaxDeclarationService::assertOpen($sale->sale_date?->toDateString(), 'a sale');
         }
 
         return DB::transaction(function () use ($sale, $user) {

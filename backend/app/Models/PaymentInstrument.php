@@ -36,17 +36,21 @@ class PaymentInstrument extends Model
     public const STATUS_BOUNCED = 'bounced';
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_SETTLED = 'settled';
+    /** Traite handed to the bank for discounting (escompte) before its due date. */
+    public const STATUS_DISCOUNTED = 'discounted';
 
     public const STATUSES = [
         self::STATUS_DRAFT, self::STATUS_ISSUED, self::STATUS_RECEIVED,
         self::STATUS_DEPOSITED, self::STATUS_PENDING, self::STATUS_CLEARED,
-        self::STATUS_BOUNCED, self::STATUS_CANCELLED, self::STATUS_SETTLED,
+        self::STATUS_BOUNCED, self::STATUS_CANCELLED, self::STATUS_SETTLED, self::STATUS_DISCOUNTED,
     ];
 
     /** Statuses where the instrument still represents money we expect to move. */
     public const OPEN_STATUSES = [
         self::STATUS_ISSUED, self::STATUS_RECEIVED,
         self::STATUS_DEPOSITED, self::STATUS_PENDING,
+        // Discounted: the bank paid us, but the customer still has to pay at maturity.
+        self::STATUS_DISCOUNTED,
     ];
 
     protected $fillable = [
@@ -55,7 +59,9 @@ class PaymentInstrument extends Model
         'customer_id', 'supplier_id', 'counterparty_name', 'status',
         'bank_account_id', 'drawee_bank_id', 'drawee_rib',
         'reference_type', 'reference_id',
+        'followup_status', 'cnp_expected_at', 'cnp_received_at', 'complaint_filed_at', 'regularisation_deadline', 'followup_notes',
         'deposited_at', 'cleared_at', 'bounced_at', 'bounce_reason', 'bank_fees',
+        'discounted_at', 'discount_interest', 'discount_commission', 'discount_commission_vat',
         'notes', 'created_by',
     ];
 
@@ -151,8 +157,16 @@ class PaymentInstrument extends Model
             'drawee_rib' => $this->drawee_rib,
             'reference_type' => $this->reference_type,
             'reference_id' => $this->reference_id,
+            'followup_status' => $this->followup_status,
+            'cnp_expected_at' => $this->cnp_expected_at ? \Carbon\Carbon::parse($this->cnp_expected_at)->format('Y-m-d') : null,
+            'cnp_received_at' => $this->cnp_received_at ? \Carbon\Carbon::parse($this->cnp_received_at)->format('Y-m-d') : null,
+            'complaint_filed_at' => $this->complaint_filed_at ? \Carbon\Carbon::parse($this->complaint_filed_at)->format('Y-m-d') : null,
+            'regularisation_deadline' => $this->regularisation_deadline ? \Carbon\Carbon::parse($this->regularisation_deadline)->format('Y-m-d') : null,
+            'followup_notes' => $this->followup_notes,
             'deposited_at' => $this->deposited_at?->format('Y-m-d'),
             'cleared_at' => $this->cleared_at?->format('Y-m-d'),
+            'discounted_at' => $this->discounted_at ? \Carbon\Carbon::parse($this->discounted_at)->format('Y-m-d') : null,
+            'discount_charges' => round((float) $this->discount_interest + (float) $this->discount_commission + (float) $this->discount_commission_vat, 3),
             'bounced_at' => $this->bounced_at?->format('Y-m-d'),
             'bounce_reason' => $this->bounce_reason,
             'bank_fees' => (string) $this->bank_fees,

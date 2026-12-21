@@ -114,7 +114,20 @@ class SaleController extends Controller
 
     public function confirm(Request $request, Sale $sale)
     {
-        return $this->transition($sale, fn ($s) => DocumentService::confirmSale($s, $request->user()));
+        $data = $request->validate([
+            'override_credit' => ['sometimes', 'boolean'],
+            'override_reason' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+        try {
+            DocumentService::confirmSale($sale, $request->user(), (bool) ($data['override_credit'] ?? false), (string) ($data['override_reason'] ?? ''));
+        } catch (\App\Exceptions\CreditBlocked $e) {
+            // 409 with the reasons, so the UI can offer a manager override.
+            return response()->json(['detail' => $e->getMessage(), 'credit_issues' => $e->issues], 409);
+        } catch (InvalidTransition|InsufficientStock $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
+
+        return response()->json($sale->refresh()->load(self::WITH)->toApi());
     }
 
     public function cancel(Request $request, Sale $sale)

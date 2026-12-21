@@ -11,7 +11,7 @@ class DepreciationEntry extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'fixed_asset_id', 'period', 'amount', 'book_value_after', 'created_by',
+        'fixed_asset_id', 'period', 'amount', 'book_value_after', 'created_by', 'journal_entry_id',
     ];
 
     protected function casts(): array

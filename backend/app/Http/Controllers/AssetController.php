@@ -37,6 +37,8 @@ class AssetController extends Controller
             'acquisition_cost' => ['required', 'numeric', 'gt:0'],
             'salvage_value' => ['nullable', 'numeric', 'min:0'],
             'useful_life_months' => ['required', 'integer', 'gt:0'],
+            // How the purchase is booked: not at all (already in the books), paid from the bank, or owed to a supplier.
+            'funding' => ['sometimes', 'in:none,bank,payable'],
         ]);
 
         $asset = FixedAsset::create([
@@ -48,6 +50,16 @@ class AssetController extends Controller
             'useful_life_months' => $data['useful_life_months'],
             'created_by' => $request->user()->id,
         ]);
+
+        $funding = $data['funding'] ?? 'none';
+        if ($funding !== 'none') {
+            $entry = \App\Services\AccountingService::post(lines: [
+                ['account' => \App\Support\AccountMap::code('fixed_assets'), 'debit' => (float) $data['acquisition_cost'], 'label' => "Acquisition {$asset->name}"],
+                ['account' => \App\Support\AccountMap::code($funding === 'bank' ? 'bank' : 'payable'), 'credit' => (float) $data['acquisition_cost'], 'label' => "Acquisition {$asset->name}"],
+            ], user: $request->user(), memo: "Acquisition d'immobilisation {$asset->name}", referenceType: 'fixed_asset',
+                referenceId: $asset->id, date: $data['acquisition_date'], journalCode: \App\Models\Journal::MISC);
+            $asset->update(['acquisition_entry_id' => $entry->id]);
+        }
 
         return response()->json($asset->toApi(), 201);
     }

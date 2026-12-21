@@ -38,6 +38,23 @@ services:
              cd public &&
              php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
 
+  # Runs scheduled jobs (hourly notification scan: tax deadlines, attestations,
+  # overdue instalments, cheques due…). Same image and code as the backend.
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/backend-laravel.Dockerfile
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: php artisan schedule:work
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     environment:

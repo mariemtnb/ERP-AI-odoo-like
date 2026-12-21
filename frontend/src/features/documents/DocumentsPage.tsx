@@ -77,6 +77,9 @@ export default function DocumentsPage({
   ]);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
+  // Credit control: reasons a sale was refused, and the manager's override reason.
+  const [creditIssues, setCreditIssues] = useState<{ code: string; message: string }[] | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
   const [portalLink, setPortalLink] = useState("");
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState("");
@@ -146,15 +149,20 @@ export default function DocumentsPage({
   });
 
   const actionMutation = useMutation({
-    mutationFn: ({ id, name }: { id: number; name: "confirm" | "receive" | "cancel" | "approve" | "reject" }) =>
-      client.action(id, name),
+    mutationFn: ({ id, name, body }: { id: number; name: "confirm" | "receive" | "cancel" | "approve" | "reject"; body?: Record<string, unknown> }) =>
+      client.action(id, name, body),
     onSuccess: (doc) => {
       invalidate();
       setViewDoc(doc);
       setActionError("");
+      setCreditIssues(null);
+      setOverrideReason("");
     },
-    onError: (err: any) =>
-      setActionError(err?.response?.data?.detail ?? t("docs.actionFailed")),
+    onError: (err: any) => {
+      const issues = err?.response?.data?.credit_issues;
+      setCreditIssues(Array.isArray(issues) ? issues : null);
+      setActionError(Array.isArray(issues) ? "" : err?.response?.data?.detail ?? t("docs.actionFailed"));
+    },
   });
 
   const emailMutation = useMutation({
@@ -264,7 +272,7 @@ export default function DocumentsPage({
               <tr
                 key={d.id}
                 className="cursor-pointer hover:bg-white/[0.03]"
-                onClick={() => { setActionError(""); setPortalLink(""); setViewDoc(d); }}
+                onClick={() => { setActionError(""); setCreditIssues(null); setPortalLink(""); setViewDoc(d); }}
               >
                 <Td className="font-mono text-xs">{d.number}</Td>
                 <Td>{isPurchase ? d.supplier_name : d.customer_name}</Td>
@@ -423,10 +431,31 @@ export default function DocumentsPage({
                 ))}
               </TBody>
             </Table>
+            {Number((viewDoc as any).stamp_duty ?? 0) > 0 && (
+              <p className="text-right text-sm text-text-2">
+                {t("docs.stampDuty")}: {Number((viewDoc as any).stamp_duty).toFixed(3)}
+              </p>
+            )}
             <p className="text-right font-semibold">
               {t("common.total")}: {Number(viewDoc.total_amount).toFixed(3)}
             </p>
             {actionError && <p className="text-sm text-danger">{actionError}</p>}
+            {creditIssues && viewDoc.status === "draft" && (
+              <div className="space-y-2 rounded-lg border p-3 text-sm" style={{ borderColor: "var(--amber-400)" }}>
+                <p className="font-semibold" style={{ color: "var(--amber-400)" }}>{t("cc.blocked")}</p>
+                <ul className="list-disc ps-5 text-text-2">{creditIssues.map((i) => <li key={i.code}>{t(`cc.issue.${i.code}`)} — {i.message}</li>)}</ul>
+                {user && ["admin", "manager"].includes(user.role) ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} placeholder={t("cc.overrideReason")}
+                      className="min-w-[16rem] flex-1 rounded border border-border bg-surface px-2 py-1" aria-label={t("cc.overrideReason")} />
+                    <Button size="sm" disabled={!overrideReason.trim() || actionMutation.isPending}
+                      onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "confirm", body: { override_credit: true, override_reason: overrideReason } })}>
+                      {t("cc.override")}
+                    </Button>
+                  </div>
+                ) : <p className="text-text-3">{t("cc.askManager")}</p>}
+              </div>
+            )}
             {portalLink && (
               <div className="rounded-md bg-surface-2 p-3 text-sm">
                 <p className="mb-1 text-text-2">{t("docs.emailSent")}</p>

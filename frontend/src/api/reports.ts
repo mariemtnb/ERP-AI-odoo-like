@@ -102,23 +102,36 @@ export async function emailSale(saleId: number) {
 
 export interface VatRateRow { rate: number; base: number; vat: number; }
 
+export interface VatBlock { count: number; gross: number; vat: number; by_rate: VatRateRow[]; }
+
 export interface VatReturn {
   date_from: string;
   date_to: string;
   rate: number;
+  sales: VatBlock;
+  pos: VatBlock;
+  credit_notes: VatBlock;
   sales_gross: number;
   sales_net: number;
   output_vat: number;
   output_by_rate: VatRateRow[];
+  bills: VatBlock;
   purchases_gross: number;
   purchases_net: number;
   input_vat: number;
   input_by_rate: VatRateRow[];
+  pending_bills: VatBlock;
+  unbilled_receipts: VatBlock;
+  vat_before_credit: number;
+  credit_carried: number;
+  credit_carried_source: "computed" | "manual";
   net_vat_due: number;
   vat_credit: number;
 }
 
-export async function vatReturn(from: string, to: string) {
-  const { data } = await api.get<VatReturn>("/reports/vat", { params: { from, to } });
+export async function vatReturn(from: string, to: string, creditCarried?: number) {
+  const params: Record<string, string | number> = { from, to };
+  if (creditCarried !== undefined) params.credit_carried = creditCarried;
+  const { data } = await api.get<VatReturn>("/reports/vat", { params });
   return data;
 }

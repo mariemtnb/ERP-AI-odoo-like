@@ -31,7 +31,15 @@ class NotificationScanner
      */
     public static function scan(): array
     {
+        // Keep installment statuses current before reading them.
+        InstallmentService::markOverdue();
+
         return [
+            'fiscal_deadlines' => self::fiscalDeadlines(),
+            'certificates' => self::certificatesExpiring(),
+            'reminders_due' => self::remindersDue(),
+            'cheque_followups' => self::chequeFollowups(),
+            'loan_installments' => self::loanInstallmentsDue(),
             'instruments_due' => self::instrumentsDueSoon(),
             'instruments_bounced' => self::instrumentsBounced(),
             'installments_overdue' => self::installmentsOverdue(),
@@ -41,6 +49,143 @@ class NotificationScanner
     }
 
     // ---------------- detectors ----------------
+
+    /** Tax deadlines coming up within their alert window, and missed ones. */
+    private static function fiscalDeadlines(): int
+    {
+        $created = 0;
+        $rows = FiscalCalendarService::occurrences(now()->subMonths(3), now()->addDays(60));
+        foreach ($rows as $r) {
+            if (! in_array($r['status'], ['due_soon', 'overdue'], true)) {
+                continue;
+            }
+            // Don't greet a new install with every deadline it already missed.
+            if ($r['status'] === 'overdue' && ! $r['tracked']) {
+                continue;
+            }
+            $what = $r['subject'] ? "{$r['label']} ({$r['subject']})" : $r['label'];
+            $overdue = $r['status'] === 'overdue';
+            $penalty = $r['penalty']['total'] ?? 0;
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => $overdue ? 'fiscal.overdue' : 'fiscal.due',
+                'category' => 'tax',
+                'severity' => $overdue ? Notification::CRITICAL : Notification::WARNING,
+                'title' => $overdue ? "En retard : {$what}" : "Échéance fiscale le {$r['due_date']} : {$what}",
+                'body' => $overdue
+                    ? "Échue le {$r['due_date']}.".($penalty > 0 ? " Pénalités estimées à ce jour : {$penalty} TND." : '')
+                    : "Plus que {$r['days_left']} jour(s).",
+                'link' => $r['obligation'] === 'monthly_declaration' ? '/declarations' : '/fiscal-calendar',
+                'subject_type' => 'fiscal_obligation',
+                'subject_id' => null,
+                // One "due soon" and one "overdue" alert per deadline.
+                'dedupe_key' => "fiscal:{$r['status']}:{$r['obligation']}:{$r['due_month']}",
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** Customers who are due a relance (one alert per customer and level). */
+    private static function remindersDue(): int
+    {
+        $created = 0;
+        foreach (CollectionService::dunningCandidates() as $c) {
+            if (! $c['due']) {
+                continue;
+            }
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'collection.reminder',
+                'category' => 'treasury',
+                'severity' => $c['level'] >= 3 ? Notification::CRITICAL : Notification::WARNING,
+                'title' => "Relance niveau {$c['level']} à envoyer : {$c['name']}",
+                'body' => "{$c['amount_overdue']} TND impayés, le plus ancien depuis {$c['oldest_days']} jours.",
+                'link' => '/collections',
+                'subject_type' => 'customer',
+                'subject_id' => $c['customer_id'],
+                'dedupe_key' => "reminder:{$c['customer_id']}:{$c['level']}",
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** Bounced cheques: CNP late, regularisation deadline near or passed. */
+    private static function chequeFollowups(): int
+    {
+        $created = 0;
+        $today = now()->startOfDay();
+        foreach (PaymentInstrument::where('status', PaymentInstrument::STATUS_BOUNCED)->where('direction', PaymentInstrument::DIRECTION_IN)->get() as $i) {
+            $alert = null;
+            if ($i->followup_status === 'notice' && $i->cnp_expected_at && $today->gt($i->cnp_expected_at)) {
+                $alert = ['cnp', Notification::WARNING, "Certificat de non-paiement attendu : {$i->number}", 'Le délai de régularisation de 7 jours ouvrables est passé : réclamez le CNP à la banque.'];
+            } elseif ($i->regularisation_deadline && $today->gte(\Carbon\Carbon::parse($i->regularisation_deadline)->subDays(30))) {
+                $past = $today->gt($i->regularisation_deadline);
+                $alert = [$past ? 'deadline_passed' : 'deadline', $past ? Notification::CRITICAL : Notification::WARNING,
+                    ($past ? 'Délai de régularisation dépassé : ' : 'Délai de régularisation proche : ').$i->number,
+                    "Échéance : {$i->regularisation_deadline}."];
+            }
+            if ($alert) {
+                $created += NotificationService::notifyRoles(self::MANAGERS, [
+                    'type' => 'cheque.followup', 'category' => 'treasury', 'severity' => $alert[1],
+                    'title' => $alert[2], 'body' => $alert[3], 'link' => '/collections',
+                    'subject_type' => 'instrument', 'subject_id' => $i->id,
+                    'dedupe_key' => "cheque_followup:{$i->id}:{$alert[0]}",
+                ]);
+            }
+        }
+
+        return $created;
+    }
+
+    /** Loan and leasing instalments due within a week, or missed. */
+    private static function loanInstallmentsDue(): int
+    {
+        $created = 0;
+        $rows = \App\Models\LoanInstallment::with('loan')->where('status', 'pending')
+            ->whereDate('due_date', '<=', now()->addDays(self::DUE_SOON_DAYS)->toDateString())->get();
+        foreach ($rows as $i) {
+            if ($i->loan?->status !== 'active') {
+                continue;
+            }
+            $late = now()->startOfDay()->gt($i->due_date);
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'loan.installment', 'category' => 'treasury',
+                'severity' => $late ? Notification::CRITICAL : Notification::WARNING,
+                'title' => ($late ? 'Échéance de crédit impayée : ' : 'Échéance de crédit le '.$i->due_date->format('Y-m-d').' : ').$i->loan->label,
+                'body' => "{$i->loan->number} n° {$i->sequence} — {$i->total} TND.",
+                'link' => '/loans', 'subject_type' => 'loan', 'subject_id' => $i->loan_id,
+                'dedupe_key' => 'loan_installment:'.$i->id.':'.($late ? 'late' : 'due'),
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** Attestations about to expire or expired. */
+    private static function certificatesExpiring(): int
+    {
+        $created = 0;
+        foreach (\App\Models\FiscalCertificate::all() as $c) {
+            $state = $c->state();
+            if ($state === 'valid') {
+                continue;
+            }
+            $name = $c->label ?: ($c->type === 'tax_clearance' ? 'Attestation de situation fiscale' : 'Attestation');
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'certificate.'.$state,
+                'category' => 'tax',
+                'severity' => $state === 'expired' ? Notification::CRITICAL : Notification::WARNING,
+                'title' => $state === 'expired' ? "{$name} expirée" : "{$name} expire le {$c->expires_at->format('Y-m-d')}",
+                'body' => 'Demandez-en une nouvelle à la recette des finances.',
+                'link' => '/fiscal-calendar',
+                'subject_type' => 'fiscal_certificate',
+                'subject_id' => $c->id,
+                'dedupe_key' => "certificate:{$state}:{$c->id}:{$c->expires_at->format('Y-m-d')}",
+            ]);
+        }
+
+        return $created;
+    }
 
     /** Cheques and traites due within the next few days and still open. */
     private static function instrumentsDueSoon(): int

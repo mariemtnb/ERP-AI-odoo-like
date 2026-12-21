@@ -30,8 +30,8 @@ export function documentsApi(kind: "purchases" | "sales") {
       const { data } = await api.post<BusinessDoc>(`/${kind}/`, payload);
       return data;
     },
-    async action(id: number, name: "confirm" | "receive" | "cancel" | "approve" | "reject") {
-      const { data } = await api.post<BusinessDoc>(`/${kind}/${id}/${name}/`);
+    async action(id: number, name: "confirm" | "receive" | "cancel" | "approve" | "reject", body: Record<string, unknown> = {}) {
+      const { data } = await api.post<BusinessDoc>(`/${kind}/${id}/${name}/`, body);
       return data;
     },
   };

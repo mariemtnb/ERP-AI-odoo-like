@@ -58,6 +58,7 @@ class CreditNoteService
         if ($lines === []) {
             throw new InvalidTransition('A credit note needs at least one line.');
         }
+        TaxDeclarationService::assertOpen(null, 'a credit note');
 
         $remaining = self::returnable($sale);
         foreach ($lines as $line) {
@@ -85,6 +86,12 @@ class CreditNoteService
                 'created_by' => $user->id,
             ]);
 
+            // A credit note reverses VAT at the rate the goods were sold at.
+            $saleRates = [];
+            foreach ($sale->lines as $sl) {
+                $saleRates[$sl->product_id] ??= (float) $sl->tax_rate;
+            }
+
             foreach ($lines as $line) {
                 $lineTotal = round((float) $line['quantity'] * (float) $line['unit_price'], Money::SCALE);
                 $total += $lineTotal;
@@ -93,6 +100,7 @@ class CreditNoteService
                     'product_id' => $line['product'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
+                    'tax_rate' => $saleRates[(int) $line['product']] ?? \App\Models\CompanyProfile::defaultVatRate(),
                     'line_total' => $lineTotal,
                 ]);
 
@@ -118,7 +126,7 @@ class CreditNoteService
 
     /**
      * Mirror of postSaleConfirmed, for the returned amount:
-     *   Dr Sales revenue / Cr Accounts receivable   (returned selling value)
+     *   Dr Sales revenue (HT) / Dr TVA collectée / Cr Accounts receivable (TTC)
      *   Dr Inventory     / Cr Cost of goods sold     (returned cost, if restocked)
      */
     private static function postAccounting(CreditNote $note, bool $restock, User $user): void
@@ -128,10 +136,14 @@ class CreditNoteService
             return;
         }
 
+        $vat = round((float) $note->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
         $lines = [
-            ['account' => Account::REVENUE, 'debit' => $revenue, 'label' => "Return {$note->number}"],
-            ['account' => Account::RECEIVABLE, 'credit' => $revenue, 'label' => "Return {$note->number}"],
+            ['account' => \App\Support\AccountMap::code('revenue'), 'debit' => round($revenue - $vat, Money::SCALE), 'label' => "Return {$note->number}"],
+            ['account' => \App\Support\AccountMap::code('receivable'), 'credit' => $revenue, 'label' => "Return {$note->number}"],
         ];
+        if ($vat > 0) {
+            $lines[] = ['account' => \App\Support\AccountMap::code('vat_collected'), 'debit' => $vat, 'label' => "TVA {$note->number}"];
+        }
 
         if ($restock) {
             $cost = 0.0;
@@ -140,8 +152,8 @@ class CreditNoteService
             }
             $cost = round($cost, Money::SCALE);
             if ($cost > 0) {
-                $lines[] = ['account' => Account::INVENTORY, 'debit' => $cost, 'label' => "Return {$note->number}"];
-                $lines[] = ['account' => Account::COGS, 'credit' => $cost, 'label' => "Return {$note->number}"];
+                $lines[] = ['account' => \App\Support\AccountMap::code('inventory'), 'debit' => $cost, 'label' => "Return {$note->number}"];
+                $lines[] = ['account' => \App\Support\AccountMap::code('cogs'), 'credit' => $cost, 'label' => "Return {$note->number}"];
             }
         }
 
