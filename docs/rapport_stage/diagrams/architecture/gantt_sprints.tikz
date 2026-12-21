@@ -1,0 +1,42 @@
+% Planification des releases et des sprints (diagramme de Gantt, semaines du 29 juin au 28 août 2026).
+\begin{tikzpicture}[x=0.95cm, y=-0.62cm, font=\small]
+  \def\lw{9.7}   % largeur de la colonne des libellés
+  \def\dw{3.1}   % largeur de la colonne des dates
+  \pgfmathsetmacro{\xo}{\lw+\dw} % début de la grille des semaines (en unités x)
+  % ---- en-tête ----
+  \fill[accent] (0,0) rectangle (\xo+9.4,1.4);
+  \node[anchor=west, text=white, font=\small\bfseries] at (0.15,0.7) {Sprint};
+  \node[anchor=west, text=white, font=\small\bfseries] at (\lw+0.1,0.7) {Période};
+  \foreach \w/\d in {1/29 juin,2/6 juil.,3/13 juil.,4/20 juil.,5/27 juil.,6/3 août,7/10 août,8/17 août,9/24 août}{
+    \node[text=white, font=\scriptsize\bfseries, align=center] at (\xo+\w-0.5,0.7) {S\w\\[-1pt]{\tiny\mdseries \d}};
+  }
+  % ---- lignes ----
+  % #1 ligne, #2 libellé, #3 période, #4 début (semaine), #5 durée, #6 couleur
+  \newcommand{\grouprow}[2]{%
+    \fill[accentlight!70] (0,#1) rectangle (\xo+9.4,#1+1);
+    \node[anchor=west, font=\small\bfseries, text=accent] at (0.15,#1+0.5) {#2};}
+  \newcommand{\taskrow}[6]{%
+    \node[anchor=west] at (0.35,#1+0.5) {#2};
+    \node[anchor=west, font=\footnotesize, text=black!70] at (\lw+0.1,#1+0.5) {#3};
+    \fill[#6, rounded corners=2pt] (\xo+#4-1+0.08,#1+0.2) rectangle (\xo+#4-1+#5-0.08,#1+0.8);}
+  \newcommand{\milestone}[3]{%
+    \node[anchor=west] at (0.35,#1+0.5) {#2};
+    \node[draw=accent, fill=accent, diamond, inner sep=2.2pt] at (\xo+#3,#1+0.5) {};}
+
+  \grouprow{1.4}{Release 1 : socle ERP et assistant IA}
+  \taskrow{2.4}{Sprint 0 : lancement}{29 juin au 3 juil.}{1}{1}{accent!35}
+  \taskrow{3.4}{Sprint 1 : socle de gestion}{6 au 17 juil.}{2}{2}{accent!55}
+  \taskrow{4.4}{Sprint 2 : assistant IA et fonctions avancées}{20 au 31 juil.}{4}{2}{accent!75}
+  \milestone{5.4}{\textit{Livraison de la release 1}}{5}
+  \grouprow{6.4}{Release 2 : localisation et gestion avancée}
+  \taskrow{7.4}{Sprint 3 : comptabilité, trésorerie, administration}{3 au 14 août}{6}{2}{accent!90}
+  \taskrow{8.4}{Sprint 4 : paie, modules complémentaires, portail}{17 au 28 août}{8}{2}{accent!100!black}
+  \milestone{9.4}{\textit{Livraison de la release 2}}{9}
+
+  % ---- grille ----
+  \begin{scope}[on background layer]
+  \foreach \w in {0,...,9} \draw[black!18] (\xo+\w,1.4) -- (\xo+\w,10.4);
+  \end{scope}
+  \draw[black!30] (\lw,1.4) -- (\lw,10.4);
+  \draw[accent, thick] (0,10.4) -- (\xo+9.4,10.4);
+\end{tikzpicture}

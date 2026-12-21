@@ -1,0 +1,34 @@
+@startuml seq_agent_approbation
+!include _style.iuml
+autonumber 21
+actor Utilisateur as U
+participant "Interface\n(React)" as F
+participant "Laravel" as L
+participant "Service IA" as AI
+participant "Agent\nLangGraph" as G
+participant "Ollama" as LLM
+participant "API REST" as API
+
+alt l'utilisateur approuve
+  U -> F : Confirmer
+  F -> L : POST /agent/chat/stream {approve: true}
+  L -> AI : POST /chat/stream {approved: true}
+  AI -> G : Command(resume=true)
+  G -> API : POST /sales (confirm=true) (JWT)
+  API --> G : 201 vente SO-2026-0012
+  G -> LLM : résultat
+  loop pour chaque fragment généré
+    LLM --> AI : jetons
+    AI --> L : événement token
+    L --> F : texte affiché progressivement (Markdown)
+  end
+  AI --> L : événement done {reply, tool_calls}
+  L -> L : Message + AuditLog(actor = agent) par outil
+  L --> F : événement final
+else rejet
+  U -> F : Refuser
+  F -> L : {approve: false}
+  L -> AI : POST /chat/stream {approved: false}
+  AI --> L : réponse « action annulée »
+end
+@enduml

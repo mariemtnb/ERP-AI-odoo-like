@@ -1,0 +1,87 @@
+@startuml classes_ventes_stock
+!include _style.iuml
+hide empty methods
+skinparam linetype ortho
+top to bottom direction
+package "Catalogue & stock" {
+  class Category {
+  name
+}
+  class Product {
+    sku, name
+    cost_price, sale_price
+    avg_cost
+    quantity_in_stock <<cache>>
+    min_stock_level
+  }
+  class Warehouse {
+  name
+  is_default : bool
+}
+  class WarehouseStock {
+  quantity
+}
+  class StockMovement {
+    movement_type : IN|OUT|ADJUSTMENT
+    quantity
+    reference_type, reference_id
+  }
+  class StockLot {
+  lot_number
+  expiry_date
+}
+}
+
+package "Ventes & achats" {
+  class Customer {
+  name, email, phone
+}
+  class Supplier {
+  name, email, phone
+}
+  class Sale {
+    number
+    status : draft|confirmed|cancelled
+    total_amount
+    portal_token
+  }
+  class SaleLine {
+  quantity, unit_price\ndiscount_pct, tax_rate
+}
+  class Invoice {
+  number
+  issued_at
+}
+  class PurchaseOrder {
+    number
+    status : draft|pending_approval|
+    confirmed|partial|received|cancelled
+  }
+  class PurchaseOrderLine {
+  quantity, unit_price\nreceived_qty
+  remaining()
+}
+  class VendorBill {
+  status
+  total_amount
+}
+  class OnlinePayment {
+  token, provider\nstatus, gateway_ref
+}
+}
+Category "1" -- "0..*" Product
+Product "1" -- "0..*" StockMovement
+Warehouse "1" -- "0..*" WarehouseStock
+Product "1" -- "0..*" WarehouseStock
+Warehouse "1" -- "0..*" StockMovement
+Product "1" -- "0..*" StockLot
+Customer "1" -- "0..*" Sale
+Sale "1" *-- "1..*" SaleLine
+SaleLine "*" --> "1" Product
+Sale "1" -- "0..1" Invoice
+Sale "1" -- "0..*" OnlinePayment
+Supplier "1" -- "0..*" PurchaseOrder
+PurchaseOrder "1" *-- "1..*" PurchaseOrderLine
+PurchaseOrderLine "*" --> "1" Product
+PurchaseOrder "1" -- "0..*" VendorBill
+@enduml

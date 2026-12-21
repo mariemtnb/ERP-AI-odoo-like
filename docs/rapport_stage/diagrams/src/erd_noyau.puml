@@ -1,0 +1,163 @@
+@startuml erd_noyau
+!include _style.iuml
+hide circle
+hide empty methods
+skinparam linetype ortho
+
+entity users {
+  * id : bigint <<PK>>
+  --
+  * email : varchar <<UQ>>
+  * password : varchar (bcrypt)
+  first_name, last_name
+  * role : varchar (employee)
+  * is_active : boolean
+}
+entity categories {
+  * id <<PK>>
+  --
+  * name <<UQ>>
+  description : text
+}
+entity products {
+  * id <<PK>>
+  --
+  * sku <<UQ>>
+  * name
+  category_id <<FK>>
+  cost_price, sale_price : decimal(12,2)
+  avg_cost : decimal
+  quantity_in_stock : decimal(12,3)
+  min_stock_level : decimal
+  is_active : boolean
+}
+entity warehouses {
+  * id <<PK>>
+  --
+  * name
+  is_default, is_active
+}
+entity warehouse_stocks {
+  * id <<PK>>
+  --
+  * warehouse_id <<FK>>
+  * product_id <<FK>>
+  quantity : decimal
+}
+entity stock_movements {
+  * id <<PK>>
+  --
+  * product_id <<FK>>
+  warehouse_id <<FK>>
+  * movement_type : IN|OUT|ADJUSTMENT
+  * quantity
+  reason
+  reference_type, reference_id
+  * created_by <<FK users>>
+  created_at
+}
+entity customers {
+  * id <<PK>>
+  --
+  * name
+  email, phone, address
+  is_active
+}
+entity suppliers {
+  * id <<PK>>
+  --
+  * name
+  email, phone, address
+  is_active
+}
+entity sales {
+  * id <<PK>>
+  --
+  * number <<UQ>>
+  portal_token <<UQ>>
+  * customer_id <<FK>>
+  * status
+  sale_date, total_amount
+  * created_by <<FK users>>
+}
+entity sale_lines {
+  * id <<PK>>
+  --
+  * sale_id <<FK>>
+  * product_id <<FK>>
+  quantity, unit_price
+  discount_pct, tax_rate
+}
+entity invoices {
+  * id <<PK>>
+  --
+  * number <<UQ>>
+  * sale_id <<FK>>
+  issued_at
+}
+entity purchase_orders {
+  * id <<PK>>
+  --
+  * number <<UQ>>
+  * supplier_id <<FK>>
+  * status
+  order_date, received_date
+  total_amount
+  approved_by <<FK users>>
+}
+entity purchase_order_lines {
+  * id <<PK>>
+  --
+  * purchase_order_id <<FK>>
+  * product_id <<FK>>
+  quantity, unit_price
+  received_qty
+}
+entity vendor_bills {
+  * id <<PK>>
+  --
+  * number
+  * supplier_id <<FK>>
+  purchase_order_id <<FK>>
+  status, total_amount
+}
+entity accounts {
+  * id <<PK>>
+  --
+  * code <<UQ>>
+  name, type
+}
+entity journal_entries {
+  * id <<PK>>
+  --
+  * number
+  entry_date, memo
+  journal_id <<FK>>
+  reference_type, reference_id
+}
+entity journal_entry_lines {
+  * id <<PK>>
+  --
+  * journal_entry_id <<FK>>
+  * account_id <<FK>>
+  debit, credit : decimal(14,2)
+}
+
+categories ||--o{ products
+products ||--o{ stock_movements
+warehouses ||--o{ stock_movements
+warehouses ||--o{ warehouse_stocks
+products ||--o{ warehouse_stocks
+users ||--o{ stock_movements
+customers ||--o{ sales
+sales ||--|{ sale_lines
+products ||--o{ sale_lines
+sales ||--o| invoices
+suppliers ||--o{ purchase_orders
+purchase_orders ||--|{ purchase_order_lines
+products ||--o{ purchase_order_lines
+purchase_orders ||--o{ vendor_bills
+suppliers ||--o{ vendor_bills
+journal_entries ||--|{ journal_entry_lines
+accounts ||--o{ journal_entry_lines
+@enduml

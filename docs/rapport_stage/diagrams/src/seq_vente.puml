@@ -1,0 +1,38 @@
+@startuml seq_vente
+!include _style.iuml
+autonumber
+actor "Utilisateur" as U
+participant "Contrôleur" as C
+participant "Documents" as D
+participant "Stock" as S
+participant "Valorisation" as V
+participant "Comptabilité" as A
+database "Base" as DB
+
+U -> C : POST /api/v1/sales/{id}/confirm
+C -> D : confirmSale(sale, user)
+D -> D : statut = draft ? lignes ≥ 1 ?
+alt transition invalide
+  D --> C : InvalidTransition
+  C --> U : 409 Conflict
+else
+  group DB::transaction()
+    loop pour chaque ligne de vente
+      D -> S : recordMovement(OUT, qté, 'sale', id)
+      S -> DB : SELECT ... FOR UPDATE\n(products, warehouse_stocks)
+      alt stock insuffisant dans l'entrepôt
+        S --> D : InsufficientStock
+        D --> C : rollback complet
+        C --> U : 409 + manques par ligne
+      end
+      S -> DB : INSERT stock_movements\nUPDATE warehouse_stocks, products
+    end
+    D -> DB : UPDATE sales SET status = confirmed
+    D -> A : postSaleConfirmed(sale)
+    A -> V : unitCost(product) (coût moyen pondéré)
+    A -> A : Σ débit = Σ crédit ?
+    A -> DB : INSERT journal_entries + lines\ndébit clients, crédit ventes (TTC)\ndébit coût des ventes, crédit stocks
+  end
+  C --> U : 200 vente confirmée
+end
+@enduml

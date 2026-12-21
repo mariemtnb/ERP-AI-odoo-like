@@ -1,0 +1,55 @@
+% Diagramme d'états du bon de commande, dessiné en TikZ : flèches orthogonales, aucun croisement.
+\begin{tikzpicture}[
+  font=\small,
+  st/.style={draw=accent, fill=accentlight!45, rounded corners=6pt, thick,
+             minimum width=2.9cm, minimum height=0.85cm, font=\small\ttfamily},
+  arr/.style={-{Stealth[length=2.4mm]}, draw=black!70, thick, rounded corners=4pt},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1.5pt, align=center},
+]
+% ---------------- états ----------------
+\node[circle, fill=black, minimum size=0.38cm, inner sep=0] (start) at (0,1.8) {};
+\node[st] (draft)     at (0,0)      {draft};
+\node[st] (pending)   at (7.2,0)      {pending\_approval};
+\node[st] (confirmed) at (0,-3.3)   {confirmed};
+\node[st] (partial)   at (-4.6,-5.0) {partial};
+\node[st] (received)  at (0,-6.7)   {received};
+\node[st] (cancelled) at (11.6,-3.3) {cancelled};
+\node[circle, draw=black, thick, minimum size=0.46cm, inner sep=0] (end) at (11.6,-6.7) {};
+\node[circle, fill=black, minimum size=0.28cm, inner sep=0] at (end) {};
+
+% ---------------- transitions ----------------
+\draw[arr] (start) -- node[lab, left=2pt, fill=none] {création} (draft);
+
+% brouillon <-> en attente d'approbation
+\draw[arr] ([yshift=5pt]draft.east) -- node[lab, above=2pt, fill=none]
+  {confirmer [total $\geq$ seuil\\et non admin]} ([yshift=5pt]pending.west);
+\draw[arr] ([yshift=-5pt]pending.west) -- node[lab, below=2pt, fill=none]
+  {rejeter (admin)} ([yshift=-5pt]draft.east);
+
+% vers confirmed
+\draw[arr] (draft) -- node[lab, right=3pt, fill=none]
+  {confirmer\\{}[total $<$ seuil ou admin]} (confirmed);
+\draw[arr] (pending.south) |- node[lab, pos=0.25, right=3pt, fill=none]
+  {approuver (admin)} ([yshift=5pt]confirmed.east);
+
+% réceptions
+\draw[arr] (confirmed.west) -| node[lab, pos=0.25, above=2pt, fill=none]
+  {réception partielle} (partial.north);
+\draw[arr] (partial.south) |- node[lab, pos=0.75, below=2pt, fill=none]
+  {solde reçu} (received.west);
+\draw[arr] ([yshift=4pt]partial.west) -- ++(-0.55,0) |- ([yshift=-4pt]partial.west);
+\node[lab, fill=none, anchor=east] at ([xshift=-0.6cm]partial.west) {nouvelle\\réception};
+\draw[arr] (confirmed) -- node[lab, right=3pt, fill=none] {réception complète} (received);
+
+% annulations
+\draw[arr] ([yshift=-5pt]confirmed.east) -- node[lab, pos=0.62, below=2pt, fill=none]
+  {annuler} ([yshift=-5pt]cancelled.west);
+\draw[arr] (pending.east) -| node[lab, pos=0.25, above=2pt, fill=none]
+  {annuler} (cancelled.north);
+\draw[arr] ([xshift=0.9cm]draft.north) |- (13.3,2.3) node[lab, pos=0.75, above=2pt, fill=none] {annuler}
+  |- (cancelled.east);
+
+% fin
+\draw[arr] (received) -- (end);
+\draw[arr] (cancelled) -- (end);
+\end{tikzpicture}

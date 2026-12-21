@@ -1,0 +1,61 @@
+@startuml composants
+!include _style.iuml
+skinparam componentStyle rectangle
+skinparam defaultFontSize 20
+skinparam ArrowFontSize 15
+skinparam componentFontSize 20
+skinparam packageFontSize 18
+skinparam nodesep 28
+skinparam ranksep 40
+
+package "Frontend (React)" as FE {
+  component "Layout et\nbarre latérale" as layout
+  component "Garde de routes\n(rôles, modules)" as guard
+  component "Écrans\n(36 modules)" as features
+  component "Client HTTP\n(Axios, JWT)" as client
+  component "i18n\nFR / EN / AR" as i18n
+}
+
+package "Backend (Laravel)" as BE {
+  component "Routes API" as routes
+  component "Middleware\n(JWT, rôles, modules)" as mw
+  component "Contrôleurs\n(49)" as ctrl
+  component "Services\nmétier (38)" as svc
+  component "Modèles\nEloquent (96)" as models
+  component "PDF\n(dompdf)" as pdf
+}
+
+package "Service IA (Python)" as AI {
+  component "API FastAPI\n(/chat/stream)" as main
+  component "Agent\nLangGraph" as graph
+  component "Outils ERP\n(50)" as tools
+  component "OCR" as ocr
+}
+
+FE -[hidden]right- BE
+BE -[hidden]right- AI
+database "PostgreSQL" as db
+node "Ollama" as ollama
+
+layout -down-> guard
+guard -down-> features
+features -down-> client
+features -right-> i18n
+
+routes -down-> mw
+mw -down-> ctrl
+ctrl -down-> svc
+svc -down-> models
+ctrl -right-> pdf
+
+main -down-> graph
+graph -down-> tools
+main -right-> ocr
+
+client -[norank]-> routes : HTTP / JSON
+ctrl -[norank]-> main : conversation
+tools -[norank]-> routes : HTTP + JWT
+models -down-> db
+graph -down-> ollama
+ocr -down-> ollama
+@enduml

@@ -1,0 +1,43 @@
+@startuml activite_requete
+!include _style.iuml
+skinparam defaultFontSize 19
+skinparam ArrowFontSize 16
+skinparam rectangleFontSize 19
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam rectangleBackgroundColor #ECFDF5
+skinparam rectangleBorderColor #047857
+skinparam usecaseBackgroundColor #FEF2F2
+skinparam usecaseBorderColor #B91C1C
+
+rectangle "Requête\n/api/v1/..." as R
+rectangle "1. JWT\nvalide ?" as C1
+rectangle "2. Compte\nactif ?" as C2
+rectangle "3. Limite\nde débit" as C3
+rectangle "4. Module\nautorisé\npour le rôle ?" as C4
+rectangle "5. Module\nactivé ?" as C5
+rectangle "6. Rôle ou\npermission ?" as C6
+rectangle "Contrôleur\n(validation)\npuis service\n(transaction)" as OK
+
+usecase "401" as E1
+usecase "403" as E2
+usecase "429" as E3
+usecase "403" as E4
+usecase "404" as E5
+usecase "403" as E6
+
+R -right-> C1
+C1 -right-> C2 : oui
+C2 -right-> C3 : oui
+C3 -down-> C4 : sous la limite
+C4 -left-> C5 : oui
+C5 -left-> C6 : oui
+C6 -left-> OK : oui
+
+C1 -up-> E1 : non
+C2 -up-> E2 : non
+C3 -up-> E3 : dépassée
+C4 -down-> E4 : non
+C5 -down-> E5 : non
+C6 -down-> E6 : non
+@enduml

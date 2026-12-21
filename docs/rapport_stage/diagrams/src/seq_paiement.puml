@@ -1,0 +1,40 @@
+@startuml seq_paiement
+!include _style.iuml
+autonumber
+actor "Manager" as M
+actor "Client final" as C
+participant "Ventes" as S
+participant "Portail" as P
+participant "Paiement" as O
+participant "Passerelle" as G
+participant "Comptabilité" as A
+database "Base" as DB
+
+M -> S : POST /sales/{id}/email
+S -> DB : génère portal_token (unique)
+S --> C : courriel avec lien /portal/sales/{token}
+C -> P : GET /portal/sales/{token}
+P --> C : document (lignes, total, statut payé ?)
+C -> P : POST /portal/sales/{token}/pay
+P -> O : initiate(sale)
+O -> O : total > 0 et non déjà payé ?
+O -> DB : INSERT online_payments (token aléatoire, pending)
+O -> G : initiate(payment)
+G --> P : checkout_url
+P --> C : redirection vers la passerelle
+C -> G : paiement en ligne
+G --> C : retour /portal/pay/{payToken}
+C -> P : POST /portal/pay/{payToken}/confirm
+P -> O : confirm(payment)
+O -> G : verify(payment)
+alt vérification refusée
+  O --> P : InvalidTransition
+  P --> C : 409
+else vérifié
+  group transaction
+    O -> A : écriture (débit banque, crédit clients)
+    O -> DB : status = paid, journal_entry_id, paid_at
+  end
+  P --> C : statut payé
+end
+@enduml

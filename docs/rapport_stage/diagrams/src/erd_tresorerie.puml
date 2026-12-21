@@ -1,0 +1,119 @@
+@startuml erd_tresorerie
+!include _style.iuml
+hide circle
+hide empty methods
+skinparam linetype ortho
+  entity customers {
+  * id <<PK>>
+  --
+  name
+}
+  entity suppliers {
+  * id <<PK>>
+  --
+  name
+}
+  entity banks {
+  * id <<PK>>
+  --
+  code, name, swift
+}
+entity bank_accounts {
+  * id <<PK>>
+  --
+  bank_id <<FK>>
+  label, rib, iban
+  gl_account_id <<FK accounts>>
+  opening_balance, current_balance
+}
+entity payment_instruments {
+  * id <<PK>>
+  --
+  * number
+  * kind : cheque|traite
+  * direction : incoming|outgoing
+  * amount, due_date
+  customer_id / supplier_id <<FK>>
+  * status
+  bank_account_id <<FK>>
+  drawee_bank_id <<FK banks>>
+  deposited_at, cleared_at, bounced_at
+  bank_fees
+}
+entity instrument_events {
+  * id <<PK>>
+  --
+  * instrument_id <<FK>>
+  event, from_status, to_status
+  amount
+  journal_entry_id <<FK>>
+}
+entity installment_plans {
+  * id <<PK>>
+  --
+  * number
+  reference_type, reference_id
+  customer_id <<FK>>
+  total_amount, down_payment
+  installment_count, frequency
+  paid_amount, status
+}
+entity installments {
+  * id <<PK>>
+  --
+  * plan_id <<FK>>
+  sequence, due_date
+  amount, paid_amount
+  status, is_down_payment
+}
+entity payments {
+  * id <<PK>>
+  --
+  * number
+  direction, method, amount
+  customer_id / supplier_id <<FK>>
+  bank_account_id <<FK>>
+  instrument_id <<FK>>
+  installment_id <<FK>>
+  is_advance
+  journal_entry_id <<FK>>
+}
+entity bank_transactions {
+  * id <<PK>>
+  --
+  * bank_account_id <<FK>>
+  operation_date, value_date
+  label, reference, amount
+  status, matched_amount
+  import_batch
+}
+entity reconciliation_matches {
+  * id <<PK>>
+  --
+  * bank_transaction_id <<FK>>
+  matchable_type, matchable_id
+  amount
+  journal_entry_id <<FK>>
+}
+  entity journal_entries {
+  * id <<PK>>
+  --
+  number, entry_date
+}
+
+customers ||--o{ payment_instruments
+suppliers ||--o{ payment_instruments
+banks ||--o{ bank_accounts
+bank_accounts ||--o{ payment_instruments
+payment_instruments ||--o{ instrument_events
+instrument_events }o--o| journal_entries
+customers ||--o{ installment_plans
+installment_plans ||--|{ installments
+payments }o--o| installments
+payments }o--o| payment_instruments
+payments }o--o| bank_accounts
+payments }o--o| journal_entries
+bank_accounts ||--o{ bank_transactions
+bank_transactions ||--o{ reconciliation_matches
+reconciliation_matches }o--o| journal_entries
+@enduml

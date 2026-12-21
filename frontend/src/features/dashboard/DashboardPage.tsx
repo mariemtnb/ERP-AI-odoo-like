@@ -149,7 +149,7 @@ export default function DashboardPage() {
             <div>
               <span className="eyebrow">{t("dash.revenueTrend")}</span>
               <div className="tnum" style={{ font: "600 26px/1 var(--font-sans)", letterSpacing: "-0.03em", color: "var(--text-strong)", marginTop: 8 }}>
-                {Math.round(data?.revenue ?? 0).toLocaleString("en-US")}{" "}
+                {(data?.revenue ?? 0).toLocaleString("fr-TN", { maximumFractionDigits: 3 })}{" "}
                 <span style={{ font: "500 14px/1 var(--font-sans)", color: "var(--text-muted)" }}>TND</span>
               </div>
             </div>

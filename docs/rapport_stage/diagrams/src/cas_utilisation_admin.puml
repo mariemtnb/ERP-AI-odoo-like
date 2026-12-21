@@ -1,0 +1,28 @@
+@startuml cas_utilisation_admin
+!include _style.iuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam defaultFontSize 19
+skinparam usecaseFontSize 19
+skinparam actorFontSize 19
+actor "Manager" as man
+actor "Administrateur" as adm
+actor "Super administrateur" as sup
+actor "Client final" as cli
+actor "Passerelle de paiement" as gw <<système>>
+adm -|> man
+sup -|> adm
+rectangle "Intelligent ERP : administration et portail" {
+  usecase "Approuver un bon de commande\n(au-delà du seuil)" as UC13
+  usecase "Gérer utilisateurs, structure,\nexercices, numérotation, modules" as UC14
+  usecase "Consulter la piste d'audit" as UC15
+  usecase "Gérer comptes administrateurs\net rôles personnalisés" as UC16
+  usecase "Consulter et payer\nun document via le portail" as UC17
+}
+adm --> UC13
+adm --> UC14
+adm --> UC15
+sup --> UC16
+cli --> UC17
+UC17 --> gw
+@enduml

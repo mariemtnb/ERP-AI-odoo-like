@@ -1,0 +1,17 @@
+@startuml etats_instrument
+!include _style.iuml
+hide empty description
+state "Instrument entrant (chèque / traite reçu)" as IN {
+  [*] --> draft
+  draft --> received : réception\ndébit : instruments à recevoir\ncrédit : clients
+  received --> deposited : remise à l'encaissement\ndébit : instruments à l'encaissement\ncrédit : instruments à recevoir
+  deposited --> pending_clearance
+  deposited --> cleared
+  pending_clearance --> cleared : encaissé\ndébit : banque et frais\ncrédit : instruments à l'encaissement
+  deposited --> bounced
+  pending_clearance --> bounced : impayé\ndébit : clients (ou douteux)\ncrédit : compte qui détient le montant
+  cleared --> bounced : retour « sauf bonne fin »
+  bounced --> deposited : nouvelle présentation
+  bounced --> settled : réglé autrement
+}
+@enduml

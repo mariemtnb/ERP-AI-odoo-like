@@ -1,0 +1,86 @@
+@startuml classes_compta_securite
+!include _style.iuml
+hide empty methods
+skinparam linetype ortho
+left to right direction
+package "Sécurité & administration" {
+  class User {
+    email : string
+    first_name, last_name
+    role : string
+    is_active : bool
+    isAdmin() : bool
+  }
+  class Role {
+    key : string
+    name : string
+    parent_id
+    is_system : bool
+    modules : json
+  }
+  class Permission {
+  key : string
+}
+  class AuditEntry {
+    event, auditable_type
+    actor : user|agent
+    old_values, new_values
+    ip, batch_id
+  }
+  class FeatureFlag {
+  key
+  enabled : bool
+}
+}
+
+package "Assistant IA" {
+  class Conversation {
+  title
+}
+  class Message {
+  role, content\ntool_calls, pending_action
+}
+}
+
+package "Comptabilité & trésorerie" {
+  class Account {
+  code, name, type
+}
+  class JournalEntry {
+  number, entry_date\nreference_type
+}
+  class JournalEntryLine {
+  debit, credit
+}
+  class PaymentInstrument {
+    kind : cheque|traite
+    direction, status
+    amount, due_date
+  }
+  class InstrumentEvent {
+  from_status, to_status
+}
+  class InstallmentPlan {
+  total_amount\ndown_payment, frequency
+}
+  class Installment {
+  due_date, amount\npaid_amount, status
+}
+  class Payment {
+  method, amount\nis_advance
+}
+}
+User "1" -- "0..*" Role : rôles personnalisés >
+Role "0..1" <-- "0..*" Role : hérite de
+Role "*" -- "*" Permission
+JournalEntry "1" *-- "2..*" JournalEntryLine
+JournalEntryLine "*" --> "1" Account
+PaymentInstrument "1" *-- "0..*" InstrumentEvent
+InstrumentEvent "*" --> "0..1" JournalEntry
+InstallmentPlan "1" *-- "1..*" Installment
+Payment "*" --> "0..1" JournalEntry
+Payment "*" --> "0..1" PaymentInstrument
+User "1" -- "0..*" Conversation
+Conversation "1" *-- "0..*" Message
+User "1" -- "0..*" AuditEntry
+@enduml

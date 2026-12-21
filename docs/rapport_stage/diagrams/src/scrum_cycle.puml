@@ -1,0 +1,30 @@
+@startuml scrum_cycle
+!include _style.iuml
+skinparam rectangleBackgroundColor #ECFDF5
+skinparam rectangleBorderColor #047857
+skinparam rectangleFontSize 14
+skinparam ArrowFontSize 12
+
+actor "Product Owner\n(Walid Sammoud, CEO)" as PO
+actor "Scrum Master\n(Tarek Gharbi)" as SM
+actor "Équipe de développement\n(stagiaire)" as DEV
+
+rectangle "Backlog produit\nrécits utilisateur priorisés" as PB
+rectangle "Planification\ndu sprint" as SP
+rectangle "Backlog du sprint" as SB
+rectangle "Sprint de 2 semaines\nsuivi quotidien" as S
+rectangle "Incrément livrable\n(définition de « terminé »)" as INC
+rectangle "Revue de sprint\n(démonstration)" as REV
+rectangle "Rétrospective\n(amélioration du processus)" as RETRO
+
+PO -down-> PB : priorise
+SM -down-> SP : anime
+DEV -down-> SP : estime
+PB -right-> SP
+SP -right-> SB
+SB -right-> S
+S -down-> INC
+INC -left-> REV
+REV -left-> RETRO
+RETRO -up-> PB : ajuste
+@enduml
