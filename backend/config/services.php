@@ -35,6 +35,19 @@ return [
         ],
     ],
 
+    // El Fatoora (Tunisie TradeNet). TTN gives the address, login and password
+    // with the subscription; until they are set, nothing is ever sent.
+    'elfatoora' => [
+        'url' => env('ELFATOORA_URL'),
+        'login' => env('ELFATOORA_LOGIN'),
+        'password' => env('ELFATOORA_PASSWORD'),
+        'matricule' => env('ELFATOORA_MATRICULE'),
+        'param_style' => env('ELFATOORA_PARAM_STYLE', 'named'),
+        'teif_version' => env('ELFATOORA_TEIF_VERSION', '1.8.8'),
+        'certificate_path' => env('ELFATOORA_CERTIFICATE_PATH', storage_path('app/private/elfatoora.p12')),
+        'certificate_password' => env('ELFATOORA_CERTIFICATE_PASSWORD'),
+    ],
+
     // Online payment provider. 'mock' is a built-in sandbox that moves no real
     // money; set 'konnect' or 'flouci' with the credentials below to go live.
     'payments' => [

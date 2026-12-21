@@ -57,6 +57,7 @@ import PayrollDeclarationsPage from "@/features/payrolldecl/PayrollDeclarationsP
 import CollectionsPage from "@/features/collections/CollectionsPage";
 import LoansPage from "@/features/loans/LoansPage";
 import StatementsPage from "@/features/statements/StatementsPage";
+import EInvoicesPage from "@/features/einvoices/EInvoicesPage";
 import PortalSalePage from "@/features/portal/PortalSalePage";
 import PortalPayPage from "@/features/portal/PortalPayPage";
 
@@ -108,6 +109,7 @@ export default function App() {
                   <Route path="collections" element={<CollectionsPage />} />
                   <Route path="loans" element={<LoansPage />} />
                   <Route path="statements" element={<StatementsPage />} />
+                  <Route path="einvoices" element={<EInvoicesPage />} />
                   <Route path="report-builder" element={<BiPage />} />
                   <Route path="accounting" element={<AccountingPage />} />
                   <Route path="instruments" element={<InstrumentsPage />} />

@@ -10,10 +10,10 @@ class Customer extends Model
 {
     use Auditable;
 
-    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active', 'pricelist_id', 'tax_id', 'stamp_exempt',
+    protected $fillable = ['name', 'email', 'phone', 'address', 'notes', 'is_active', 'pricelist_id', 'tax_id', 'stamp_exempt', 'country', 'einvoice_mode',
         'credit_limit', 'credit_hold', 'payment_terms_days', 'is_doubtful', 'doubtful_at', 'doubtful_amount', 'provision_amount', 'written_off_amount'];
 
-    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => '', 'tax_id' => '', 'stamp_exempt' => false];
+    protected $attributes = ['email' => '', 'phone' => '', 'address' => '', 'notes' => '', 'tax_id' => '', 'stamp_exempt' => false, 'country' => 'TN', 'einvoice_mode' => 'auto'];
 
     protected function casts(): array
     {
@@ -39,6 +39,8 @@ class Customer extends Model
             'pricelist_id' => $this->pricelist_id,
             'tax_id' => $this->tax_id,
             'stamp_exempt' => (bool) $this->stamp_exempt,
+            'country' => $this->country,
+            'einvoice_mode' => $this->einvoice_mode,
             'credit_limit' => $this->credit_limit,
             'credit_hold' => (bool) $this->credit_hold,
             'payment_terms_days' => $this->payment_terms_days,

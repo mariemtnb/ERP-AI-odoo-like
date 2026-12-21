@@ -46,6 +46,9 @@ abstract class PartnerController extends Controller
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:40'],
             // Customers only: no timbre fiscal on their invoices.
             'stamp_exempt' => ['sometimes', 'boolean'],
+            // Customers only: El Fatoora.
+            'country' => ['sometimes', 'string', 'regex:/^[A-Z]{2}$/'],
+            'einvoice_mode' => ['sometimes', 'in:auto,always,never'],
             // Suppliers only: retenue type proposed when paying them.
             'withholding_code' => ['sometimes', 'nullable', 'string', 'exists:withholding_rates,code'],
             // Customers only: credit control.

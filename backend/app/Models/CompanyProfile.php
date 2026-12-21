@@ -30,13 +30,15 @@ class CompanyProfile extends Model
         'corporate_tax_rate', 'minimum_tax_rate', 'minimum_tax_floor', 'css_company_rate', 'css_company_minimum', 'provisional_installment_rate',
         'currency', 'currency_decimals', 'locale',
         'invoice_number_format', 'default_payment_terms_days', 'late_payment_grace_days',
-        'enforce_legal_validation',
+        'enforce_legal_validation', 'einvoice_scope', 'einvoice_since', 'einvoice_category_ids',
     ];
 
     protected function casts(): array
     {
         return [
             'vat_registered' => 'boolean',
+            'einvoice_since' => 'date:Y-m-d',
+            'einvoice_category_ids' => 'array',
             'stamp_duty_enabled' => 'boolean',
             'enforce_legal_validation' => 'boolean',
             'default_vat_rate' => 'decimal:2',
@@ -118,6 +120,9 @@ class CompanyProfile extends Model
             'late_penalty_fixed_rate' => (string) $this->late_penalty_fixed_rate,
             'late_penalty_fixed_after_days' => (int) $this->late_penalty_fixed_after_days,
             'corporate_tax_rate' => (string) $this->corporate_tax_rate,
+            'einvoice_scope' => $this->einvoice_scope ?: 'off',
+            'einvoice_since' => $this->einvoice_since?->toDateString(),
+            'einvoice_category_ids' => $this->einvoice_category_ids ?? [],
             'cnss_employer_number' => $this->cnss_employer_number,
             'cnss_operating_code' => $this->cnss_operating_code,
             'late_interest_rate' => (string) $this->late_interest_rate,

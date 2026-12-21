@@ -133,8 +133,10 @@ chat, and every executed tool call is recorded in the audit log.
 docker compose -f docker-compose.prod.yml -p erp-prod up -d --build
 ```
 
-Single exposed port: **http://localhost:8080** (nginx serves the built React
-app and proxies `/api` to the backend — same origin, no CORS). The backend
+HTTPS on ports 80/443: Caddy gets and renews a Let's Encrypt certificate for
+`ERP_DOMAIN` (set in `.env`; empty = `https://localhost` with a self-signed
+certificate). Behind it, nginx serves the built React app and proxies `/api`
+to the backend — same origin, no CORS. See [docs/HTTPS.md](docs/HTTPS.md). The backend
 runs on FrankenPHP with cached config/routes and `APP_DEBUG=false`; db,
 ollama and the AI service are internal-only. Secrets (`APP_KEY`, `JWT_SECRET`,
 DB password) come from `.env`, never baked into images. The prod stack reuses
@@ -163,13 +165,17 @@ Add `-Prod` for the production stack. Full procedure, schedule and checks:
 
 Honest list of what is missing before this could run a real company:
 
-- **No HTTPS.** The production nginx listens on port 80 only.
 - **No queue worker** (scheduled jobs do run, in the `scheduler` container).
 - **The assistant forgets conversations when the AI service restarts**
   (in-process memory) and does not work with more than one worker.
-- **No frontend or end-to-end tests** — the backend suite is solid, the UI is
-  not covered.
-- **No two-factor login.**
+- **Dependency advisories.** `composer audit` reports known advisories in
+  locked backend packages (Guzzle among them); they need a dependency update.
+
+## Tests and API docs
+
+Backend (`php artisan test`), frontend (`npm test` in `frontend/`) and
+end-to-end tests in a real browser (`e2e/`). API documentation at
+`/api/docs`. Details: [docs/TESTING-AND-API.md](docs/TESTING-AND-API.md).
 
 ## Repository layout
 

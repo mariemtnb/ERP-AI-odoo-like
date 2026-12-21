@@ -46,6 +46,8 @@ class ProductController extends Controller
             'unit' => ['sometimes', 'string', 'max:20'],
             'min_stock_level' => ['sometimes', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
+            // Empty: the company's default rate.
+            'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }
 

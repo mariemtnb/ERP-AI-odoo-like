@@ -13,7 +13,9 @@ import type { User } from "@/types";
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Resolves to a challenge when a two-factor code is needed. */
+  login: (email: string, password: string) => Promise<string | null>;
+  completeTwoFactor: (challenge: string, input: { code?: string; recovery_code?: string }) => Promise<void>;
   register: (input: authApi.RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
@@ -38,7 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    setUser(await authApi.login(email, password));
+    const result = await authApi.login(email, password);
+    if ("challenge" in result) return result.challenge;
+    setUser(result.user);
+    return null;
+  }, []);
+
+  const completeTwoFactor = useCallback(async (challenge: string, input: { code?: string; recovery_code?: string }) => {
+    setUser(await authApi.twoFactorChallenge(challenge, input));
   }, []);
 
   const register = useCallback(async (input: authApi.RegisterInput) => {
@@ -51,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, completeTwoFactor, register, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

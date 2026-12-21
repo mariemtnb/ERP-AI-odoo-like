@@ -197,11 +197,12 @@ docker compose exec -T db rm /tmp/t.dump
 
 ## 7. Known pitfalls
 
-- **Dev → prod images differ.** The dev stack uses `pgvector/pgvector:pg16`;
-  `docker-compose.prod.yml` uses plain `postgres:16-alpine`, which has **no
-  pgvector**. A dump containing the `documents.embedding` column fails on that
-  image with `extension "vector" is not available`. Switch the prod `db`
-  image to `pgvector/pgvector:pg16` before restoring into it.
+- **Dev and prod use the same database image** (`pgvector/pgvector:pg16`), so
+  a dump from either restores into the other. Production used plain
+  `postgres:16-alpine` until December 2026, which has no pgvector. If a
+  production database was created with that older image, do not just restart
+  it on the new one (see the next point): take a backup with
+  `backup-db.ps1 -Prod`, remove the volume, start the stack, and restore it.
 - **Never copy the raw volume between images.** alpine (musl) and debian
   (glibc) sort text differently, which corrupts text indexes (see
   README → Troubleshooting). A `pg_dump`/`pg_restore` rebuilds indexes and

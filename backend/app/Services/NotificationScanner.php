@@ -40,6 +40,7 @@ class NotificationScanner
             'reminders_due' => self::remindersDue(),
             'cheque_followups' => self::chequeFollowups(),
             'loan_installments' => self::loanInstallmentsDue(),
+            'einvoices_rejected' => self::einvoicesRejected(),
             'instruments_due' => self::instrumentsDueSoon(),
             'instruments_bounced' => self::instrumentsBounced(),
             'installments_overdue' => self::installmentsOverdue(),
@@ -155,6 +156,23 @@ class NotificationScanner
                 'body' => "{$i->loan->number} n° {$i->sequence} — {$i->total} TND.",
                 'link' => '/loans', 'subject_type' => 'loan', 'subject_id' => $i->loan_id,
                 'dedupe_key' => 'loan_installment:'.$i->id.':'.($late ? 'late' : 'due'),
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** E-invoices refused by TTN: legally, those invoices do not exist yet. */
+    private static function einvoicesRejected(): int
+    {
+        $created = 0;
+        foreach (\App\Models\EInvoice::where('status', \App\Models\EInvoice::REJECTED)->get() as $e) {
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'einvoice.rejected', 'category' => 'sales', 'severity' => Notification::CRITICAL,
+                'title' => "Facture électronique rejetée par El Fatoora : {$e->number}",
+                'body' => mb_substr(implode(' ', $e->errors ?? []), 0, 500) ?: 'Corrigez la facture puis renvoyez-la.',
+                'link' => '/einvoices', 'subject_type' => 'einvoice', 'subject_id' => $e->id,
+                'dedupe_key' => 'einvoice_rejected:'.$e->id.':'.$e->sent_at?->timestamp,
             ]);
         }
 

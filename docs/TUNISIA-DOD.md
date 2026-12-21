@@ -132,14 +132,23 @@ Notes / limits
   - No état de résultat in the full NCT layout yet (the existing income statement is used); no notes aux états financiers.
   - Fiscal year = calendar year (from item 5).
 
-## 10. El Fatoora (TTN e-invoicing)
-- [ ] Invoices exported in the TEIF XML format, signed, sent to TTN; reference number stored on the invoice.
-- [ ] Scope (which customers / sectors require it) is a setting.
+## 10. El Fatoora (TTN e-invoicing) ✅
+- [x] Invoices (I-11) and credit notes (I-12, referring to the invoice) exported in TEIF, checked against TTN's own schema 1.8.9 (copied unmodified; its XSD 1.1 rules are checked in PHP).
+- [x] Signed in TTN's format (enveloped XAdES-B, RSA-SHA256, policy 2.16.788.1.2.1.3) with a .p12 certificate on the server, or signed elsewhere (USB key, DigiGo, Mobile ID) and imported back after checking the content is unchanged.
+- [x] Sent with TTN's web service (saveEfact), status checked every 15 minutes (consultEfact); TTN's answer file can also be imported (its SigTTN signature is verified).
+- [x] TTN reference and QR code stored on the invoice and printed on the PDF; rejections alert managers.
+- [x] Scope is a setting: none / customers with a tax number / all / chosen customers, a start date, optional product categories (activities), and a per-customer always/never.
+- Setup guide: [EL-FATOORA.md](EL-FATOORA.md).
+- Verified against TTN's own signed example: both its signatures verify with this code, and the document digest is identical.
+- Limits: TTN's service only answers subscribers, so sending was tested against a simulated TTN; the SOAP parameter spelling is a setting until checked against TTN's WSDL. Server-side signing is not ANCE-approved (homologuée). No note d'honoraire / décompte / export types, no FODEC lines, no automatic SFTP upload.
+- GD added to both backend images (the PDF library needs it for the QR code).
 
-## 11. Platform
-- [ ] HTTPS in production.
-- [ ] Two-factor login.
-- [ ] Frontend and end-to-end tests.
-- [ ] Production db image with pgvector (backups restorable into prod).
-- [ ] API documentation.
-- [ ] Product default TVA rate (today the rate is chosen per line or falls back to the company rate).
+## 11. Platform ✅
+- [x] HTTPS in production: Caddy in front (Let's Encrypt for `ERP_DOMAIN`, self-signed on localhost), HTTP redirected, HSTS on real domains, the scheme passed through nginx to Laravel. See [HTTPS.md](HTTPS.md). Tested on throwaway containers; a real certificate needs a server with a public domain.
+- [x] Two-factor login: authenticator-app codes (TOTP, checked against the RFC 6238 test vector), QR code to set it up, 8 one-time recovery codes, codes accepted once, 5 wrong codes lock it for 15 minutes, secret encrypted at rest, admins can switch it off for a user. Per user, not enforced by role.
+- [x] Frontend and end-to-end tests: Vitest + Testing Library (translations complete in the three languages — it caught a broken Arabic hint —, amount formatting, login with two-factor), Playwright against the running stack in the installed Edge. Frontend tests run in CI. See [TESTING-AND-API.md](TESTING-AND-API.md).
+- [x] Production db image with pgvector (backups restorable into prod).
+- [x] API documentation: Scribe, at `/api/docs` with an OpenAPI 3 file (405 endpoints; input fields for 146). On in dev, `API_DOCS=true` in production.
+- [x] Product default TVA rate: each product can have its own rate (else the company's), used by sales, purchases, POS, reorders and RFQs. Reorder and RFQ purchase orders used to get 0 % TVA.
+- Also fixed: an API call without a token and without `Accept: application/json` answered 500 instead of 401.
+- Open: `composer audit` reports 96 advisories in 15 locked backend packages (present before this work); CI's audit step fails until they are updated.

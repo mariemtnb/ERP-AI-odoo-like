@@ -1,0 +1,23 @@
+# HTTPS in front of the production stack (docker-compose.prod.yml, service "proxy").
+#
+# ERP_DOMAIN set to a real name (erp.example.tn) whose DNS points to this
+# server, with ports 80 and 443 open: Caddy gets a Let's Encrypt certificate
+# and renews it by itself. Left at "localhost": Caddy signs its own
+# certificate (browsers warn), for trying the stack on one machine.
+# Plain HTTP is redirected to HTTPS.
+
+{$ERP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# HSTS only on a real domain: on localhost it would force HTTPS on every
+	# other local port too (the dev frontend on :5173 among them).
+	@public not host localhost 127.0.0.1
+	header @public Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	reverse_proxy web:80 {
+		# The assistant can take minutes to answer on a local model.
+		transport http {
+			read_timeout 660s
+		}
+	}
+}

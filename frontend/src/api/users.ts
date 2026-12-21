@@ -29,6 +29,11 @@ export async function deactivateUser(id: number) {
   await api.delete(`/users/${id}/`);
 }
 
+export async function resetUserTwoFactor(id: number) {
+  const { data } = await api.post<{ detail: string }>(`/users/${id}/two-factor/reset/`);
+  return data;
+}
+
 export async function resetUserPassword(id: number, new_password: string) {
   const { data } = await api.post<{ detail: string }>(`/users/${id}/reset-password/`, { new_password });
   return data;

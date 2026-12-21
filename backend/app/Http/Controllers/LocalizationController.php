@@ -75,6 +75,10 @@ class LocalizationController extends Controller
             'late_penalty_fixed_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'late_penalty_fixed_after_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
             'corporate_tax_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'einvoice_scope' => ['sometimes', Rule::in(['off', 'selected', 'business', 'all'])],
+            'einvoice_since' => ['sometimes', 'nullable', 'date'],
+            'einvoice_category_ids' => ['sometimes', 'nullable', 'array'],
+            'einvoice_category_ids.*' => ['integer', 'exists:categories,id'],
             'cnss_employer_number' => ['sometimes', 'nullable', 'string', 'max:10'],
             'cnss_operating_code' => ['sometimes', 'nullable', 'string', 'size:2'],
             'late_interest_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
@@ -102,7 +106,7 @@ class LocalizationController extends Controller
         ]);
 
         foreach ($data as $key => $value) {
-            if ($value === null && ! in_array($key, ['opening_date', 'stamp_duty_brackets', 'dunning_days'], true)) {
+            if ($value === null && ! in_array($key, ['opening_date', 'stamp_duty_brackets', 'dunning_days', 'einvoice_since', 'einvoice_category_ids'], true)) {
                 $data[$key] = '';
             }
         }

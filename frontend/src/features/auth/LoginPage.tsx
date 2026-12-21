@@ -9,28 +9,45 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, completeTwoFactor } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      await login(email, password);
-      navigate("/");
+      if (challenge) {
+        await completeTwoFactor(challenge, useRecovery ? { recovery_code: code } : { code });
+        navigate("/");
+      } else {
+        const next = await login(email, password);
+        if (next) setChallenge(next);
+        else navigate("/");
+      }
     } catch (err: any) {
+      const status = err?.response?.status;
+      if (challenge && status === 401) {
+        // The 5-minute ticket expired: back to the password.
+        setChallenge(null);
+        setCode("");
+      }
       setError(
-        err?.response?.status === 401
-          ? t("auth.invalidCreds")
-          : err?.response?.status === 429
-            ? t("auth.tooMany")
-            : t("auth.unable")
+        challenge && status === 422
+          ? t("auth.badCode")
+          : status === 401
+            ? challenge ? t("auth.codeExpired") : t("auth.invalidCreds")
+            : status === 429
+              ? t("auth.tooMany")
+              : t("auth.unable")
       );
     } finally {
       setBusy(false);
@@ -49,6 +66,21 @@ export default function LoginPage() {
         {t("auth.welcomeBack")}
       </p>
 
+      {challenge ? (
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="code">{useRecovery ? t("auth.recoveryCode") : t("auth.appCode")}</Label>
+            <Input id="code" autoFocus autoComplete="one-time-code" inputMode={useRecovery ? "text" : "numeric"}
+              placeholder={useRecovery ? "XXXX-XXXX" : "123456"} value={code} onChange={(e) => setCode(e.target.value)} required />
+          </div>
+          {error && <p style={{ font: "500 13px/1.4 var(--font-sans)", color: "var(--rose-400)" }}>{error}</p>}
+          <Button type="submit" size="lg" className="mt-1.5 w-full" loading={busy}>{t("auth.verify")}</Button>
+          <button type="button" style={{ font: "500 12px/1 var(--font-sans)", color: "var(--emerald-400)", textAlign: "start" }}
+            onClick={() => { setUseRecovery(!useRecovery); setCode(""); setError(""); }}>
+            {useRecovery ? t("auth.useAppCode") : t("auth.useRecoveryCode")}
+          </button>
+        </form>
+      ) : (
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">{t("field.email")}</Label>
@@ -85,6 +117,7 @@ export default function LoginPage() {
           {!busy && <ArrowRight size={16} />}
         </Button>
       </form>
+      )}
 
       <p style={{ margin: "22px 0 0", font: "400 14px/1 var(--font-sans)", color: "var(--text-muted)" }}>
         {t("auth.newHere")}{" "}

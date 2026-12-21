@@ -17,6 +17,7 @@ export interface ProductFormValues {
   sale_price: string;
   min_stock_level: string;
   description: string;
+  tax_rate: string;
 }
 
 export function ProductForm({
@@ -45,6 +46,7 @@ export function ProductForm({
     sale_price: initial?.sale_price ?? "0",
     min_stock_level: initial?.min_stock_level ?? "0",
     description: initial?.description ?? "",
+    tax_rate: initial?.tax_rate != null ? String(Number(initial.tax_rate)) : "",
   });
 
   const set = (k: keyof ProductFormValues) => (e: { target: { value: string } }) =>
@@ -123,6 +125,13 @@ export function ProductForm({
             onChange={set("min_stock_level")}
           />
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="tax_rate">{t("products.taxRate")}</Label>
+        <Select id="tax_rate" value={values.tax_rate} onChange={set("tax_rate")}>
+          <option value="">{t("products.taxRateDefault")}</option>
+          {["19", "13", "7", "0"].map((r) => <option key={r} value={r}>{r} %</option>)}
+        </Select>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="description">{t("field.description")}</Label>

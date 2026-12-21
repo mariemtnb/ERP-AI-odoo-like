@@ -1,2 +1,5 @@
 *
 !.gitignore
+# API docs (php artisan scribe:generate), served at /api/docs
+!scribe/
+!scribe/**

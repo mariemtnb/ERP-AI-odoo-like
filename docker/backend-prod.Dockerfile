@@ -7,7 +7,8 @@ COPY backend/ .
 RUN composer dump-autoload --optimize --no-dev
 
 FROM dunglas/frankenphp:1-php8.4
-RUN install-php-extensions pdo_pgsql pgsql zip opcache
+# gd: images in PDFs (the El Fatoora QR code on invoices).
+RUN install-php-extensions pdo_pgsql pgsql zip opcache gd
 
 WORKDIR /app
 COPY --from=deps /app /app

@@ -119,6 +119,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/corporate-tax", label: "nav.corporateTax", icon: Landmark, roles: ["admin", "manager"], feature: "reports" },
       { to: "/payroll-declarations", label: "nav.payrollDeclarations", icon: FileSpreadsheet, roles: ["admin", "manager"], feature: "reports" },
       { to: "/withholdings", label: "nav.withholdings", icon: Percent, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/einvoices", label: "nav.einvoices", icon: ReceiptText, roles: ["admin", "manager"], feature: "reports" },
       { to: "/report-builder", label: "nav.reportBuilder", icon: BarChart3, roles: ["admin", "manager"], feature: "bi" },
       { to: "/assistant", label: "nav.assistant", icon: Sparkles, live: true, feature: "ai" },
     ],

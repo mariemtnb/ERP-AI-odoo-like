@@ -110,6 +110,16 @@
   </table>
   @endif
 
+  @php $e = $invoice->einvoice ?? null; @endphp
+  @if ($e && $e->status === \App\Models\EInvoice::ACCEPTED)
+  <table class="lines"><tr>
+    @if ($e->ttn_qr && extension_loaded('gd'))<td style="width:90px"><img src="data:image/png;base64,{{ $e->ttn_qr }}" style="width:80px;height:80px"></td>@endif
+    <td>Copie de la facture électronique enregistrée auprès de Tunisie TradeNet (El Fatoora) sous la référence :<br><strong>{{ $e->ttn_reference }}</strong></td>
+  </tr></table>
+  @elseif ($invoice instanceof \App\Models\Invoice && \App\Services\EInvoice\EInvoiceService::required($invoice))
+  <p class="label" style="margin-top:14px">Facture électronique : en attente de validation par El Fatoora (TTN)</p>
+  @endif
+
   <p class="footer">Généré par Intelligent ERP — {{ $invoice->number }}</p>
 </body>
 </html>

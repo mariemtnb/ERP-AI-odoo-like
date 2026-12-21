@@ -7,6 +7,7 @@ export interface User {
   last_name: string;
   role: Role;
   is_active: boolean;
+  two_factor_enabled?: boolean;
 }
 
 export interface Category {
@@ -30,6 +31,7 @@ export interface Product {
   min_stock_level: string;
   is_low_stock: boolean;
   is_active: boolean;
+  tax_rate?: string | null;
 }
 
 export interface StockMovement {
@@ -58,6 +60,8 @@ export interface Partner {
   is_active: boolean;
   tax_id?: string;
   stamp_exempt?: boolean;
+  country?: string;
+  einvoice_mode?: "auto" | "always" | "never";
   withholding_code?: string | null;
   credit_limit?: string | number | null;
   credit_hold?: boolean;
@@ -242,6 +246,9 @@ export interface CompanyProfile {
   late_penalty_fixed_after_days?: number;
   corporate_tax_rate?: string;
   cnss_employer_number?: string;
+  einvoice_scope?: "off" | "selected" | "business" | "all";
+  einvoice_since?: string | null;
+  einvoice_category_ids?: number[];
   cnss_operating_code?: string;
   late_interest_rate?: string;
   dunning_days?: number[];

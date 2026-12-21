@@ -1,0 +1,11 @@
+{
+  "name": "erp-e2e",
+  "private": true,
+  "description": "End-to-end tests: a real browser against the running stack (start.bat first).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

@@ -64,7 +64,6 @@ class SaleController extends Controller
                 'created_by' => $request->user()->id,
             ]);
             $customer = \App\Models\Customer::find($data['customer']);
-            $defaultRate = (float) (\App\Models\CompanyProfile::current()->default_vat_rate ?? 0);
             foreach ($data['lines'] as $line) {
                 $product = \App\Models\Product::find($line['product']);
                 // Use the given price, or let the pricelist resolve it.
@@ -77,7 +76,7 @@ class SaleController extends Controller
                     'quantity' => $line['quantity'],
                     'unit_price' => $price,
                     'discount_pct' => $line['discount_pct'] ?? 0,
-                    'tax_rate' => $line['tax_rate'] ?? $defaultRate,
+                    'tax_rate' => $line['tax_rate'] ?? \App\Models\Product::vatRateFor((int) $line['product']),
                 ]);
             }
             $sale->load('lines')->recomputeTotal();

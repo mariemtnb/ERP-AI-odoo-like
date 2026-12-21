@@ -16,3 +16,9 @@ Artisan::command('inspire', function () {
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
+
+// Answers from TTN for the e-invoices sent to El Fatoora (does nothing until configured).
+\Illuminate\Support\Facades\Schedule::command('einvoices:refresh')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();

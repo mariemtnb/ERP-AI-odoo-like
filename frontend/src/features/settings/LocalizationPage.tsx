@@ -6,6 +6,7 @@ import {
   updateAccountMappings, updateCompanyProfile,
 } from "@/api/tunisia";
 import { listAccounts } from "@/api/accounting";
+import { listCategories } from "@/api/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +65,7 @@ function ProfileTab() {
     queryKey: ["company-profile"],
     queryFn: getCompanyProfile,
   });
+  const { data: categories } = useQuery({ queryKey: ["categories-all"], queryFn: listCategories });
 
   useEffect(() => {
     if (profile) setForm(profile);
@@ -252,6 +254,38 @@ function ProfileTab() {
             </label>
           </Tooltip>
         </div>
+      </section>
+
+      <section className="erp-card space-y-4 p-5">
+        <h3 className="text-sm font-semibold">{t("ei.settings")}</h3>
+        <p className="text-xs text-text-3">{t("ei.settingsHint")}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="einvoice_scope">{t("ei.scope")}</Label>
+            <Select id="einvoice_scope" value={form.einvoice_scope ?? "off"} onChange={set("einvoice_scope")}>
+              {["off", "business", "all", "selected"].map((s) => <option key={s} value={s}>{t(`ei.scope.${s}`)}</option>)}
+            </Select>
+          </div>
+          <Field id="einvoice_since" label={t("ei.since")} type="date" value={form.einvoice_since ?? ""} onChange={set("einvoice_since")} hint={t("ei.sinceHint")} />
+        </div>
+        {form.einvoice_scope && form.einvoice_scope !== "off" && (categories ?? []).length > 0 && (
+          <div className="space-y-1.5">
+            <Label>{t("ei.categories")}</Label>
+            <p className="text-xs text-text-3">{t("ei.categoriesHint")}</p>
+            <div className="flex flex-wrap gap-3">
+              {(categories ?? []).map((c) => {
+                const ids = form.einvoice_category_ids ?? [];
+                return (
+                  <label key={c.id} className="flex items-center gap-2 text-sm text-text-2">
+                    <input type="checkbox" checked={ids.includes(c.id)}
+                      onChange={(e) => setForm((f) => ({ ...f, einvoice_category_ids: e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id) }))} />
+                    {c.name}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {error && <p className="text-sm text-danger">{error}</p>}

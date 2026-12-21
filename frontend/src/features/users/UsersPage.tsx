@@ -87,6 +87,7 @@ function UserDialog({ user, isSuper, customRoles, onClose, onSaved }: { user: Us
   const [last, setLast] = useState(user?.last_name ?? "");
   const [role, setRole] = useState<string>(user?.role ?? "employee");
   const [password, setPassword] = useState("");
+  const { t } = useI18n();
   const [resetPw, setResetPw] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -107,6 +108,11 @@ function UserDialog({ user, isSuper, customRoles, onClose, onSaved }: { user: Us
     },
     onSuccess: onSaved,
     onError: (e: any) => setError(firstError(e, "Could not save the user.")),
+  });
+  const reset2fa = useMutation({
+    mutationFn: () => usersApi.resetUserTwoFactor(user!.id),
+    onSuccess: () => { setError(null); alert(t("users.2faResetDone")); },
+    onError: (e: any) => setError(firstError(e, "Could not reset two-factor login.")),
   });
   const resetPwM = useMutation({
     mutationFn: () => usersApi.resetUserPassword(user!.id, resetPw),
@@ -148,6 +154,13 @@ function UserDialog({ user, isSuper, customRoles, onClose, onSaved }: { user: Us
               <Input type="password" placeholder="New password (min 8)" value={resetPw} onChange={(e) => setResetPw(e.target.value)} style={{ flex: 1 }} />
               <Button variant="outline" loading={resetPwM.isPending} disabled={resetPw.length < 8} onClick={() => resetPwM.mutate()}>Reset</Button>
             </div>
+            {user?.two_factor_enabled && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12 }}>
+                <span style={{ fontSize: 13, color: "var(--text-muted)", flex: 1 }}>{t("users.2faOn")}</span>
+                <Button variant="outline" loading={reset2fa.isPending}
+                  onClick={() => window.confirm(t("users.2faResetConfirm")) && reset2fa.mutate()}>{t("users.2faReset")}</Button>
+              </div>
+            )}
           </div>
         )}
       </div>

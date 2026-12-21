@@ -42,6 +42,8 @@ Route::prefix('v1')->group(function () {
     // tight loop, and the endpoint is an oracle for guessing valid tokens.
     Route::post('auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1');
     Route::post('auth/logout', [AuthController::class, 'logout'])->middleware('throttle:30,1');
+    // Second login step when two-factor login is on.
+    Route::post('auth/two-factor-challenge', [AuthController::class, 'twoFactorChallenge'])->middleware('throttle:10,1');
     // Public password-reset flow. Tight throttle: these are unauthenticated and
     // a target for abuse (enumeration, token guessing).
     Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
@@ -71,6 +73,13 @@ Route::prefix('v1')->group(function () {
         // Brute-forcing current_password was previously unbounded.
         Route::post('auth/change-password', [AuthController::class, 'changePassword'])
             ->middleware('throttle:10,1');
+        Route::get('auth/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'status']);
+        Route::middleware('throttle:10,1')->group(function () {
+            Route::post('auth/two-factor/setup', [\App\Http\Controllers\TwoFactorController::class, 'setup']);
+            Route::post('auth/two-factor/confirm', [\App\Http\Controllers\TwoFactorController::class, 'confirm']);
+            Route::post('auth/two-factor/recovery-codes', [\App\Http\Controllers\TwoFactorController::class, 'recoveryCodes']);
+            Route::post('auth/two-factor/disable', [\App\Http\Controllers\TwoFactorController::class, 'disable']);
+        });
 
         // --- catalog & stock: everyone reads, managers/admins write ---
         Route::get('categories', [CategoryController::class, 'index']);
@@ -534,6 +543,18 @@ Route::prefix('v1')->group(function () {
             Route::post('instruments/{instrument}/discount', [\App\Http\Controllers\LoanController::class, 'discount']);
         });
 
+        // --- El Fatoora (facturation électronique TTN) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('einvoices', [\App\Http\Controllers\EInvoiceController::class, 'index']);
+            Route::post('einvoices', [\App\Http\Controllers\EInvoiceController::class, 'store']);
+            Route::post('einvoices/import', [\App\Http\Controllers\EInvoiceController::class, 'import']);
+            Route::post('einvoices/{einvoice}/rebuild', [\App\Http\Controllers\EInvoiceController::class, 'rebuild']);
+            Route::post('einvoices/{einvoice}/sign', [\App\Http\Controllers\EInvoiceController::class, 'sign']);
+            Route::post('einvoices/{einvoice}/send', [\App\Http\Controllers\EInvoiceController::class, 'send']);
+            Route::post('einvoices/{einvoice}/refresh', [\App\Http\Controllers\EInvoiceController::class, 'refresh']);
+            Route::get('einvoices/{einvoice}/xml', [\App\Http\Controllers\EInvoiceController::class, 'download']);
+        });
+
         // --- états financiers, grand livre, journaux, lettrage ---
         Route::middleware('role:admin,manager')->group(function () {
             Route::get('statements/balance-sheet', [\App\Http\Controllers\FinancialStatementController::class, 'balanceSheet']);
@@ -738,6 +759,7 @@ Route::prefix('v1')->group(function () {
             Route::get('users/{user}', [UserController::class, 'show']);
             Route::match(['put', 'patch'], 'users/{user}', [UserController::class, 'update']);
             Route::delete('users/{user}', [UserController::class, 'destroy']);
+            Route::post('users/{user}/two-factor/reset', [\App\Http\Controllers\TwoFactorController::class, 'reset']);
             Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
         });
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ export default function ProfilePage() {
       <NameCard user={user} onSaved={setUser} />
       <EmailCard user={user} onSaved={setUser} />
       <PasswordCard />
+      <TwoFactorCard />
     </div>
   );
 }
@@ -110,6 +111,57 @@ function PasswordCard() {
       </div>
       {mismatch && <Msg text={t("auth.mismatch")} />}
       <Button loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>{t("account.changePassword")}</Button>
+      {msg && <Msg ok={msg.ok} text={msg.text} />}
+    </Card>
+  );
+}
+
+function TwoFactorCard() {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const status = useQuery({ queryKey: ["two-factor"], queryFn: authApi.twoFactorStatus });
+  const [password, setPassword] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; qr_svg: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const done = () => { setPassword(""); setCode(""); qc.invalidateQueries({ queryKey: ["two-factor"] }); };
+  const fail = (e: unknown) => setMsg({ ok: false, text: firstError(e, t("account.2faError")) });
+  const start = useMutation({ mutationFn: () => authApi.twoFactorSetup(password), onSuccess: (r) => { setSetup(r); setMsg(null); done(); }, onError: fail });
+  const confirm = useMutation({ mutationFn: () => authApi.twoFactorConfirm(code), onSuccess: (r) => { setSetup(null); setCodes(r.recovery_codes); setMsg({ ok: true, text: t("account.2faOn") }); done(); }, onError: fail });
+  const newCodes = useMutation({ mutationFn: () => authApi.twoFactorRecoveryCodes(password), onSuccess: (r) => { setCodes(r.recovery_codes); setMsg(null); done(); }, onError: fail });
+  const disable = useMutation({ mutationFn: () => authApi.twoFactorDisable(password), onSuccess: () => { setCodes(null); setMsg({ ok: true, text: t("account.2faOff") }); done(); }, onError: fail });
+  const enabled = status.data?.enabled;
+
+  return (
+    <Card title={t("account.2fa")} desc={enabled ? t("account.2faEnabledDesc").replace("{n}", String(status.data?.recovery_codes_left ?? 0)) : t("account.2faDesc")}>
+      {codes && (
+        <div style={{ marginBottom: 12 }}>
+          <Msg ok text={t("account.2faCodesNote")} />
+          <pre style={{ fontFamily: "var(--font-mono)", fontSize: 13, background: "var(--surface-2)", padding: 12, borderRadius: 8, columns: 2 }}>{codes.join("\n")}</pre>
+        </div>
+      )}
+      {setup ? (
+        <>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 8 }}>{t("account.2faScan")}</p>
+          <div style={{ background: "#fff", padding: 8, borderRadius: 8, width: 216 }} dangerouslySetInnerHTML={{ __html: setup.qr_svg }} />
+          <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0" }}>{t("account.2faManual")} <code style={{ fontFamily: "var(--font-mono)" }}>{setup.secret}</code></p>
+          <Field label={t("auth.appCode")}><Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+          <Button loading={confirm.isPending} disabled={code.length < 6} onClick={() => confirm.mutate()}>{t("account.2faConfirm")}</Button>
+        </>
+      ) : (
+        <>
+          <Field label={t("account.currentPassword")}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          {enabled ? (
+            <div style={{ display: "flex", gap: 8 }}>
+              <Button variant="outline" loading={newCodes.isPending} disabled={!password} onClick={() => newCodes.mutate()}>{t("account.2faNewCodes")}</Button>
+              <Button variant="danger" loading={disable.isPending} disabled={!password} onClick={() => disable.mutate()}>{t("account.2faDisable")}</Button>
+            </div>
+          ) : (
+            <Button loading={start.isPending} disabled={!password} onClick={() => start.mutate()}>{t("account.2faEnable")}</Button>
+          )}
+        </>
+      )}
       {msg && <Msg ok={msg.ok} text={msg.text} />}
     </Card>
   );

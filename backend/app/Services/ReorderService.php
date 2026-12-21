@@ -92,6 +92,7 @@ class ReorderService
                         'product_id' => $item['product'],
                         'quantity' => $item['reorder_qty'],
                         'unit_price' => (float) ($product->cost_price ?? 0),
+                        'tax_rate' => \App\Models\Product::vatRateFor((int) $item['product']),
                     ]);
                 }
                 $po->load('lines')->recomputeTotal();

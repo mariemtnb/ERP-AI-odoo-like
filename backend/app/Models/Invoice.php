@@ -16,6 +16,11 @@ class Invoice extends Model
         return ['issued_at' => 'datetime'];
     }
 
+    public function einvoice(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(EInvoice::class);
+    }
+
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);

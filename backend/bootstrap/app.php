@@ -22,6 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Security headers on every response.
         $middleware->append(SecurityHeaders::class);
+        // In production the API sits behind nginx and Caddy (HTTPS). Only the
+        // scheme and port are taken from them: client IPs are not, because a
+        // client-supplied X-Forwarded-For would let it dodge the login lockout.
+        // No login page to send API guests to (the SPA has its own).
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PORT);
         $middleware->alias([
             'role' => EnsureRole::class,
             // Finer-grained successor to `role:`; existing routes keep theirs
@@ -37,4 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+        // An API call without a valid token is a 401, whatever its Accept
+        // header: there is no login page to redirect to.
+        $exceptions->render(fn (\Illuminate\Auth\AuthenticationException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'Unauthenticated.'], 401)
+            : null);
     })->create();

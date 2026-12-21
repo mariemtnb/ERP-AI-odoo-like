@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -109,6 +110,68 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($key); // successful login resets the counter
+
+        // Second step: no token yet, only a short-lived ticket for the code.
+        if ($user->hasTwoFactor()) {
+            return response()->json([
+                'two_factor_required' => true,
+                'challenge' => Crypt::encryptString(json_encode(['uid' => $user->id, 'exp' => now()->addMinutes(5)->timestamp])),
+            ]);
+        }
+
+        return response()->json($this->issuePair($user));
+    }
+
+    /** Login, step two: the code from the authenticator app, or a recovery code. */
+    public function twoFactorChallenge(Request $request)
+    {
+        $data = $request->validate([
+            'challenge' => ['required', 'string'],
+            'code' => ['required_without:recovery_code', 'nullable', 'string', 'max:10'],
+            'recovery_code' => ['required_without:code', 'nullable', 'string', 'max:20'],
+        ]);
+        try {
+            $ticket = json_decode(Crypt::decryptString($data['challenge']), true);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+            $ticket = null;
+        }
+        $user = is_array($ticket) && ($ticket['exp'] ?? 0) >= now()->timestamp ? User::find($ticket['uid'] ?? 0) : null;
+        if (! $user || ! $user->is_active || ! $user->hasTwoFactor()) {
+            return response()->json(['detail' => 'This sign-in has expired. Enter your password again.'], 401);
+        }
+
+        // Six digits are guessable without a cap: 5 wrong codes lock the account for 15 minutes.
+        $key = 'two-factor:'.$user->id;
+        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+            return response()->json(['detail' => 'Too many wrong codes. Try again in '.(int) ceil(RateLimiter::availableIn($key) / 60).' minute(s).'], 429);
+        }
+
+        $ok = false;
+        if (! empty($data['code'])) {
+            $step = \App\Support\Totp::verify($user->two_factor_secret, $data['code'], $user->two_factor_last_step);
+            if ($step !== null) {
+                $user->forceFill(['two_factor_last_step' => $step])->save();
+                $ok = true;
+            }
+        } else {
+            $given = Str::upper(trim((string) $data['recovery_code']));
+            $codes = $user->two_factor_recovery_codes ?? [];
+            foreach ($codes as $i => $hash) {
+                if (Hash::check($given, $hash)) {
+                    unset($codes[$i]);                            // each recovery code works once
+                    $user->forceFill(['two_factor_recovery_codes' => array_values($codes)])->save();
+                    $ok = true;
+                    break;
+                }
+            }
+        }
+        if (! $ok) {
+            RateLimiter::hit($key, self::LOCKOUT_SECONDS);
+
+            return response()->json(['detail' => 'This code is not valid.'], 422);
+        }
+        RateLimiter::clear($key);
+
         return response()->json($this->issuePair($user));
     }
 

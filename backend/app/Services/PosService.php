@@ -87,7 +87,7 @@ class PosService
 
             $lines[$i]['unit_price'] = $price;
             $lines[$i]['discount_pct'] = $discount;
-            $lines[$i]['tax_rate'] = (float) ($line['tax_rate'] ?? \App\Models\CompanyProfile::defaultVatRate());
+            $lines[$i]['tax_rate'] = (float) ($line['tax_rate'] ?? \App\Models\Product::vatRateFor((int) $line['product']));
             $lines[$i]['_line_total'] = $lineTotal;
             $total += $lineTotal;
         }

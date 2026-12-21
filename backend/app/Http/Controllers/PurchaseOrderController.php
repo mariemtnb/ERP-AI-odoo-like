@@ -49,11 +49,6 @@ class PurchaseOrderController extends Controller
     }
 
     /** Default VAT rate to apply when a line doesn't specify one. */
-    private function defaultRate(): float
-    {
-        return (float) (\App\Models\CompanyProfile::current()->default_vat_rate ?? 0);
-    }
-
     public function store(Request $request)
     {
         $data = $this->validated($request);
@@ -71,7 +66,7 @@ class PurchaseOrderController extends Controller
                     'product_id' => $line['product'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
-                    'tax_rate' => $line['tax_rate'] ?? $this->defaultRate(),
+                    'tax_rate' => $line['tax_rate'] ?? \App\Models\Product::vatRateFor((int) $line['product']),
                 ]);
             }
             $po->load('lines')->recomputeTotal();
@@ -106,7 +101,7 @@ class PurchaseOrderController extends Controller
                     'product_id' => $line['product'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
-                    'tax_rate' => $line['tax_rate'] ?? $this->defaultRate(),
+                    'tax_rate' => $line['tax_rate'] ?? \App\Models\Product::vatRateFor((int) $line['product']),
                 ]);
             }
             $purchase->load('lines')->recomputeTotal();

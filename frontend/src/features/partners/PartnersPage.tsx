@@ -17,7 +17,7 @@ import type { Partner } from "@/types";
 import { Select } from "@/components/ui/select";
 import { listWithholdingRates } from "@/api/withholding";
 
-const empty = { name: "", email: "", phone: "", address: "", notes: "", tax_id: "", stamp_exempt: false, withholding_code: "", credit_limit: "", payment_terms_days: "", credit_hold: false };
+const empty = { name: "", email: "", phone: "", address: "", notes: "", tax_id: "", stamp_exempt: false, country: "TN", einvoice_mode: "auto", withholding_code: "", credit_limit: "", payment_terms_days: "", credit_hold: false };
 
 export default function PartnersPage({
   kind,
@@ -47,9 +47,9 @@ export default function PartnersPage({
   const invalidate = () => qc.invalidateQueries({ queryKey: [kind] });
 
   function payload() {
-    const { stamp_exempt, withholding_code, credit_limit, payment_terms_days, credit_hold, ...common } = form;
+    const { stamp_exempt, country, einvoice_mode, withholding_code, credit_limit, payment_terms_days, credit_hold, ...common } = form;
     return kind === "customers"
-      ? { ...common, stamp_exempt, credit_hold,
+      ? { ...common, stamp_exempt, credit_hold, country: (country || "TN").toUpperCase(), einvoice_mode: einvoice_mode as Partner["einvoice_mode"],
           credit_limit: credit_limit === "" ? null : Number(credit_limit),
           payment_terms_days: payment_terms_days === "" ? null : Number(payment_terms_days) }
       : { ...common, withholding_code: withholding_code || null };
@@ -88,6 +88,8 @@ export default function PartnersPage({
             notes: target.notes,
             tax_id: target.tax_id ?? "",
             stamp_exempt: !!target.stamp_exempt,
+            country: target.country ?? "TN",
+            einvoice_mode: target.einvoice_mode ?? "auto",
             withholding_code: target.withholding_code ?? "",
             credit_limit: target.credit_limit != null ? String(target.credit_limit) : "",
             payment_terms_days: target.payment_terms_days != null ? String(target.payment_terms_days) : "",
@@ -244,6 +246,16 @@ export default function PartnersPage({
               <div className="space-y-1.5">
                 <Label htmlFor="p-terms">{t("cc.paymentTerms")}</Label>
                 <Input id="p-terms" type="number" min="0" value={form.payment_terms_days} onChange={set("payment_terms_days")} placeholder={t("cc.companyDefault")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-country">{t("ei.country")}</Label>
+                <Input id="p-country" maxLength={2} value={form.country} onChange={set("country")} placeholder="TN" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-einvoice">{t("ei.customerMode")}</Label>
+                <Select id="p-einvoice" value={form.einvoice_mode} onChange={set("einvoice_mode")}>
+                  {["auto", "always", "never"].map((m) => <option key={m} value={m}>{t(`ei.mode.${m}`)}</option>)}
+                </Select>
               </div>
               <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
                 <input type="checkbox" checked={form.credit_hold} onChange={(e) => setForm((f) => ({ ...f, credit_hold: e.target.checked }))} />

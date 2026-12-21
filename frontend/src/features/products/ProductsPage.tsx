@@ -54,8 +54,8 @@ export default function ProductsPage() {
   const saveMutation = useMutation({
     mutationFn: async (values: ProductFormValues) =>
       dialog === "create"
-        ? createProduct(values as Partial<Product>)
-        : updateProduct((dialog as Product).id, values as Partial<Product>),
+        ? createProduct({ ...values, tax_rate: values.tax_rate === "" ? null : values.tax_rate } as Partial<Product>)
+        : updateProduct((dialog as Product).id, { ...values, tax_rate: values.tax_rate === "" ? null : values.tax_rate } as Partial<Product>),
     onSuccess: () => {
       invalidate();
       setDialog(null);

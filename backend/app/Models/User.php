@@ -27,7 +27,7 @@ class User extends Authenticatable implements JWTSubject
         'email', 'password', 'first_name', 'last_name', 'role', 'is_active',
     ];
 
-    protected $hidden = ['password'];
+    protected $hidden = ['password', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     // Mirrors the column default, so a freshly created instance agrees with
     // what the database will hold. Without it `is_active` is simply absent
@@ -38,6 +38,9 @@ class User extends Authenticatable implements JWTSubject
     {
         return [
             'password' => 'hashed',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean',
         ];
     }
@@ -78,6 +81,17 @@ class User extends Authenticatable implements JWTSubject
             'last_name' => $this->last_name,
             'role' => $this->role,
             'is_active' => $this->is_active,
+            'two_factor_enabled' => $this->hasTwoFactor(),
         ];
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
+    }
+
+    public function clearTwoFactor(): void
+    {
+        $this->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_step' => null])->save();
     }
 }

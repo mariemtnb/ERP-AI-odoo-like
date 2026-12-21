@@ -1,10 +1,14 @@
-# Production stack: single exposed port (web:8080). Everything else internal.
+# Production stack: HTTPS on ports 80/443 (Caddy, service "proxy"). Everything else internal.
+#   Set ERP_DOMAIN in .env to the server's domain name; see docs/HTTPS.md.
 #   docker compose -f docker-compose.prod.yml -p erp-prod up -d --build
 name: erp-prod
 
 services:
   db:
-    image: postgres:16-alpine
+    # Same image as dev: PostgreSQL 16 + pgvector (assistant document search).
+    # Plain postgres:16-alpine cannot load the `vector` extension, so dumps
+    # taken from dev would not restore. See docs/BACKUP-RESTORE.md.
+    image: pgvector/pgvector:pg16
     env_file: .env
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
@@ -80,12 +84,29 @@ services:
     build:
       context: .
       dockerfile: docker/frontend-prod.Dockerfile
-    ports:
-      - "8080:80"
     depends_on:
       - backend
 
+  # TLS termination: Let's Encrypt certificate for ERP_DOMAIN, renewed by Caddy.
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      ERP_DOMAIN: ${ERP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data          # certificates: keep, or Let's Encrypt rate limits bite
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
 volumes:
   pgdata_prod:
+  caddy_data:
+  caddy_config:
   erp-ai_ollama_data:
     external: true

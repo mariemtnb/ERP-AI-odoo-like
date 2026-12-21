@@ -133,6 +133,7 @@ class RfqService
                     'product_id' => $rfqLine->product_id,
                     'quantity' => $rfqLine->quantity,
                     'unit_price' => $bl->unit_price,
+                    'tax_rate' => \App\Models\Product::vatRateFor((int) $rfqLine->product_id),
                 ]);
             }
             $po->load('lines')->recomputeTotal();
