@@ -50,7 +50,12 @@ class AccountTest extends TestCase
 
     public function test_forgot_returns_dev_token_and_reset_works(): void
     {
-        $res = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'me@t.t'])->assertOk();
+        // The token is only echoed back in local dev. Set that explicitly: a
+        // Docker APP_ENV=local used to make this pass by accident, while CI
+        // (APP_ENV=testing from phpunit.xml) got no token.
+        $this->app['env'] = 'local';
+
+        $res =$this->postJson('/api/v1/auth/forgot-password', ['email' => 'me@t.t'])->assertOk();
         $token = $res->json('dev_token');
         $this->assertNotEmpty($token);
 
@@ -61,6 +66,15 @@ class AccountTest extends TestCase
         // old password no longer works, new one does
         $this->postJson('/api/v1/auth/login', ['email' => 'me@t.t', 'password' => 'Secret123'])->assertStatus(401);
         $this->postJson('/api/v1/auth/login', ['email' => 'me@t.t', 'password' => 'BrandNew123'])->assertOk();
+    }
+
+    public function test_forgot_never_returns_token_outside_local(): void
+    {
+        foreach (['production', 'testing'] as $env) {
+            $this->app['env'] = $env;
+            $this->postJson('/api/v1/auth/forgot-password', ['email' => 'me@t.t'])
+                ->assertOk()->assertJsonPath('dev_token', null);
+        }
     }
 
     public function test_forgot_does_not_reveal_unknown_email(): void
