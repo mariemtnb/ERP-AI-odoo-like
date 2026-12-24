@@ -12,19 +12,25 @@ class SaleLine extends Model
 
     use \App\Models\Concerns\HasTurnoverTaxes;
 
-    protected $fillable = ['sale_id', 'product_id', 'quantity', 'unit_price', 'discount_pct', 'tax_rate', 'suspended_rate', 'fodec_rate', 'duty_rate'];
+    protected $fillable = ['sale_id', 'product_id', 'quantity', 'unit_price', 'discount_pct', 'tax_rate', 'suspended_rate', 'fodec_rate', 'duty_rate', 'delivered_qty', 'closed_qty'];
 
-    protected $attributes = ['discount_pct' => 0, 'tax_rate' => 0, 'suspended_rate' => 0, 'fodec_rate' => 0, 'duty_rate' => 0];
+    protected $attributes = ['delivered_qty' => 0, 'closed_qty' => 0, 'discount_pct' => 0, 'tax_rate' => 0, 'suspended_rate' => 0, 'fodec_rate' => 0, 'duty_rate' => 0];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price' => Money::CAST, 'discount_pct' => 'decimal:2', 'tax_rate' => Money::CAST,
+        return ['quantity' => 'decimal:3', 'delivered_qty' => 'decimal:3', 'closed_qty' => 'decimal:3', 'unit_price' => Money::CAST, 'discount_pct' => 'decimal:2', 'tax_rate' => Money::CAST,
             'suspended_rate' => 'decimal:2', 'fodec_rate' => 'decimal:2', 'duty_rate' => 'decimal:2'];
     }
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Staged sales: quantity still to leave the stock. */
+    public function remainingToDeliver(): float
+    {
+        return max(0.0, round((float) $this->quantity - (float) $this->delivered_qty - (float) $this->closed_qty, 3));
     }
 
     /** Line total (VAT-inclusive) after any per-line discount. */
@@ -55,6 +61,8 @@ class SaleLine extends Model
             'product_sku' => $this->product?->sku,
             'product_name' => $this->product?->name,
             'quantity' => $this->quantity,
+            'delivered_qty' => $this->delivered_qty,
+            'closed_qty' => $this->closed_qty,
             'unit_price' => $this->unit_price,
             'discount_pct' => $this->discount_pct,
             'tax_rate' => $this->tax_rate,

@@ -2,8 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { listCustomers } from "@/api/subscriptions";
+import { useAuth } from "@/features/auth/AuthContext";
+import { ShipForm } from "@/features/shipping/ShipForm";
 import { useI18n } from "@/lib/i18n";
 import * as sh from "@/api/shipping";
 
@@ -15,14 +18,21 @@ const STATUS_COLOR: Record<string, string> = {
 export default function ShippingPage() {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const manager = useAuth().user!.role !== "employee";
   const [status, setStatus] = useState("");
   const listQ = useQuery({ queryKey: ["shipments", status], queryFn: () => sh.listShipments(status ? { status } : {}) });
   const [creating, setCreating] = useState(false);
   const [shipping, setShipping] = useState<sh.Shipment | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["shipments"] });
+  const [error, setError] = useState("");
+  const refresh = () => {
+    setError("");
+    for (const key of ["shipments", "deliveries", "sales", "products", "movements"]) qc.invalidateQueries({ queryKey: [key] });
+  };
+  const onError = (e: any) => setError(e?.response?.data?.detail ?? t("docs.actionFailed"));
 
-  const deliver = useMutation({ mutationFn: (id: number) => sh.deliverShipment(id), onSuccess: refresh });
-  const cancel = useMutation({ mutationFn: (id: number) => sh.cancelShipment(id), onSuccess: refresh });
+  const deliver = useMutation({ mutationFn: (id: number) => sh.deliverShipment(id), onSuccess: refresh, onError });
+  const cancel = useMutation({ mutationFn: (id: number) => sh.cancelShipment(id), onSuccess: refresh, onError });
+  const print = useMutation({ mutationFn: ({ s, doc }: { s: sh.Shipment; doc: "note" | "picking" }) => sh.printShipment(s, doc), onError });
 
   return (
     <div>
@@ -33,6 +43,7 @@ export default function ShippingPage() {
       {creating && <NewShipment onDone={() => { setCreating(false); refresh(); }} onCancel={() => setCreating(false)} />}
       {shipping && <ShipDialog shipment={shipping} onDone={() => { setShipping(null); refresh(); }} onClose={() => setShipping(null)} />}
 
+      {error && <p role="alert" style={{ color: "var(--rose-400)", fontSize: 13 }}>{error}</p>}
       <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
         {["", "pending", "shipped", "delivered", "cancelled"].map((s) => (
           <button key={s || "all"} onClick={() => setStatus(s)} style={{
@@ -52,16 +63,19 @@ export default function ShippingPage() {
           <tbody>
             {(listQ.data ?? []).map((s) => (
               <tr key={s.id} style={{ borderTop: "1px solid var(--border)" }}>
-                <Td mono>{s.number}{s.sale_number && <span style={{ color: "var(--text-muted)" }}> · {s.sale_number}</span>}</Td>
+                <Td mono>{s.number}{s.sale_number && <span style={{ color: "var(--text-muted)" }}> · {s.sale_number}</span>}
+                  {s.lines.length > 0 && <div style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "var(--font-sans, inherit)" }}>{s.lines.map((l) => `${l.product_name} × ${Number(l.quantity)}`).join(", ")}</div>}</Td>
                 <Td>{s.customer_name ?? "—"}<div style={{ fontSize: 12, color: "var(--text-muted)" }}>{s.address}</div></Td>
                 <Td>{s.carrier}</Td>
                 <Td mono>{s.tracking_number ?? "—"}</Td>
                 <Td><span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[s.status] }}>{t(`status.${s.status}`)}</span></Td>
                 <Td right>
-                  <span style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                    {s.status === "pending" && <Button size="sm" onClick={() => setShipping(s)}>{t("ship.ship")}</Button>}
-                    {s.status === "shipped" && <Button size="sm" onClick={() => deliver.mutate(s.id)}>{t("ship.markDelivered")}</Button>}
-                    {(s.status === "pending" || s.status === "shipped") && <Button size="sm" variant="ghost" onClick={() => cancel.mutate(s.id)}>{t("common.cancel")}</Button>}
+                  <span style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                    {s.status === "pending" && s.lines.length > 0 && <Button size="sm" variant="ghost" onClick={() => print.mutate({ s, doc: "picking" })}>{t("dlv.picking")}</Button>}
+                    {s.status !== "cancelled" && s.sale && <Button size="sm" variant="ghost" onClick={() => print.mutate({ s, doc: "note" })}>{t("dlv.note")}</Button>}
+                    {manager && s.status === "pending" && <Button size="sm" onClick={() => setShipping(s)}>{t("ship.ship")}</Button>}
+                    {manager && s.status === "shipped" && <Button size="sm" onClick={() => deliver.mutate(s.id)}>{t("ship.markDelivered")}</Button>}
+                    {manager && (s.status === "pending" || s.status === "shipped") && <Button size="sm" variant="ghost" onClick={() => cancel.mutate(s.id)}>{t("common.cancel")}</Button>}
                   </span>
                 </Td>
               </tr>
@@ -76,20 +90,10 @@ export default function ShippingPage() {
 
 function ShipDialog({ shipment, onDone, onClose }: { shipment: sh.Shipment; onDone: () => void; onClose: () => void }) {
   const { t } = useI18n();
-  const [tracking, setTracking] = useState("");
-  const ship = useMutation({ mutationFn: () => sh.shipShipment(shipment.id, tracking || undefined), onSuccess: onDone });
   return (
-    <div role="dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 360, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 22 }}>
-        <h3 style={{ margin: "0 0 6px", color: "var(--text-strong)" }}>{t("ship.ship")} {shipment.number}</h3>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 0 }}>{t("ship.via")} {shipment.carrier}. {t("ship.viaHint")}</p>
-        <Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder={t("ship.trackingPlaceholder")} />
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <Button variant="outline" style={{ flex: 1 }} onClick={onClose}>{t("common.cancel")}</Button>
-          <Button style={{ flex: 1 }} loading={ship.isPending} onClick={() => ship.mutate()}>{t("ship.markShipped")}</Button>
-        </div>
-      </div>
-    </div>
+    <Dialog open onClose={onClose} title={`${t("ship.ship")} ${shipment.number}`}>
+      <ShipForm shipment={shipment} onDone={onDone} onClose={onClose} />
+    </Dialog>
   );
 }
 

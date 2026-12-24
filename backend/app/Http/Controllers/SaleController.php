@@ -119,9 +119,10 @@ class SaleController extends Controller
         $data = $request->validate([
             'override_credit' => ['sometimes', 'boolean'],
             'override_reason' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'staged_delivery' => ['sometimes', 'boolean'],
         ]);
         try {
-            DocumentService::confirmSale($sale, $request->user(), (bool) ($data['override_credit'] ?? false), (string) ($data['override_reason'] ?? ''));
+            DocumentService::confirmSale($sale, $request->user(), (bool) ($data['override_credit'] ?? false), (string) ($data['override_reason'] ?? ''), (bool) ($data['staged_delivery'] ?? false));
         } catch (\App\Exceptions\CreditBlocked $e) {
             // 409 with the reasons, so the UI can offer a manager override.
             return response()->json(['detail' => $e->getMessage(), 'credit_issues' => $e->issues], 409);
@@ -135,6 +136,30 @@ class SaleController extends Controller
     public function cancel(Request $request, Sale $sale)
     {
         return $this->transition($sale, fn ($s) => DocumentService::cancelSale($s, $request->user()));
+    }
+
+    /** Shipments of a sale, and what no shipment carries yet. */
+    public function deliveries(Sale $sale)
+    {
+        $sale->load(self::WITH);
+
+        return response()->json([
+            'delivery_status' => $sale->deliveryStatus(),
+            'unplanned' => (object) ($sale->staged_delivery ? \App\Services\ShippingService::unplanned($sale) : []),
+            'shipments' => \App\Models\Shipment::with(ShipmentController::WITH)->where('sale_id', $sale->id)->orderBy('id')->get()
+                ->map(fn ($s) => $s->toApi())->all(),
+        ]);
+    }
+
+    /** Credit the customer for what will never be delivered. */
+    public function closeRemainder(Request $request, Sale $sale)
+    {
+        $data = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:255']]);
+
+        return $this->transition($sale, function ($s) use ($request, $data) {
+            \App\Services\ShippingService::closeRemainder($s, $request->user(), (string) ($data['reason'] ?? ''));
+            $s->refresh();
+        });
     }
 
     /** POST: generate (idempotent). GET: download the PDF. */

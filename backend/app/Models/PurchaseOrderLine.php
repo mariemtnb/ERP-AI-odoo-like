@@ -10,13 +10,13 @@ class PurchaseOrderLine extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['purchase_order_id', 'product_id', 'quantity', 'received_qty', 'unit_price', 'tax_rate'];
+    protected $fillable = ['purchase_order_id', 'product_id', 'quantity', 'received_qty', 'closed_qty', 'unit_price', 'tax_rate'];
 
-    protected $attributes = ['received_qty' => 0, 'tax_rate' => 0];
+    protected $attributes = ['received_qty' => 0, 'closed_qty' => 0, 'tax_rate' => 0];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'received_qty' => 'decimal:3', 'unit_price' => Money::CAST, 'tax_rate' => Money::CAST];
+        return ['quantity' => 'decimal:3', 'received_qty' => 'decimal:3', 'closed_qty' => 'decimal:3', 'unit_price' => Money::CAST, 'tax_rate' => Money::CAST];
     }
 
     public function product(): BelongsTo
@@ -24,15 +24,16 @@ class PurchaseOrderLine extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** What was ordered, less what was closed because it will never arrive. */
     public function subtotal(): float
     {
-        return round($this->quantity * $this->unit_price, Money::SCALE);
+        return round(((float) $this->quantity - (float) $this->closed_qty) * (float) $this->unit_price, Money::SCALE);
     }
 
     /** Quantity still to arrive. */
     public function remaining(): float
     {
-        return max(0.0, round((float) $this->quantity - (float) $this->received_qty, 3));
+        return max(0.0, round((float) $this->quantity - (float) $this->received_qty - (float) $this->closed_qty, 3));
     }
 
     /** VAT within this line, at its own rate (prices are inclusive). */
@@ -52,6 +53,7 @@ class PurchaseOrderLine extends Model
             'product_name' => $this->product?->name,
             'quantity' => $this->quantity,
             'received_qty' => $this->received_qty,
+            'closed_qty' => $this->closed_qty,
             'remaining' => number_format($this->remaining(), 3, '.', ''),
             'unit_price' => $this->unit_price,
             'tax_rate' => $this->tax_rate,

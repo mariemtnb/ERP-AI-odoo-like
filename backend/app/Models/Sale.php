@@ -19,15 +19,15 @@ class Sale extends Model
 
     protected $fillable = [
         'number', 'portal_token', 'customer_id', 'status', 'sale_date',
-        'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason',
+        'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason', 'staged_delivery',
     ];
 
     protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0,
-        'vat_regime' => 'normal', 'vat_document_number' => '', 'suspended_vat' => 0];
+        'vat_regime' => 'normal', 'vat_document_number' => '', 'suspended_vat' => 0, 'staged_delivery' => false];
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'emailed_at' => 'datetime'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'staged_delivery' => 'boolean', 'emailed_at' => 'datetime'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */
@@ -77,6 +77,19 @@ class Sale extends Model
         $this->save();
     }
 
+    /** Staged sales only: pending, partial or complete. Null when everything left at confirmation. */
+    public function deliveryStatus(): ?string
+    {
+        if (! $this->staged_delivery || $this->status !== self::STATUS_CONFIRMED) {
+            return null;
+        }
+        if ($this->lines->every(fn ($l) => $l->remainingToDeliver() <= 0.0005)) {
+            return 'complete';
+        }
+
+        return $this->lines->contains(fn ($l) => (float) $l->delivered_qty > 0) ? 'partial' : 'pending';
+    }
+
     public function toApi(): array
     {
         return [
@@ -96,6 +109,8 @@ class Sale extends Model
             'vat_regime' => $this->vat_regime,
             'vat_document_number' => $this->vat_document_number,
             'suspended_vat' => $this->suspended_vat,
+            'staged_delivery' => $this->staged_delivery,
+            'delivery_status' => $this->deliveryStatus(),
             'portal_token' => $this->portal_token,
             'emailed_at' => $this->emailed_at?->toISOString(),
             'created_by_email' => $this->creator?->email,

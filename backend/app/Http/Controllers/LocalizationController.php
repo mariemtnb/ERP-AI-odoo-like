@@ -244,7 +244,7 @@ class LocalizationController extends Controller
             'withholding_payable' => '4322',
             'withholding_receivable' => '4341',
             'bank_fees' => '627',
-            'suspense' => '471',
+            'suspense' => '461',
         ];
 
         $default = [

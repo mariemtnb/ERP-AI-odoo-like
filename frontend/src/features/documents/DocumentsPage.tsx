@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
+import { DeliveryPanel } from "@/features/documents/DeliveryPanel";
 import { useI18n } from "@/lib/i18n";
 import type { BusinessDoc } from "@/types";
 
@@ -81,6 +82,8 @@ export default function DocumentsPage({
   const [creditIssues, setCreditIssues] = useState<{ code: string; message: string }[] | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [portalLink, setPortalLink] = useState("");
+  const [staged, setStaged] = useState(false); // sales: deliver in several parts
+  const [closingRest, setClosingRest] = useState(false); // purchases: drop what will never arrive
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -149,7 +152,7 @@ export default function DocumentsPage({
   });
 
   const actionMutation = useMutation({
-    mutationFn: ({ id, name, body }: { id: number; name: "confirm" | "receive" | "cancel" | "approve" | "reject"; body?: Record<string, unknown> }) =>
+    mutationFn: ({ id, name, body }: { id: number; name: "confirm" | "receive" | "cancel" | "approve" | "reject" | "close"; body?: Record<string, unknown> }) =>
       client.action(id, name, body),
     onSuccess: (doc) => {
       invalidate();
@@ -157,6 +160,8 @@ export default function DocumentsPage({
       setActionError("");
       setCreditIssues(null);
       setOverrideReason("");
+      setStaged(false);
+      setClosingRest(false);
     },
     onError: (err: any) => {
       const issues = err?.response?.data?.credit_issues;
@@ -272,7 +277,7 @@ export default function DocumentsPage({
               <tr
                 key={d.id}
                 className="cursor-pointer hover:bg-white/[0.03]"
-                onClick={() => { setActionError(""); setCreditIssues(null); setPortalLink(""); setViewDoc(d); }}
+                onClick={() => { setActionError(""); setCreditIssues(null); setPortalLink(""); setStaged(false); setClosingRest(false); setViewDoc(d); }}
               >
                 <Td className="font-mono text-xs">{d.number}</Td>
                 <Td>{isPurchase ? d.supplier_name : d.customer_name}</Td>
@@ -281,6 +286,9 @@ export default function DocumentsPage({
                 </Td>
                 <Td>
                   <Badge tone={statusTone[d.status]}>{statusLabel(d.status)}</Badge>
+                  {(d.delivery_status === "pending" || d.delivery_status === "partial") && (
+                    <> <Badge tone="amber">{t(`dlv.status.${d.delivery_status}`)}</Badge></>
+                  )}
                 </Td>
                 <Td className="text-right">{Number(d.total_amount).toFixed(3)}</Td>
                 <Td className="text-xs text-text-2">{d.created_by_email}</Td>
@@ -449,11 +457,33 @@ export default function DocumentsPage({
                     <input value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} placeholder={t("cc.overrideReason")}
                       className="min-w-[16rem] flex-1 rounded border border-border bg-surface px-2 py-1" aria-label={t("cc.overrideReason")} />
                     <Button size="sm" disabled={!overrideReason.trim() || actionMutation.isPending}
-                      onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "confirm", body: { override_credit: true, override_reason: overrideReason } })}>
+                      onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "confirm", body: { override_credit: true, override_reason: overrideReason, staged_delivery: staged } })}>
                       {t("cc.override")}
                     </Button>
                   </div>
                 ) : <p className="text-text-3">{t("cc.askManager")}</p>}
+              </div>
+            )}
+            {!isPurchase && viewDoc.staged_delivery && viewDoc.status === "confirmed" && (
+              <DeliveryPanel key={viewDoc.id} sale={viewDoc} onChange={async (doc) => {
+                invalidate();
+                setViewDoc(doc ?? (await client.get(viewDoc.id)));
+              }} />
+            )}
+            {!isPurchase && viewDoc.status === "draft" && (
+              <label className="flex items-center gap-2 text-sm text-text-2">
+                <input type="checkbox" checked={staged} onChange={(e) => setStaged(e.target.checked)} />
+                {t("dlv.staged")}
+              </label>
+            )}
+            {closingRest && isPurchase && viewDoc.status === "partial" && (
+              <div className="space-y-2 rounded-lg border border-[color:var(--border)] p-3 text-sm">
+                <p>{t("docs.closeRestHint")}</p>
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setClosingRest(false)}>{t("common.cancel")}</Button>
+                  <Button size="sm" variant="destructive" disabled={actionMutation.isPending}
+                    onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "close" })}>{t("docs.closeRest")}</Button>
+                </div>
               </div>
             )}
             {portalLink && (
@@ -489,7 +519,7 @@ export default function DocumentsPage({
                 )}
                 {viewDoc.status === "draft" && (
                   <Button
-                    onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "confirm" })}
+                    onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "confirm", body: staged ? { staged_delivery: true } : undefined })}
                     disabled={actionMutation.isPending}
                   >
                     {t("docs.confirm")}
@@ -526,6 +556,9 @@ export default function DocumentsPage({
                   >
                     {t("docs.receive")}
                   </Button>
+                )}
+                {isPurchase && viewDoc.status === "partial" && !closingRest && (
+                  <Button variant="outline" onClick={() => { setActionError(""); setClosingRest(true); }}>{t("docs.closeRest")}</Button>
                 )}
                 {(viewDoc.status === "draft" || viewDoc.status === "confirmed") && (
                   <Button

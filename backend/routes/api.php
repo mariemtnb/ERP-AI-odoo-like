@@ -137,6 +137,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('purchases/{purchase}', [PurchaseOrderController::class, 'destroy']);
             Route::post('purchases/{purchase}/confirm', [PurchaseOrderController::class, 'confirm']);
             Route::post('purchases/{purchase}/receive', [PurchaseOrderController::class, 'receive']);
+            Route::post('purchases/{purchase}/close', [PurchaseOrderController::class, 'close']);
             Route::post('purchases/{purchase}/cancel', [PurchaseOrderController::class, 'cancel']);
         });
         // Hierarchical approval of large orders: admin only.
@@ -183,6 +184,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('sales/{sale}', [SaleController::class, 'destroy']);
         Route::post('sales/{sale}/confirm', [SaleController::class, 'confirm']);
         Route::post('sales/{sale}/cancel', [SaleController::class, 'cancel']);
+        Route::get('sales/{sale}/deliveries', [SaleController::class, 'deliveries']);
+        Route::post('sales/{sale}/close-remainder', [SaleController::class, 'closeRemainder'])->middleware('role:admin,manager');
         Route::match(['get', 'post'], 'sales/{sale}/invoice', [SaleController::class, 'invoice']);
         Route::post('sales/{sale}/email', [SaleController::class, 'email'])->middleware('throttle:20,1');
 
@@ -274,6 +277,8 @@ Route::prefix('v1')->group(function () {
         // --- shipping / delivery orders: everyone reads & creates; managers/admins move ---
         Route::get('shipments', [\App\Http\Controllers\ShipmentController::class, 'index']);
         Route::get('shipments/{shipment}', [\App\Http\Controllers\ShipmentController::class, 'show']);
+        Route::get('shipments/{shipment}/note', [\App\Http\Controllers\ShipmentController::class, 'note']);
+        Route::get('shipments/{shipment}/picking', [\App\Http\Controllers\ShipmentController::class, 'picking']);
         Route::post('shipments', [\App\Http\Controllers\ShipmentController::class, 'store']);
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('shipments/{shipment}/ship', [\App\Http\Controllers\ShipmentController::class, 'ship']);
@@ -627,6 +632,29 @@ Route::prefix('v1')->group(function () {
             Route::post('loans/{loan}/activate', [\App\Http\Controllers\LoanController::class, 'activate']);
             Route::post('loan-installments/{installment}/pay', [\App\Http\Controllers\LoanController::class, 'pay']);
             Route::post('instruments/{instrument}/discount', [\App\Http\Controllers\LoanController::class, 'discount']);
+        });
+
+        // --- budgets, charges et produits constatés d'avance ---
+        Route::middleware('role:admin,manager')->group(function () {
+            $bg = \App\Http\Controllers\BudgetController::class;
+            Route::get('budgets', [$bg, 'index']);
+            Route::post('budgets', [$bg, 'store']);
+            Route::get('budgets/{budget}', [$bg, 'show']);
+            Route::put('budgets/{budget}', [$bg, 'update']);
+            Route::delete('budgets/{budget}', [$bg, 'destroy']);
+            Route::get('budgets/{budget}/previous-year', [$bg, 'previousYear']);
+            Route::post('budgets/{budget}/approve', [$bg, 'approve'])->middleware('role:admin');
+            Route::post('budgets/{budget}/reopen', [$bg, 'reopen'])->middleware('role:admin');
+
+            $df = \App\Http\Controllers\DeferralController::class;
+            Route::get('deferrals', [$df, 'index']);
+            Route::post('deferrals', [$df, 'store']);
+            Route::post('deferrals/preview', [$df, 'preview']);
+            Route::post('deferrals/post-due', [$df, 'postDue']);
+            Route::post('deferrals/{deferral}/stop', [$df, 'stop']);
+            Route::get('delivery-cutoffs/preview', [$df, 'cutoffPreview']);
+            Route::post('delivery-cutoffs', [$df, 'cutoffStore']);
+            Route::post('delivery-cutoffs/{cutoff}/cancel', [$df, 'cutoffCancel']);
         });
 
         // --- El Fatoora (facturation électronique TTN) ---

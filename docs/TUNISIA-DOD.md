@@ -268,8 +268,10 @@ Since 1 July 2026 cafés, restaurants and similar need a register approved throu
 - Not done, needs the user's publisher account on homologation.nacef.tn: S-MDF client, signature, QR code, sending. Approval itself is an official process. Until then the tickets say « ticket non fiscal ».
 
 ## 21. Odoo features (optional, for later)
-- [ ] Inventory: partial deliveries with backorders, picking and delivery orders, barcodes, multi-step routes.
-- [ ] Accounting: budgets, deferred income and expenses, early loan repayment, multi-company consolidation.
+- [x] Inventory: partial deliveries with backorders, picking lists and delivery notes. A sale can be confirmed "in several parts": stock and cost move with each shipment, the remainder stays on backorder or is closed with a credit note. A partly received purchase can be closed too.
+- [ ] Inventory: barcodes, multi-step routes.
+- [x] Accounting: budgets by account and month against the ledger (approval, alert when an expense goes over), prepaid expenses (471) and deferred income (472) spread by month and posted daily by the scheduler, sales invoiced but not delivered taken out of the income at a closing date.
+- [ ] Accounting: early loan repayment, multi-company consolidation.
 - [ ] Sales: online signing and acceptance of quotes.
 - [ ] Apps not present: recruitment, appraisals, fleet, planning, quality, maintenance, field service, rental, website and e-commerce, e-signature, surveys, events.
 

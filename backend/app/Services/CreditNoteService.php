@@ -22,6 +22,8 @@ class CreditNoteService
 {
     /**
      * Quantity still returnable per sale line: sold minus already credited.
+     * On a staged sale only delivered goods can come back; the closed part is
+     * counted because its own credit note is among those subtracted below.
      *
      * @return array<int,float> product_id => remaining quantity
      */
@@ -29,7 +31,9 @@ class CreditNoteService
     {
         $sold = [];
         foreach ($sale->lines as $line) {
-            $sold[$line->product_id] = ($sold[$line->product_id] ?? 0) + (float) $line->quantity;
+            $sold[$line->product_id] = ($sold[$line->product_id] ?? 0) + ($sale->staged_delivery
+                ? (float) $line->delivered_qty + (float) $line->closed_qty
+                : (float) $line->quantity);
         }
 
         $credited = CreditNoteLine::whereIn(

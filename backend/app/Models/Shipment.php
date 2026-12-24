@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Shipment extends Model
 {
@@ -18,6 +19,7 @@ class Shipment extends Model
     protected $fillable = [
         'number', 'sale_id', 'customer_id', 'carrier', 'tracking_number',
         'address', 'status', 'shipped_at', 'delivered_at', 'created_by',
+        'warehouse_id', 'backorder_of_id',
     ];
 
     protected $attributes = ['status' => self::STATUS_PENDING, 'address' => ''];
@@ -30,6 +32,26 @@ class Shipment extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(ShipmentLine::class)->orderBy('id');
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function backorderOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'backorder_of_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function customer(): BelongsTo
@@ -52,6 +74,10 @@ class Shipment extends Model
             'status' => $this->status,
             'shipped_at' => $this->shipped_at?->toISOString(),
             'delivered_at' => $this->delivered_at?->toISOString(),
+            'warehouse' => $this->warehouse_id,
+            'warehouse_name' => $this->warehouse?->name,
+            'backorder_of' => $this->backorderOf?->number,
+            'lines' => $this->lines->map(fn ($l) => $l->toApi())->values()->all(),
         ];
     }
 }

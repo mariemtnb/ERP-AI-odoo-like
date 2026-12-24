@@ -44,6 +44,8 @@ class NotificationScanner
             'cheque_followups' => self::chequeFollowups(),
             'loan_installments' => self::loanInstallmentsDue(),
             'einvoices_rejected' => self::einvoicesRejected(),
+            'budgets_exceeded' => self::budgetsExceeded(),
+            'undelivered_at_year_end' => self::undeliveredAtYearEnd(),
             'instruments_due' => self::instrumentsDueSoon(),
             'instruments_bounced' => self::instrumentsBounced(),
             'installments_overdue' => self::installmentsOverdue(),
@@ -163,6 +165,60 @@ class NotificationScanner
                 'body' => "{$i->loan->number} n° {$i->sequence} — {$i->total} TND.",
                 'link' => '/loans', 'subject_type' => 'loan', 'subject_id' => $i->loan_id,
                 'dedupe_key' => 'loan_installment:'.$i->id.':'.($late ? 'late' : 'due'),
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** Expense accounts that have used up the whole amount of an approved budget. */
+    private static function budgetsExceeded(): int
+    {
+        $created = 0;
+        $today = now('Africa/Tunis')->toDateString();
+        $budgets = \App\Models\Budget::where('status', \App\Models\Budget::APPROVED)
+            ->whereDate('starts_on', '<=', $today)->whereDate('ends_on', '>=', $today)->get();
+        foreach ($budgets as $b) {
+            foreach (BudgetService::report($b)['rows'] as $r) {
+                if ($r['type'] !== 'expense' || $r['budget'] <= 0 || $r['actual'] <= $r['budget']) {
+                    continue;
+                }
+                $created += NotificationService::notifyRoles(self::MANAGERS, [
+                    'type' => 'budget.exceeded', 'category' => 'treasury', 'severity' => Notification::WARNING,
+                    'title' => "Budget dépassé : {$r['code']} {$r['name']}",
+                    'body' => "{$b->name} — dépensé {$r['actual']} TND pour {$r['budget']} TND prévus.",
+                    'link' => '/budgets', 'subject_type' => 'budget', 'subject_id' => $b->id,
+                    'dedupe_key' => "budget:{$b->id}:{$r['code']}",
+                ]);
+            }
+        }
+
+        return $created;
+    }
+
+    /** A finished year still open, whose income includes goods not delivered at its last day. */
+    private static function undeliveredAtYearEnd(): int
+    {
+        $created = 0;
+        $today = now('Africa/Tunis');
+        $years = \App\Models\FiscalYear::where('status', \App\Models\FiscalYear::OPEN)
+            ->whereDate('ends_on', '<', $today->toDateString())
+            ->whereDate('ends_on', '>=', $today->copy()->subMonths(6)->toDateString())->get();
+        foreach ($years as $y) {
+            $end = $y->ends_on->toDateString();
+            if (\App\Models\DeliveryCutoff::whereDate('cutoff_date', $end)->where('status', 'posted')->exists()) {
+                continue;
+            }
+            $total = DeliveryCutoffService::preview($end)['total'];
+            if ($total <= 0) {
+                continue;
+            }
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'year_end.undelivered', 'category' => 'treasury', 'severity' => Notification::WARNING,
+                'title' => "Exercice {$y->name} : ventes facturées non livrées",
+                'body' => "{$total} TND HT restaient à livrer au {$end}. À constater d'avance avant de clôturer.",
+                'link' => '/deferrals', 'subject_type' => 'fiscal_year', 'subject_id' => $y->id,
+                'dedupe_key' => "undelivered:{$y->id}",
             ]);
         }
 

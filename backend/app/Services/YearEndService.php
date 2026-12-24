@@ -51,6 +51,11 @@ class YearEndService
         }
 
         return DB::transaction(function () use ($fy, $user) {
+            // The year must carry its own share of the expenses and income spread over several months.
+            $due = DeferralService::postDue($fy->ends_on->toDateString(), $user);
+            if ($due['errors']) {
+                throw new InvalidTransition('Spread expenses or income could not be posted: '.implode(' ', $due['errors']));
+            }
             $rows = self::results($fy);
             $entry = null;
             if ($rows) {

@@ -42,7 +42,9 @@ class VatService
             ->whereIn('status', [PurchaseOrder::STATUS_RECEIVED, PurchaseOrder::STATUS_PARTIAL])
             ->whereBetween(DB::raw('COALESCE(received_date, order_date)'), [$from, $to])
             ->whereNotIn('id', VendorBill::whereNotNull('purchase_order_id')->select('purchase_order_id'))
-            ->get());
+            ->get()
+            // Only what arrived, not what was ordered (in memory, never saved).
+            ->each(fn ($po) => $po->lines->each(fn ($l) => $l->forceFill(['quantity' => $l->received_qty, 'closed_qty' => 0]))));
 
         // Sales outside the normal TVA (rate 0 on their lines): suspension and exemption.
         $special = Sale::with('lines')->where('status', Sale::STATUS_CONFIRMED)->whereIn('vat_regime', ['suspension', 'exempt'])

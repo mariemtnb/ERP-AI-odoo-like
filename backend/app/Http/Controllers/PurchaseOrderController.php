@@ -169,6 +169,15 @@ class PurchaseOrderController extends Controller
         );
     }
 
+    /** Close what will never arrive. */
+    public function close(PurchaseOrder $purchase)
+    {
+        return $this->transition($purchase, function ($po) {
+            DocumentService::closePurchase($po);
+            $po->refresh();
+        });
+    }
+
     public function cancel(PurchaseOrder $purchase)
     {
         return $this->transition($purchase, fn ($po) => DocumentService::cancelPurchase($po));

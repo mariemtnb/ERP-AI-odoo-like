@@ -26,15 +26,25 @@ export function documentsApi(kind: "purchases" | "sales") {
       const { data } = await api.get<Paginated<BusinessDoc>>(`/${kind}/`, { params });
       return data;
     },
+    async get(id: number) {
+      const { data } = await api.get<BusinessDoc>(`/${kind}/${id}/`);
+      return data;
+    },
     async create(payload: Record<string, unknown>) {
       const { data } = await api.post<BusinessDoc>(`/${kind}/`, payload);
       return data;
     },
-    async action(id: number, name: "confirm" | "receive" | "cancel" | "approve" | "reject", body: Record<string, unknown> = {}) {
+    async action(id: number, name: "confirm" | "receive" | "cancel" | "approve" | "reject" | "close", body: Record<string, unknown> = {}) {
       const { data } = await api.post<BusinessDoc>(`/${kind}/${id}/${name}/`, body);
       return data;
     },
   };
+}
+
+/** Credit the customer for what will never be delivered. */
+export async function closeSaleRemainder(id: number) {
+  const { data } = await api.post<BusinessDoc>(`/sales/${id}/close-remainder/`);
+  return data;
 }
 
 /** Receive specific quantities of a purchase order (partial receipt). */

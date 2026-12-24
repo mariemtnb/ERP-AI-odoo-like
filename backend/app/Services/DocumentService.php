@@ -186,6 +186,25 @@ class DocumentService
         });
     }
 
+    /** Stop waiting for the rest of a partly received order. */
+    public static function closePurchase(PurchaseOrder $po): PurchaseOrder
+    {
+        return DB::transaction(function () use ($po) {
+            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id)->load('lines');
+            if ($po->status !== PurchaseOrder::STATUS_PARTIAL) {
+                throw new InvalidTransition("Only partially received orders can be closed (status: {$po->status}).");
+            }
+            foreach ($po->lines as $line) {
+                $line->update(['closed_qty' => round((float) $line->closed_qty + $line->remaining(), 3)]);
+            }
+            $po->status = PurchaseOrder::STATUS_RECEIVED;
+            $po->received_date = now()->toDateString();
+            $po->recomputeTotal();
+
+            return $po;
+        });
+    }
+
     public static function cancelPurchase(PurchaseOrder $po): PurchaseOrder
     {
         $cancellable = [
@@ -203,7 +222,7 @@ class DocumentService
 
     // ---------- sales ----------
 
-    public static function confirmSale(Sale $sale, User $user, bool $overrideCredit = false, string $overrideReason = ''): Sale
+    public static function confirmSale(Sale $sale, User $user, bool $overrideCredit = false, string $overrideReason = '', bool $staged = false): Sale
     {
         if ($sale->status !== Sale::STATUS_DRAFT) {
             throw new InvalidTransition("Only draft sales can be confirmed (status: {$sale->status}).");
@@ -215,8 +234,10 @@ class DocumentService
         // Credit control: limit, hold, arrears, doubtful customer.
         CustomerCreditService::assertCanSell($sale->load('lines', 'customer'), $user, $overrideCredit, $overrideReason);
 
-        return DB::transaction(function () use ($sale, $user) {
-            foreach ($sale->lines as $line) {
+        return DB::transaction(function () use ($sale, $user, $staged) {
+            // Staged delivery: the goods stay in stock until their shipment leaves.
+            $sale->staged_delivery = $staged;
+            foreach ($staged ? [] : $sale->lines as $line) {
                 StockService::recordMovement(
                     productId: $line->product_id,
                     movementType: StockMovement::TYPE_OUT,
@@ -253,7 +274,16 @@ class DocumentService
         }
 
         return DB::transaction(function () use ($sale, $user) {
-            if ($sale->status === Sale::STATUS_CONFIRMED) {
+            if ($sale->staged_delivery) {
+                // Locked, so no shipment leaves while the sale is being cancelled.
+                Sale::lockForUpdate()->find($sale->id);
+                if ($sale->lines()->where(fn ($q) => $q->where('delivered_qty', '>', 0)->orWhere('closed_qty', '>', 0))->exists()) {
+                    throw new InvalidTransition('Goods already left for this sale: cancel its shipments first, or record a return if they were delivered.');
+                }
+                \App\Models\Shipment::where('sale_id', $sale->id)->where('status', \App\Models\Shipment::STATUS_PENDING)->get()
+                    ->each(fn ($s) => $s->update(['status' => \App\Models\Shipment::STATUS_CANCELLED]));
+            }
+            if ($sale->status === Sale::STATUS_CONFIRMED && ! $sale->staged_delivery) {
                 foreach ($sale->lines as $line) {
                     StockService::recordMovement(
                         productId: $line->product_id,

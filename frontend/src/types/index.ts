@@ -93,6 +93,10 @@ export interface DocLine {
   product_name?: string;
   quantity: string;
   received_qty?: string;
+  /** Sales delivered in several parts. */
+  delivered_qty?: string;
+  /** Will never be delivered or received. */
+  closed_qty?: string;
   remaining?: string;
   unit_price: string;
   subtotal?: string;
@@ -115,6 +119,8 @@ export interface BusinessDoc {
   customer?: number;
   customer_name?: string;
   sale_date?: string;
+  staged_delivery?: boolean;
+  delivery_status?: "pending" | "partial" | "complete" | null;
   approved_by_email?: string | null;
 }
 

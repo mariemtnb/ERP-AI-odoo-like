@@ -23,6 +23,13 @@ Artisan::command('inspire', function () {
     ->withoutOverlapping()
     ->onOneServer();
 
+// Monthly shares of prepaid expenses and deferred income (catches up missed days).
+\Illuminate\Support\Facades\Schedule::command('deferrals:post')
+    ->timezone('Africa/Tunis')
+    ->dailyAt('00:15')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Closing report of the cash register for days that are over (catches up missed days).
 \Illuminate\Support\Facades\Schedule::command('pos:close-days')
     ->timezone('Africa/Tunis')

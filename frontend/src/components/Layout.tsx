@@ -92,6 +92,8 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/accounting", label: "nav.accounting", icon: BookOpen, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/statements", label: "nav.statements", icon: Scale, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/year-end", label: "nav.yearEnd", icon: FileArchive, roles: ["admin", "manager"], feature: "accounting" },
+      { to: "/budgets", label: "nav.budgets", icon: Scale, roles: ["admin", "manager"], feature: "accounting" },
+      { to: "/deferrals", label: "nav.deferrals", icon: CalendarClock, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/assets", label: "nav.assets", icon: Building2, roles: ["admin", "manager"], feature: "assets" },
     ],
   },

@@ -152,7 +152,8 @@ class AccountingService
         $revenue = round($total - $stamp - $vat - $fodec - $duty, Money::SCALE);
 
         $cogs = 0.0;
-        foreach ($sale->lines as $line) {
+        // A staged sale posts its cost shipment by shipment: see postShipmentCost().
+        foreach ($sale->staged_delivery ? [] : $sale->lines as $line) {
             // Value the goods sold at the moving-average cost, not a frozen
             // standard price, so Inventory relieves what the stock really cost.
             $cogs += (float) $line->quantity * ($line->product
@@ -183,6 +184,28 @@ class AccountingService
             referenceType: 'sale',
             referenceId: $sale->id,
             date: $sale->sale_date?->toDateString(),
+            journalCode: Journal::SALES,
+        );
+    }
+
+    /** Goods of a staged sale leaving: Dr COGS / Cr Inventory. A negative cost is their return. */
+    public static function postShipmentCost(\App\Models\Shipment $shipment, Sale $sale, float $cost, User $user): ?JournalEntry
+    {
+        if (abs($cost) < 0.0005) {
+            return null;
+        }
+        [$debit, $credit] = $cost > 0 ? ['cogs', 'inventory'] : ['inventory', 'cogs'];
+        $label = "COGS {$shipment->number} ({$sale->number})";
+
+        return self::post(
+            lines: [
+                ['account' => AccountMap::code($debit), 'debit' => abs($cost), 'label' => $label],
+                ['account' => AccountMap::code($credit), 'credit' => abs($cost), 'label' => $label],
+            ],
+            user: $user,
+            memo: ($cost > 0 ? 'Delivery ' : 'Cancellation of delivery ')."{$shipment->number} for {$sale->number}",
+            referenceType: 'shipment',
+            referenceId: $shipment->id,
             journalCode: Journal::SALES,
         );
     }

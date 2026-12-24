@@ -15,7 +15,7 @@ class CreditNote extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'number', 'sale_id', 'customer_id', 'reason', 'total_amount', 'restocked', 'created_by',
+        'number', 'sale_id', 'customer_id', 'reason', 'total_amount', 'restocked', 'undelivered', 'created_by',
     ];
 
     protected function casts(): array
@@ -23,6 +23,7 @@ class CreditNote extends Model
         return [
             'total_amount' => Money::CAST,
             'restocked' => 'boolean',
+            'undelivered' => 'boolean',
             'created_at' => 'datetime',
         ];
     }

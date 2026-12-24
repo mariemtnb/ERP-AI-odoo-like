@@ -69,7 +69,7 @@ export async function getReport(
   return data;
 }
 
-async function downloadBlob(url: string, params: Record<string, string>, filename: string) {
+export async function downloadBlob(url: string, params: Record<string, string>, filename: string) {
   const { data } = await api.get(url, { params, responseType: "blob" });
   const href = URL.createObjectURL(data);
   const a = document.createElement("a");

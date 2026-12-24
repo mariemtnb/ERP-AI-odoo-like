@@ -59,6 +59,8 @@ import CorporateTaxPage from "@/features/corporatetax/CorporateTaxPage";
 import PayrollDeclarationsPage from "@/features/payrolldecl/PayrollDeclarationsPage";
 import CollectionsPage from "@/features/collections/CollectionsPage";
 import LoansPage from "@/features/loans/LoansPage";
+import BudgetsPage from "@/features/budgets/BudgetsPage";
+import DeferralsPage from "@/features/deferrals/DeferralsPage";
 import StatementsPage from "@/features/statements/StatementsPage";
 import YearEndPage from "@/features/statements/YearEndPage";
 import EInvoicesPage from "@/features/einvoices/EInvoicesPage";
@@ -115,6 +117,8 @@ export default function App() {
                   <Route path="payroll-declarations" element={<PayrollDeclarationsPage />} />
                   <Route path="collections" element={<CollectionsPage />} />
                   <Route path="loans" element={<LoansPage />} />
+                  <Route path="budgets" element={<BudgetsPage />} />
+                  <Route path="deferrals" element={<DeferralsPage />} />
                   <Route path="statements" element={<StatementsPage />} />
                   <Route path="year-end" element={<YearEndPage />} />
                   <Route path="einvoices" element={<EInvoicesPage />} />
