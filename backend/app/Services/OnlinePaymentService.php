@@ -23,9 +23,32 @@ class OnlinePaymentService
         return $sale->onlinePayments()->where('status', OnlinePayment::PAID)->exists();
     }
 
+    /**
+     * The sandbox gateway marks a payment paid without any money moving, so it
+     * must never face real customers: in production a real provider is required.
+     */
+    public static function available(): bool
+    {
+        return PaymentGateways::current()->key() !== 'mock' || ! app()->isProduction();
+    }
+
+    /** May this document be paid now? A quote is paid once accepted. */
+    public static function canPay(Sale $sale): bool
+    {
+        return self::available() && (float) $sale->total_amount > 0 && ! self::isPaid($sale)
+            && ($sale->status === Sale::STATUS_CONFIRMED
+                || ($sale->status === Sale::STATUS_DRAFT && $sale->quoteResponse?->decision === \App\Models\QuoteResponse::ACCEPTED));
+    }
+
     /** Begin a payment; returns [payment, checkoutUrl]. */
     public static function initiate(Sale $sale): array
     {
+        if (! self::available()) {
+            throw new InvalidTransition('Online payment is not set up.');
+        }
+        if ($sale->status === Sale::STATUS_CANCELLED) {
+            throw new InvalidTransition('This document is cancelled.');
+        }
         if ((float) $sale->total_amount <= 0) {
             throw new InvalidTransition('There is nothing to pay on this document.');
         }
@@ -57,6 +80,9 @@ class OnlinePaymentService
             return $payment;
         }
 
+        if (! $gateway && ! self::available()) {
+            throw new InvalidTransition('Online payment is not set up.');
+        }
         $gateway ??= PaymentGateways::current();
         if (! $gateway->verify($payment)) {
             throw new InvalidTransition('The payment could not be verified with the provider.');

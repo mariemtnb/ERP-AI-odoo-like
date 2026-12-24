@@ -3,9 +3,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   BarChart3, BookOpen, Boxes, ClipboardCheck, FileArchive, FileCheck2, Building2, CalendarClock, ClipboardList, Coffee, Coins, Contact, Factory, FileText, FolderKanban, Landmark,
-  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
+  LayoutDashboard, LifeBuoy, ListChecks, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
   FileSpreadsheet, Gavel, Percent, ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, Ship, ShoppingBag,
-  ShoppingCart, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet,
+  ShoppingCart, ScanLine, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet,
 } from "lucide-react";
 import { useTheme, THEME_ORDER } from "@/lib/theme";
 import { useSession } from "@/lib/session";
@@ -47,6 +47,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/products", label: "nav.products", icon: Package, feature: "inventory" },
       { to: "/inventory", label: "nav.inventory", icon: Boxes, feature: "inventory" },
+      { to: "/stock-tasks", label: "nav.stockTasks", icon: ListChecks, feature: "inventory" },
       { to: "/lots", label: "nav.lots", icon: CalendarClock, roles: ["admin", "manager"], feature: "lots" },
       { to: "/stock-counts", label: "nav.stockCounts", icon: ClipboardCheck, roles: ["admin", "manager"], feature: "inventory" },
       { to: "/manufacturing", label: "nav.manufacturing", icon: Factory, roles: ["admin", "manager"], feature: "manufacturing" },
@@ -88,6 +89,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "section.finance",
     items: [
+      { to: "/scan", label: "nav.scan", icon: ScanLine, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/owner", label: "nav.profit", icon: TrendingUp, roles: ["admin", "manager"] },
       { to: "/accounting", label: "nav.accounting", icon: BookOpen, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/statements", label: "nav.statements", icon: Scale, roles: ["admin", "manager"], feature: "accounting" },

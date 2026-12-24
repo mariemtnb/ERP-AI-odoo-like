@@ -41,6 +41,23 @@ export function documentsApi(kind: "purchases" | "sales") {
   };
 }
 
+/** The customer's link; for a quote, sets how long it can be signed. */
+export async function shareSale(id: number, body: { valid_until?: string; reopen?: boolean }) {
+  const { data } = await api.post<{ portal_url: string; sale: BusinessDoc }>(`/sales/${id}/share`, body);
+  return data;
+}
+
+/** The quote PDF: the signed copy once the customer signed. */
+export async function downloadQuote(id: number, number: string) {
+  const { data } = await api.get<Blob>(`/sales/${id}/quote`, { responseType: "blob" });
+  const url = URL.createObjectURL(data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${number}.pdf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Credit the customer for what will never be delivered. */
 export async function closeSaleRemainder(id: number) {
   const { data } = await api.post<BusinessDoc>(`/sales/${id}/close-remainder/`);
@@ -48,7 +65,7 @@ export async function closeSaleRemainder(id: number) {
 }
 
 /** Receive specific quantities of a purchase order (partial receipt). */
-export async function receivePurchase(id: number, lines: { line: number; quantity: number }[]) {
-  const { data } = await api.post<BusinessDoc>(`/purchases/${id}/receive/`, { lines });
+export async function receivePurchase(id: number, lines: { line: number; quantity: number }[], warehouse?: number) {
+  const { data } = await api.post<BusinessDoc>(`/purchases/${id}/receive/`, { lines, warehouse });
   return data;
 }

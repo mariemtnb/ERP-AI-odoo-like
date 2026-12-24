@@ -50,7 +50,7 @@ class StockMovementController extends Controller
             'movement_type' => ['required', Rule::in(['in', 'out', 'adjustment'])],
             'quantity' => ['required', 'numeric'],
             'reason' => ['sometimes', 'string', 'max:255'],
-            'warehouse' => ['sometimes', 'nullable', 'integer', 'exists:warehouses,id'],
+            'warehouse' => ['sometimes', 'nullable', 'integer', \App\Models\Warehouse::storage()],
         ]);
 
         try {

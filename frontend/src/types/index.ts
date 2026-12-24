@@ -20,6 +20,7 @@ export interface Category {
 export interface Product {
   id: number;
   sku: string;
+  barcode?: string | null;
   name: string;
   category: number | null;
   category_name: string | null;
@@ -121,6 +122,9 @@ export interface BusinessDoc {
   sale_date?: string;
   staged_delivery?: boolean;
   delivery_status?: "pending" | "partial" | "complete" | null;
+  quote_state?: "sent" | "accepted" | "refused" | "expired" | null;
+  quote_valid_until?: string | null;
+  quote_response?: { decision: "accepted" | "refused"; name: string; role: string; reason: string; at: string } | null;
   approved_by_email?: string | null;
 }
 
@@ -130,6 +134,10 @@ export interface Warehouse {
   address: string;
   is_default: boolean;
   is_active: boolean;
+  zone: string | null;
+  parent: number | null;
+  reception_steps: number;
+  delivery_steps: number;
 }
 
 export type LeadStatus = "new" | "contacted" | "qualified" | "won" | "lost";
@@ -300,6 +308,8 @@ export interface CompanyProfile {
   locale: "fr" | "ar" | "en";
   invoice_number_format: string;
   default_payment_terms_days: number;
+  quote_validity_days?: number;
+  quote_auto_confirm?: boolean;
   late_payment_grace_days: number;
   enforce_legal_validation: boolean;
   warnings?: string[];

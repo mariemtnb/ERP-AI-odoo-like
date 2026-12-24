@@ -63,7 +63,7 @@ class LedgerPartnerService
             'sale' => $pick(DB::table('sales')->where('id', $id)->first(['customer_id'])),
             'credit_note' => $pick(DB::table('credit_notes')->where('id', $id)->first(['customer_id'])),
             'pos' => $pick(DB::table('pos_orders')->where('id', $id)->first(['customer_id'])),
-            'purchase' => $pick(DB::table('purchase_orders')->where('id', $id)->first(['supplier_id'])),
+            'purchase', 'purchase_return' => $pick(DB::table('purchase_orders')->where('id', $id)->first(['supplier_id'])),
             'vendor_bill' => $pick(DB::table('vendor_bills')->where('id', $id)->first(['supplier_id'])),
             'instrument' => $pick(DB::table('payment_instruments')->where('id', $id)->first(['customer_id', 'supplier_id'])),
             'customer' => ['customer', $id],

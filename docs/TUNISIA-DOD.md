@@ -269,9 +269,19 @@ Since 1 July 2026 cafés, restaurants and similar need a register approved throu
 
 ## 21. Odoo features (optional, for later)
 - [x] Inventory: partial deliveries with backorders, picking lists and delivery notes. A sale can be confirmed "in several parts": stock and cost move with each shipment, the remainder stays on backorder or is closed with a credit note. A partly received purchase can be closed too.
-- [ ] Inventory: barcodes, multi-step routes.
+- [x] Inventory: barcodes. One code per product (EAN-13, UPC or any code), internal codes for products without one, labels on A4 sheets or a label roll, scanning at the cash register, in stock counts and on receipts.
+- [x] Inventory: multi-step routes, set per warehouse. Reception in 1 to 3 steps (receive, check, store) and delivery in 1 to 3 steps (pick, pack, ship). Goods between two steps stay in the stock value but cannot be sold. Rejected goods are returned to the supplier (order reopened, debt and TVA reversed), scrapped as a loss, or accepted. A sale leaves only once prepared; what was picked but not shipped goes back on the shelves.
 - [x] Accounting: budgets by account and month against the ledger (approval, alert when an expense goes over), prepaid expenses (471) and deferred income (472) spread by month and posted daily by the scheduler, sales invoiced but not delivered taken out of the income at a closing date.
-- [ ] Accounting: early loan repayment, multi-company consolidation.
-- [ ] Sales: online signing and acceptance of quotes.
+- [x] Accounting: early repayment of loans, in full or in part (shorter loan or smaller instalments), and leasing buy-out, with the bank's interest, penalty and TVA. TVA on leasing rents and bank commissions now reaches the TVA report and the monthly declaration.
+- [ ] Accounting: multi-company consolidation.
+- [x] Sales: online signing of quotes. The customer opens their link (FR/EN/AR), accepts and signs, or refuses with a reason; validity date; signed PDF frozen with its fingerprint, name, time and IP; alerts; optional automatic confirmation. It is a simple electronic signature, without a certificate.
 - [ ] Apps not present: recruitment, appraisals, fleet, planning, quality, maintenance, field service, rental, website and e-commerce, e-signature, surveys, events.
 
+## 22. Scan any paper ✅
+
+- [x] Upload or photograph any paper (STEG, SONEDE, phone, receipt, shop ticket, supplier invoice; PDF or image) on Finance > Scan a paper.
+- [x] Read on this computer only, twice: a vision model (qwen3-vl, through Ollama) and the printed text (Tesseract, French and Arabic). The two are compared.
+- [x] Booked by itself when nothing is in doubt: supplier, expense account, deductible TVA, timbre, payment. Otherwise it waits on the page with the reason.
+- [x] A receipt settles the bill already booked; the invoice of received goods is matched with its order; duplicates are refused; a declared month moves to today.
+- [x] Correct, undo (opposite entries), read again. The category chosen for a supplier is remembered.
+- [ ] Try it on real STEG, SONEDE and supplier papers: only made-up samples were used so far.

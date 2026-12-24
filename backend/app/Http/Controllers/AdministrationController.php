@@ -99,7 +99,7 @@ class AdministrationController extends Controller
             'address' => ['sometimes', 'nullable', 'string', 'max:500'],
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
-            'warehouse_id' => ['sometimes', 'nullable', 'integer', 'exists:warehouses,id'],
+            'warehouse_id' => ['sometimes', 'nullable', 'integer', \App\Models\Warehouse::storage()],
         ]);
         foreach (['address', 'city', 'phone'] as $field) {
             $data[$field] = $data[$field] ?? '';

@@ -126,12 +126,12 @@ class LoanService
         });
     }
 
-    private static function treasury(?int $bankAccountId): string
+    public static function treasury(?int $bankAccountId): string
     {
         return BankAccount::find($bankAccountId ?? 0)?->glAccount?->code ?? AccountMap::code('bank');
     }
 
-    private static function payableKey(Loan $loan): string
+    public static function payableKey(Loan $loan): string
     {
         return $loan->kind === 'leasing' ? 'leasing_payable' : 'loans_payable';
     }

@@ -10,6 +10,9 @@ FROM dunglas/frankenphp:1-php8.4
 # gd: images in PDFs (the El Fatoora QR code on invoices).
 RUN install-php-extensions pdo_pgsql pgsql zip opcache gd
 
+# Photos of papers weigh more than PHP's default 2 MB.
+RUN printf 'upload_max_filesize=12M\npost_max_size=13M\n' > /usr/local/etc/php/conf.d/uploads.ini
+
 WORKDIR /app
 COPY --from=deps /app /app
 RUN chown -R www-data:www-data storage bootstrap/cache

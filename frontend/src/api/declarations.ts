@@ -17,6 +17,7 @@ export interface DeclarationData {
   vat: {
     turnover_by_rate: RateRow[]; purchases_by_rate: RateRow[]; credit_notes_vat: number;
     imports?: { base: number; vat: number };
+    financing?: { base: number; vat: number };
     collected: number; deductible: number; credit_carried: number; due: number; credit_out: number;
     pending_bills_vat: number; unbilled_receipts_vat: number;
   };

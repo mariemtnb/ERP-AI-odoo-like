@@ -13,7 +13,7 @@ class Product extends Model
     use Auditable;
 
     protected $fillable = [
-        'sku', 'name', 'category_id', 'description', 'cost_price', 'avg_cost',
+        'sku', 'barcode', 'name', 'category_id', 'description', 'cost_price', 'avg_cost',
         'sale_price', 'unit', 'min_stock_level', 'is_active', 'tax_rate', 'fodec', 'consumption_duty_rate',
     ];
 
@@ -80,6 +80,7 @@ class Product extends Model
         return [
             'id' => $this->id,
             'sku' => $this->sku,
+            'barcode' => $this->barcode,
             'name' => $this->name,
             'category' => $this->category_id,
             'category_name' => $this->category?->name,

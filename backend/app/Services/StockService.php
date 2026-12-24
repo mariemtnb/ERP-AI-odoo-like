@@ -60,7 +60,7 @@ class StockService
 
             $newWarehouseQty = (float) $stock->quantity + $delta;
             if ($newWarehouseQty < 0) {
-                throw new InsufficientStock($product, abs($delta));
+                throw new InsufficientStock($product, abs($delta), (float) $stock->quantity);
             }
 
             $movement = StockMovement::forceCreate([

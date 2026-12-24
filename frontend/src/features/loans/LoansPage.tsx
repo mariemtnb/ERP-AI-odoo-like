@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
+import { RepayPanel } from "./RepayPanel";
 import { activateLoan, createLoan, getLoan, listLoans, payLoanInstallment, previewLoan, type LoanRow } from "@/api/loans";
 import { listBankAccounts } from "@/api/tunisia";
 import { formatTnd } from "@/lib/tnLabels";
@@ -68,7 +69,7 @@ export default function LoansPage() {
   );
 }
 
-function Schedule({ rows, onPay, nextId }: { rows: LoanRow[]; onPay?: (id: number) => void; nextId?: number }) {
+export function Schedule({ rows, onPay, nextId }: { rows: LoanRow[]; onPay?: (id: number) => void; nextId?: number }) {
   const { t } = useI18n();
   const hasVat = rows.some((r) => r.vat > 0);
   return (
@@ -79,10 +80,10 @@ function Schedule({ rows, onPay, nextId }: { rows: LoanRow[]; onPay?: (id: numbe
         <TBody>
           {rows.map((r) => (
             <tr key={r.sequence} className={r.status === "paid" ? "opacity-60" : ""}>
-              <Td>{r.sequence}</Td><Td>{r.due_date}</Td><Td className="text-end">{formatTnd(r.opening_balance)}</Td>
+              <Td className="whitespace-nowrap">{r.sequence}{r.kind === "early" && <Badge tone="sky" className="ms-1">{t("ln.earlyRow")}</Badge>}</Td><Td>{r.due_date}</Td><Td className="text-end">{formatTnd(r.opening_balance)}</Td>
               <Td className="text-end">{formatTnd(r.principal)}</Td><Td className="text-end">{formatTnd(r.interest)}</Td>
               {hasVat && <Td className="text-end">{formatTnd(r.vat)}</Td>}
-              <Td className="text-end font-medium">{formatTnd(r.total)}</Td><Td className="text-end">{formatTnd(r.closing_balance)}</Td>
+              <Td className="text-end font-medium">{formatTnd(r.total)}{(r.penalty ?? 0) > 0 && <div className="text-xs font-normal text-text-3">{t("ln.repay.penalty")} {formatTnd(r.penalty!)}</div>}</Td><Td className="text-end">{formatTnd(r.closing_balance)}</Td>
               <Td className="whitespace-nowrap text-end">
                 {r.status === "paid" ? <Badge tone="green">{r.paid_at}</Badge>
                   : r.id && r.id === nextId && onPay ? <Button size="sm" onClick={() => onPay(r.id!)}><Wallet className="h-3.5 w-3.5" /> {t("decl.pay")}</Button>
@@ -101,6 +102,7 @@ function LoanDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["loan", id], queryFn: () => getLoan(id) });
   const [error, setError] = useState("");
+  const [repaying, setRepaying] = useState(false);
   const refresh = () => { setError(""); qc.invalidateQueries({ queryKey: ["loan", id] }); qc.invalidateQueries({ queryKey: ["loans"] }); };
   const run = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onSuccess: refresh, onError: (e) => setError(errText(e, t("common.requestFailed"))) });
   const l = q.data;
@@ -121,6 +123,10 @@ function LoanDialog({ id, onClose }: { id: number; onClose: () => void }) {
               <span className="text-text-3">{l.kind === "leasing" ? t("ln.activateLeasingHint") : t("ln.activateLoanHint")}</span>
             </div>
           )}
+          {l.status === "active" && !repaying && (
+            <Button variant="outline" onClick={() => setRepaying(true)}>{l.kind === "leasing" ? t("ln.buyout") : t("ln.early")}</Button>
+          )}
+          {l.status === "active" && repaying && <RepayPanel loan={l} onClose={() => setRepaying(false)} onDone={() => { setRepaying(false); refresh(); }} />}
           {error && <p className="text-danger">{error}</p>}
         </div>
       )}

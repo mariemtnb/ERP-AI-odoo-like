@@ -14,10 +14,12 @@ import {
   cancelCount, downloadInventoryBook, downloadSheet, getCount, listCounts, recordCount, startCount, validateCount,
   type InventoryCount,
 } from "@/api/inventoryCounts";
-import { listWarehouses } from "@/api/crm";
+import { listWarehousesAndZones } from "@/api/crm";
 import { listCategories } from "@/api/catalog";
+import { ScanField } from "@/components/ScanField";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import type { Product } from "@/types";
 
 const TONE: Record<string, string> = { counting: "amber", validated: "green", cancelled: "neutral" };
 const errText = (e: any, fb: string) => e?.response?.data?.detail ?? e?.response?.data?.message ?? fb;
@@ -85,7 +87,7 @@ export default function StockCountPage() {
 
 function StartDialog({ open, onClose, onStarted }: { open: boolean; onClose: () => void; onStarted: (c: InventoryCount) => void }) {
   const { t } = useI18n();
-  const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: listWarehouses, enabled: open });
+  const warehouses = useQuery({ queryKey: ["warehouses", "zones"], queryFn: listWarehousesAndZones, enabled: open });
   const categories = useQuery({ queryKey: ["categories"], queryFn: listCategories, enabled: open });
   const [warehouse, setWarehouse] = useState("");
   const [date, setDate] = useState(today());
@@ -176,6 +178,14 @@ function CountPanel({ id }: { id: number }) {
       return { ...e, [lid]: { ...base, [k]: v } };
     });
 
+  const onScan = (p: Product) => {
+    const line = (c.lines ?? []).find((l) => l.product_id === p.id && !l.lot_id);
+    if (!line) return { ok: false, text: `${p.name} ${t("bc.notInCount")}` };
+    const n = Number((Number(val(line.id, "counted_qty", qty(line.counted_qty)) || 0) + 1).toFixed(3));
+    set(line.id, "counted_qty", String(n), line);
+    return { ok: true, text: `${p.name} : ${n}` };
+  };
+
   const onValidate = () => {
     if (dirty) { setMsg({ ok: false, text: t("cnt.saveFirst") }); return; }
     if (missing > 0) {
@@ -204,6 +214,7 @@ function CountPanel({ id }: { id: number }) {
         </div>
       </div>
       {counting && <p className="text-xs text-text-3">{t("cnt.frozenNote")}</p>}
+      {counting && <ScanField onProduct={onScan} hint={t("bc.countHint")} disabled={busy} />}
       {msg && <p className={`text-sm ${msg.ok ? "text-positive" : "text-danger"}`}>{msg.text}</p>}
 
       <Table>

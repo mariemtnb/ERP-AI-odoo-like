@@ -71,6 +71,8 @@ class LocalizationController extends Controller
             'pos_onsite_category' => ['sometimes', 'nullable', Rule::in(array_keys(\App\Services\Pos\RegisterService::DEADLINES))],
             'pos_register_id' => ['sometimes', 'nullable', 'string', 'max:60'],
             'pos_imdf' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'quote_validity_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
+            'quote_auto_confirm' => ['sometimes', 'boolean'],
             'cash_limit' => ['sometimes', 'numeric', 'min:0'],
             'cash_fine_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'cash_fine_minimum' => ['sometimes', 'numeric', 'min:0'],

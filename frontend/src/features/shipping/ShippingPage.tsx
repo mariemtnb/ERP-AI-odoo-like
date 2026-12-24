@@ -66,9 +66,10 @@ export default function ShippingPage() {
                 <Td mono>{s.number}{s.sale_number && <span style={{ color: "var(--text-muted)" }}> · {s.sale_number}</span>}
                   {s.lines.length > 0 && <div style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "var(--font-sans, inherit)" }}>{s.lines.map((l) => `${l.product_name} × ${Number(l.quantity)}`).join(", ")}</div>}</Td>
                 <Td>{s.customer_name ?? "—"}<div style={{ fontSize: 12, color: "var(--text-muted)" }}>{s.address}</div></Td>
-                <Td>{s.carrier}</Td>
+                <Td>{s.carrier || "—"}</Td>
                 <Td mono>{s.tracking_number ?? "—"}</Td>
-                <Td><span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[s.status] }}>{t(`status.${s.status}`)}</span></Td>
+                <Td><span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[s.status] }}>{t(`status.${s.status}`)}</span>
+                  {s.ready && <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{t(s.lines.some((l) => Number(s.ready![l.id] ?? 0) < Number(l.quantity)) ? "wt.toPrepare" : "wt.prepared")}</div>}</Td>
                 <Td right>
                   <span style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     {s.status === "pending" && s.lines.length > 0 && <Button size="sm" variant="ghost" onClick={() => print.mutate({ s, doc: "picking" })}>{t("dlv.picking")}</Button>}

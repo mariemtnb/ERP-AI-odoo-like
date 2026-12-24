@@ -77,6 +77,7 @@ export function DeliveryPanel({ sale, onChange }: { sale: BusinessDoc; onChange:
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs">{s.number}</span>
             <Badge tone={TONE[s.status]}>{t(`status.${s.status}`)}</Badge>
+            {s.ready && <Badge tone="amber">{t(s.lines.some((l) => Number(s.ready![l.id] ?? 0) < Number(l.quantity)) ? "wt.toPrepare" : "wt.prepared")}</Badge>}
             <span className="flex-1 text-text-2">{s.lines.map((l) => `${l.product_name} × ${Number(l.quantity)}`).join(", ")}</span>
           </div>
           {shipping?.id === s.id ? (

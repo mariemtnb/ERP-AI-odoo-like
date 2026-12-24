@@ -36,3 +36,10 @@ Artisan::command('inspire', function () {
     ->dailyAt('00:05')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Scanned papers: read (one at a time, the model is slow) and booked when clear.
+\Illuminate\Support\Facades\Schedule::command('scans:read')
+    ->everyTenSeconds()
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->runInBackground();

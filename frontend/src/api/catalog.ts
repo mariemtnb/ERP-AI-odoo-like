@@ -22,6 +22,20 @@ export async function listProducts(params: Record<string, unknown> = {}) {
   return data;
 }
 
+/** The active product carrying a scanned barcode, or this exact SKU; null when there is none. */
+export async function lookupProduct(code: string): Promise<Product | null> {
+  try {
+    return (await api.get<Product>("/products/lookup", { params: { code } })).data;
+  } catch (e: any) {
+    if (e?.response?.status === 404 || e?.response?.status === 422) return null;
+    throw e;
+  }
+}
+
+export async function generateBarcodes() {
+  return (await api.post<{ generated: number }>("/products/barcodes")).data.generated;
+}
+
 export async function createProduct(payload: Partial<Product>) {
   const { data } = await api.post<Product>("/products/", payload);
   return data;

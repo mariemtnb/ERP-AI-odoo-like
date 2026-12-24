@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useI18n } from "@/lib/i18n";
+import { RoutesCard } from "@/features/inventory/RoutesCard";
 
 const typeTone: Record<string, string> = { in: "green", out: "red", adjustment: "manager" };
 
@@ -281,6 +282,8 @@ export default function InventoryPage() {
           </CardContent>
         </Card>
       </div>
+
+      {canWrite && <RoutesCard warehouses={warehouses} />}
 
       <div>
         <h2 className="mb-3 text-lg font-semibold">{t("inv.history")}</h2>

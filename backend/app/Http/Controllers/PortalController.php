@@ -7,11 +7,13 @@ use App\Models\Company;
 use App\Models\OnlinePayment;
 use App\Models\Sale;
 use App\Services\OnlinePaymentService;
+use App\Services\QuoteService;
+use Illuminate\Http\Request;
 
 /**
  * Public, unauthenticated customer view of a shared document. Reached only via
  * the hard-to-guess portal token that was emailed to the customer; it exposes
- * just that one sale, read-only.
+ * just that one sale. A quote can also be accepted and signed, or refused.
  */
 class PortalController extends Controller
 {
@@ -36,10 +38,69 @@ class PortalController extends Controller
                 'email' => $sale->customer?->email,
                 'address' => $sale->customer?->address,
             ],
-            'company' => ['name' => $company?->name ?? 'Intelligent ERP'],
+            'company' => ['name' => \App\Models\CompanyProfile::current()->legal_name ?: ($company?->name ?? 'Intelligent ERP')],
+            'quote' => [
+                'state' => QuoteService::state($sale),
+                'valid_until' => $sale->quote_valid_until?->format('Y-m-d'),
+                'hash' => QuoteService::contentHash($sale),
+                'response' => $sale->quoteResponse?->toApi(),
+            ],
             'paid_online' => $sale->isPaidOnline(),
+            'can_pay' => OnlinePaymentService::canPay($sale),
             'lines' => $sale->lines->map(fn ($l) => $l->toApi())->values()->all(),
         ]);
+    }
+
+    /** The customer accepts and signs the quote. */
+    public function accept(Request $request, string $token)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:150'],
+            'role' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'consent' => ['accepted'],
+            'signature' => ['sometimes', 'nullable', 'string', 'max:400000'],
+            'hash' => ['required', 'string', 'size:64'],
+        ]);
+
+        return $this->answer($request, $token, fn ($sale, $trace) => QuoteService::accept($sale, $data + $trace));
+    }
+
+    /** The customer refuses the quote. */
+    public function refuse(Request $request, string $token)
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'hash' => ['required', 'string', 'size:64'],
+        ]);
+
+        return $this->answer($request, $token, fn ($sale, $trace) => QuoteService::refuse($sale, $data + $trace));
+    }
+
+    private function answer(Request $request, string $token, callable $fn)
+    {
+        $sale = Sale::where('portal_token', $token)->firstOrFail();
+        try {
+            $fn($sale, ['ip' => $request->ip(), 'agent' => $request->userAgent()]);
+        } catch (InvalidTransition $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
+
+        return $this->sale($token);
+    }
+
+    /** The quote as a PDF: the signed copy once signed. */
+    public function pdf(string $token)
+    {
+        $sale = Sale::where('portal_token', $token)->firstOrFail();
+        try {
+            $pdf = QuoteService::pdf($sale);
+        } catch (InvalidTransition $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"{$sale->number}.pdf\""]);
     }
 
     /** Start an online payment for a shared sale; returns the checkout URL. */

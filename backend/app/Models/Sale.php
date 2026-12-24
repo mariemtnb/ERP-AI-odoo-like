@@ -19,7 +19,7 @@ class Sale extends Model
 
     protected $fillable = [
         'number', 'portal_token', 'customer_id', 'status', 'sale_date',
-        'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason', 'staged_delivery',
+        'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason', 'staged_delivery', 'quote_valid_until',
     ];
 
     protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0,
@@ -27,7 +27,7 @@ class Sale extends Model
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'staged_delivery' => 'boolean', 'emailed_at' => 'datetime'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'staged_delivery' => 'boolean', 'emailed_at' => 'datetime', 'quote_valid_until' => 'date:Y-m-d'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */
@@ -53,6 +53,12 @@ class Sale extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
+    }
+
+    /** The customer's current answer to the quote, if any. */
+    public function quoteResponse(): HasOne
+    {
+        return $this->hasOne(QuoteResponse::class)->whereNull('superseded_at')->latest('id');
     }
 
     public function onlinePayments(): HasMany
@@ -112,6 +118,9 @@ class Sale extends Model
             'staged_delivery' => $this->staged_delivery,
             'delivery_status' => $this->deliveryStatus(),
             'portal_token' => $this->portal_token,
+            'quote_state' => \App\Services\QuoteService::state($this),
+            'quote_valid_until' => $this->quote_valid_until?->format('Y-m-d'),
+            'quote_response' => $this->quoteResponse?->toApi(),
             'emailed_at' => $this->emailed_at?->toISOString(),
             'created_by_email' => $this->creator?->email,
             'lines' => $this->lines->map(fn ($l) => $l->toApi())->values()->all(),

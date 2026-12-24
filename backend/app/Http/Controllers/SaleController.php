@@ -7,6 +7,7 @@ use App\Exceptions\InvalidTransition;
 use App\Models\Sale;
 use App\Models\SaleLine;
 use App\Services\DocumentService;
+use App\Services\QuoteService;
 use App\Support\DrfPagination;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class SaleController extends Controller
 {
-    private const WITH = ['customer', 'creator', 'lines.product'];
+    private const WITH = ['customer', 'creator', 'lines.product', 'quoteResponse'];
 
     public function index(Request $request)
     {
@@ -186,34 +187,64 @@ class SaleController extends Controller
         return $pdf->download("{$invoice->number}.pdf");
     }
 
+    /** The customer's link to view the sale and, for a quote, to answer it. */
+    public function share(Request $request, Sale $sale)
+    {
+        $data = $request->validate([
+            'valid_until' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.now('Africa/Tunis')->toDateString()],
+            'reopen' => ['sometimes', 'boolean'],
+        ]);
+        try {
+            $url = QuoteService::share($sale, $data['valid_until'] ?? null, (bool) ($data['reopen'] ?? false));
+        } catch (InvalidTransition $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['portal_url' => $url, 'sale' => $sale->refresh()->load(self::WITH)->toApi()]);
+    }
+
+    /** The quote as a PDF: the signed copy once the customer has signed. */
+    public function quotePdf(Sale $sale)
+    {
+        try {
+            $pdf = QuoteService::pdf($sale);
+        } catch (InvalidTransition $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"{$sale->number}.pdf\""]);
+    }
+
     /** Email the sale (quote or invoice) to the customer, with a portal link. */
     public function email(Request $request, Sale $sale)
     {
-        $sale->load(self::WITH);
-        $customer = $sale->customer;
+        $customer = $sale->load(self::WITH)->customer;
         if (! $customer || ! $customer->email) {
             return response()->json(['detail' => 'This customer has no email address on file.'], 422);
         }
 
-        $token = $sale->ensureToken();
-        $invoice = $sale->invoice; // null for an un-invoiced sale (a quote)
-        $docLabel = $invoice ? 'Invoice' : 'Quote';
-
-        // The invoice template needs a number and a date; a quote supplies the
-        // sale's own so the same template renders both.
-        $header = $invoice ?: (object) ['number' => $sale->number, 'issued_at' => $sale->created_at];
-        $pdf = Pdf::loadView('reports.invoice', ['invoice' => $header, 'sale' => $sale])->output();
-
-        $frontend = rtrim((string) config('app.frontend_url'), '/');
-        $portalUrl = "{$frontend}/portal/sales/{$token}";
+        try {
+            $portalUrl = QuoteService::share($sale);
+            $kind = $sale->status !== Sale::STATUS_DRAFT ? 'invoice' : ($sale->quoteResponse?->decision === 'accepted' ? 'signed' : 'quote');
+            // After confirmation the document to send is the invoice, not the signed quote.
+            $pdf = $kind === 'invoice'
+                ? Pdf::loadView('reports.invoice', ['invoice' => DocumentService::generateInvoice($sale), 'sale' => $sale->load(self::WITH)])->output()
+                : QuoteService::pdf($sale);
+        } catch (InvalidTransition $e) {
+            return response()->json(['detail' => $e->getMessage()], 409);
+        }
 
         // The portal link is created regardless; email delivery is best-effort
         // so a mail server that is down or unconfigured never blocks sharing.
-        $sent = true;
+        // The "log" mailer only writes to a file: nothing reaches the customer.
+        $sent = config('mail.default') !== 'log';
         try {
             \Illuminate\Support\Facades\Mail::to($customer->email)
-                ->send(new \App\Mail\SaleDocumentMail($sale, $portalUrl, $pdf, $docLabel));
-            $sale->update(['emailed_at' => now()]);
+                ->send(new \App\Mail\SaleDocumentMail($sale, $portalUrl, $pdf, $kind));
+            if ($sent) {
+                $sale->update(['emailed_at' => now()]);
+            }
         } catch (\Throwable $e) {
             $sent = false;
             report($e);

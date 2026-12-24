@@ -7,6 +7,16 @@ export async function listWarehouses() {
   return data.results;
 }
 
+/** With the internal zones (reception, shipping, rejects), which can be counted. */
+export async function listWarehousesAndZones() {
+  const { data } = await api.get<{ results: Warehouse[] }>("/warehouses/", { params: { zones: 1 } });
+  return data.results;
+}
+export async function updateWarehouse(id: number, input: Partial<Pick<Warehouse, "reception_steps" | "delivery_steps">>) {
+  const { data } = await api.patch<Warehouse>(`/warehouses/${id}/`, input);
+  return data;
+}
+
 export async function transferStock(payload: {
   product: number;
   from_warehouse: number;

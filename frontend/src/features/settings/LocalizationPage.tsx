@@ -186,6 +186,11 @@ function ProfileTab() {
             onChange={set("late_payment_grace_days")}
             hint={t("loc.graceHint")}
           />
+          <Field id="quote_validity_days" label={t("loc.quoteDays")} type="number" value={form.quote_validity_days} onChange={set("quote_validity_days")} />
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={!!form.quote_auto_confirm} onChange={check("quote_auto_confirm")} />
+            <span>{t("loc.quoteAuto")}<span className="block text-xs text-text-3">{t("loc.quoteAutoHint")}</span></span>
+          </label>
           <Field id="activity" label={t("loc.activity")} value={form.activity} onChange={set("activity")} />
           <Field id="vat_withholding_rate" label={t("tva.whRate")} type="number" value={form.vat_withholding_rate} onChange={set("vat_withholding_rate")} hint={t("tva.whRateHint")} />
           <Field id="vat_withholding_threshold" label={t("tva.whThreshold")} type="number" value={form.vat_withholding_threshold} onChange={set("vat_withholding_threshold")} />

@@ -263,6 +263,25 @@ async def extract_invoice_endpoint(
     return extract_invoice(data)
 
 
+@app.post("/read-document")
+def read_document_endpoint(
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+):
+    """Any scanned paper (image or PDF) → its printed text and what the model
+    understood of it. Sync on purpose: it runs in a worker thread."""
+    _token_from(authorization)
+    from app.ocr import UnreadableFile, read_document
+
+    data = file.file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large (max 10 MB).")
+    try:
+        return read_document(data)
+    except UnreadableFile as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "ai-service"}

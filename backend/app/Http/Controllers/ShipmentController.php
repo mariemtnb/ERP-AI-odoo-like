@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 
 class ShipmentController extends Controller
 {
-    public const WITH = ['sale', 'customer', 'warehouse', 'backorderOf', 'lines.product'];
+    public const WITH = ['sale', 'customer', 'warehouse', 'backorderOf', 'lines.product', 'tasks.lines'];
 
     public function index(Request $request)
     {
@@ -35,7 +35,7 @@ class ShipmentController extends Controller
             'customer' => ['nullable', 'integer', 'exists:customers,id'],
             'carrier' => ['required', 'string', 'max:80'],
             'address' => ['nullable', 'string', 'max:255'],
-            'warehouse' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'warehouse' => ['nullable', 'integer', \App\Models\Warehouse::storage()],
             'lines' => ['sometimes', 'array', 'min:1'],
             'lines.*.line' => ['required', 'integer', 'distinct'],
             'lines.*.quantity' => ['required', 'numeric', 'min:0'],
@@ -52,7 +52,8 @@ class ShipmentController extends Controller
     {
         $data = $request->validate([
             'tracking_number' => ['nullable', 'string', 'max:80'],
-            'warehouse' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'carrier' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'warehouse' => ['nullable', 'integer', \App\Models\Warehouse::storage()],
             'backorder' => ['sometimes', 'boolean'],
             'lines' => ['sometimes', 'array', 'min:1'],
             'lines.*.line' => ['required', 'integer', 'distinct'],
@@ -61,7 +62,7 @@ class ShipmentController extends Controller
 
         return $this->guard(fn () => ShippingService::ship(
             $shipment, $data['tracking_number'] ?? null, $request->user(),
-            self::quantities($data), (bool) ($data['backorder'] ?? false), $data['warehouse'] ?? null,
+            self::quantities($data), (bool) ($data['backorder'] ?? false), $data['warehouse'] ?? null, $data['carrier'] ?? null,
         )
             ->load(self::WITH)->toApi());
     }

@@ -97,7 +97,7 @@ class TaxDeclarationService
         $turnover = VatService::mergeRates([[$v['sales']['by_rate'], 1], [$v['pos']['by_rate'], 1]]);
         $collected = $r($v['sales']['vat'] + $v['pos']['vat']);                   // (I)
         // (II): purchases, credit notes, TVA withheld by public customers, TVA recovered on bad debts.
-        $deductible = $r($v['bills']['vat'] + $v['imports']['vat'] + $v['credit_notes']['vat'] + $v['vat_withheld'] + $v['vat_adjustments']);
+        $deductible = $r($v['bills']['vat'] + $v['imports']['vat'] + $v['financing']['vat'] + $v['credit_notes']['vat'] + $v['vat_withheld'] + $v['vat_adjustments']);
         $balance = $r($collected - $deductible - $carried);
         $vat = [
             'turnover_by_rate' => $turnover,                       // 1 — CA soumis HT, par taux
@@ -105,6 +105,7 @@ class TaxDeclarationService
             'credit_notes_vat' => $r($v['credit_notes']['vat']),   // 4 — déduction complémentaire (annulations)
             'vat_withheld' => $v['vat_withheld'],                  // TVA retenue à la source par les organismes publics
             'imports' => $v['imports'],                            // TVA paid at customs
+            'financing' => $v['financing'],                        // TVA on leasing rents and bank commissions
             'vat_adjustments' => $v['vat_adjustments'],            // régularisation sur créances irrécouvrables
             'suspension' => $v['suspension'],                      // CA en suspension de TVA (art. 11)
             'exempt' => $v['exempt'],                              // CA exonéré

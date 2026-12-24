@@ -28,6 +28,12 @@ export interface Shipment {
   warehouse: number | null;
   warehouse_name: string | null;
   backorder_of: string | null;
+  /** Steps it is prepared in; null when it leaves straight from the shelves. */
+  route_steps: number | null;
+  /** Shipment line id -> quantity prepared. */
+  ready: Record<number, number> | null;
+  packages: number | null;
+  weight: number | null;
   /** Goods carried; empty for a shipment that only tracks a parcel. */
   lines: ShipmentLine[];
 }
@@ -55,7 +61,7 @@ export async function createShipment(input: { sale?: number | null; customer?: n
   const { data } = await api.post<Shipment>("/shipments/", input);
   return data;
 }
-export async function shipShipment(id: number, input: { tracking_number?: string; warehouse?: number; backorder?: boolean; lines?: LineQty[] }) {
+export async function shipShipment(id: number, input: { tracking_number?: string; carrier?: string; warehouse?: number; backorder?: boolean; lines?: LineQty[] }) {
   const { data } = await api.post<Shipment>(`/shipments/${id}/ship/`, input);
   return data;
 }

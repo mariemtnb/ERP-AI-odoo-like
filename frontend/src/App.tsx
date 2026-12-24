@@ -50,6 +50,7 @@ import UsersPage from "@/features/users/UsersPage";
 import RolesPage from "@/features/roles/RolesPage";
 import PricelistsPage from "@/features/pricelists/PricelistsPage";
 import ImportsPage from "@/features/imports/ImportsPage";
+import ScanPage from "@/features/scans/ScanPage";
 import VendorBillsPage from "@/features/vendorbills/VendorBillsPage";
 import VatReturnPage from "@/features/reports/VatReturnPage";
 import WithholdingPage from "@/features/withholding/WithholdingPage";
@@ -67,6 +68,7 @@ import EInvoicesPage from "@/features/einvoices/EInvoicesPage";
 import TejPage from "@/features/tej/TejPage";
 import CashPaymentsPage from "@/features/cash/CashPaymentsPage";
 import StockCountPage from "@/features/inventory/StockCountPage";
+import StockTasksPage from "@/features/inventory/StockTasksPage";
 import PortalSalePage from "@/features/portal/PortalSalePage";
 import PortalPayPage from "@/features/portal/PortalPayPage";
 
@@ -131,6 +133,7 @@ export default function App() {
                   <Route path="installments" element={<InstallmentsPage />} />
                   <Route path="banking" element={<BankingPage />} />
                   <Route path="reconciliation" element={<ReconciliationPage />} />
+                  <Route path="scan" element={<ScanPage />} />
                   <Route path="owner" element={<OwnerProfitPage />} />
                   <Route path="subscriptions" element={<SubscriptionsPage />} />
                   <Route path="marketing" element={<MarketingPage />} />
@@ -146,6 +149,7 @@ export default function App() {
                 </Route>
                 <Route path="products" element={<ProductsPage />} />
                 <Route path="inventory" element={<InventoryPage />} />
+                <Route path="stock-tasks" element={<StockTasksPage />} />
                 <Route
                   path="customers"
                   element={<PartnersPage kind="customers" title="Customers" />}

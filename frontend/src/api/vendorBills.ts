@@ -31,7 +31,7 @@ export interface VendorBill {
   bill_date: string;
   supplier_ref: string;
   total_amount: string;
-  status: "matched" | "exception" | "approved" | "paid";
+  status: "matched" | "exception" | "approved" | "paid" | "cancelled";
   approved_by_email: string | null;
   import_file_id: number | null;
   /** Empty for a bill in dinars. */

@@ -47,7 +47,7 @@ class LotController extends Controller
     {
         $data = $request->validate([
             'product' => ['required', 'integer', 'exists:products,id'],
-            'warehouse' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'warehouse' => ['nullable', 'integer', \App\Models\Warehouse::storage()],
             'lot_number' => ['required', 'string', 'max:64'],
             'expiry_date' => ['nullable', 'date'],
             'quantity' => ['required', 'numeric', 'gt:0'],
@@ -73,7 +73,7 @@ class LotController extends Controller
     {
         $data = $request->validate([
             'product' => ['required', 'integer', 'exists:products,id'],
-            'warehouse' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'warehouse' => ['nullable', 'integer', \App\Models\Warehouse::storage()],
             'quantity' => ['required', 'numeric', 'gt:0'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);

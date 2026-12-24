@@ -12,6 +12,7 @@
   <tr><th>Client</th><td>{{ $ar($s->customer?->name ?? '—') }}{{ $s->customer?->tax_id ? ' — MF : '.$s->customer->tax_id : '' }}</td></tr>
   <tr><th>Adresse de livraison</th><td>{{ $ar($s->address ?: ($s->customer?->address ?: '—')) }}</td></tr>
   <tr><th>Commande</th><td>{{ $s->sale?->number ?? '—' }}{{ $s->backorderOf ? ' — reliquat du bon '.$s->backorderOf->number : '' }}</td></tr>
+  @if ($s->tasks->sum('packages'))<tr><th>Colis</th><td>{{ $s->tasks->sum('packages') }}{{ (float) $s->tasks->sum('weight') > 0 ? ' — '.$q($s->tasks->sum('weight')).' kg' : '' }}</td></tr>@endif
   <tr><th>Transporteur</th><td>{{ $ar($s->carrier) }}{{ $s->tracking_number ? ' — suivi '.$s->tracking_number : '' }}</td></tr>
 </table>
 <table class="g">

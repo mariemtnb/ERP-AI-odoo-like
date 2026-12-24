@@ -121,14 +121,17 @@ class DocumentService
      *
      * @param  array<int,int|float>|null  $receiveLines  [line_id => qty]
      */
-    public static function receivePurchase(PurchaseOrder $po, User $user, ?array $receiveLines = null): PurchaseOrder
+    public static function receivePurchase(PurchaseOrder $po, User $user, ?array $receiveLines = null, ?int $warehouseId = null): PurchaseOrder
     {
         if (! in_array($po->status, [PurchaseOrder::STATUS_CONFIRMED, PurchaseOrder::STATUS_PARTIAL], true)) {
             throw new InvalidTransition("Only confirmed or partially received orders can be received (status: {$po->status}).");
         }
 
-        return DB::transaction(function () use ($po, $user, $receiveLines) {
+        return DB::transaction(function () use ($po, $user, $receiveLines, $warehouseId) {
             $po->load('lines');
+            $warehouse = $warehouseId ? \App\Models\Warehouse::findOrFail($warehouseId) : \App\Models\Warehouse::defaultWarehouse();
+            $landing = StockRouteService::landing($warehouse);
+            $arrived = [];
             $receivedValue = 0.0;
             $receivedVat = 0.0;
 
@@ -160,7 +163,9 @@ class DocumentService
                     reason: "Goods receipt {$po->number}",
                     referenceType: 'purchase',
                     referenceId: $po->id,
+                    warehouseId: $landing->id,
                 );
+                $arrived[] = ['product_id' => $line->product_id, 'purchase_order_line_id' => $line->id, 'quantity' => $qty];
                 $line->update(['received_qty' => round((float) $line->received_qty + $qty, 3)]);
                 $value = round($qty * (float) $line->unit_price, Money::SCALE);
                 $receivedValue += $value;
@@ -181,6 +186,8 @@ class DocumentService
             // Post only the value that arrived now — Dr Inventory / Cr AP —
             // in the same transaction as the stock movement.
             AccountingService::postPurchaseReceived($po->refresh(), $user, round($receivedValue, Money::SCALE), round($receivedVat, Money::SCALE));
+            // Goods to check or to put away, when the warehouse receives in several steps.
+            StockRouteService::received($po, $warehouse, $arrived);
 
             return $po;
         });
@@ -230,11 +237,21 @@ class DocumentService
         if (! $sale->lines()->exists()) {
             throw new InvalidTransition('Cannot confirm a sale without lines.');
         }
+        // A quote signed online becomes a sale on the day it is confirmed: its own
+        // date may lie in a month already declared. The signed copy keeps that date.
+        if ($sale->quoteResponse?->decision === \App\Models\QuoteResponse::ACCEPTED) {
+            $sale->sale_date = now('Africa/Tunis')->toDateString();
+        }
         TaxDeclarationService::assertOpen($sale->sale_date?->toDateString(), 'a sale');
         // Credit control: limit, hold, arrears, doubtful customer.
         CustomerCreditService::assertCanSell($sale->load('lines', 'customer'), $user, $overrideCredit, $overrideReason);
 
-        return DB::transaction(function () use ($sale, $user, $staged) {
+        // A warehouse that picks or packs prepares every sale before it leaves.
+        $prepared = \App\Models\Warehouse::defaultWarehouse()->delivery_steps > 1;
+        $auto = $prepared && ! $staged;
+        $staged = $staged || $prepared;
+
+        return DB::transaction(function () use ($sale, $user, $staged, $auto) {
             // Staged delivery: the goods stay in stock until their shipment leaves.
             $sale->staged_delivery = $staged;
             foreach ($staged ? [] : $sale->lines as $line) {
@@ -259,6 +276,9 @@ class DocumentService
 
             // Dr Receivable / Cr Revenue (+ Cr Stamp duty), plus Dr COGS / Cr Inventory.
             AccountingService::postSaleConfirmed($sale->load('lines.product'), $user);
+            if ($auto) {
+                ShippingService::create($sale->id, null, '', (string) ($sale->customer?->address ?? ''), $user);
+            }
 
             return $sale;
         });
@@ -280,8 +300,7 @@ class DocumentService
                 if ($sale->lines()->where(fn ($q) => $q->where('delivered_qty', '>', 0)->orWhere('closed_qty', '>', 0))->exists()) {
                     throw new InvalidTransition('Goods already left for this sale: cancel its shipments first, or record a return if they were delivered.');
                 }
-                \App\Models\Shipment::where('sale_id', $sale->id)->where('status', \App\Models\Shipment::STATUS_PENDING)->get()
-                    ->each(fn ($s) => $s->update(['status' => \App\Models\Shipment::STATUS_CANCELLED]));
+                StockRouteService::dropPending($sale, $user);
             }
             if ($sale->status === Sale::STATUS_CONFIRMED && ! $sale->staged_delivery) {
                 foreach ($sale->lines as $line) {

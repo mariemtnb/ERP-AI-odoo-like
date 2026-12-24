@@ -106,8 +106,9 @@ class VendorBillService
             $receivedQty = $poLine ? (float) $poLine->received_qty : 0.0;
 
             $flags = [];
-            if ($bill->import_file_id) {
-                // Checked by its import file: the foreign price replaces the order's estimate.
+            if ($bill->import_file_id || ! $line->product_id) {
+                // Import: checked by its file, the foreign price replaces the order's estimate.
+                // No product (timbre, expense of a scanned paper): nothing to match.
             } elseif (! $poLine) {
                 $flags[] = 'not_on_po';
             } else {

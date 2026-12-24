@@ -206,8 +206,9 @@ class ReportingController extends Controller
             // Input side.
             'bills' => $p['bills'],
             'imports' => $p['imports'],
-            'purchases_gross' => round($p['bills']['gross'] + $p['imports']['base'] + $p['imports']['vat'], Money::SCALE),
-            'purchases_net' => round($p['bills']['gross'] - $p['bills']['vat'] + $p['imports']['base'], Money::SCALE),
+            'financing' => $p['financing'],
+            'purchases_gross' => round($p['bills']['gross'] + $p['imports']['base'] + $p['imports']['vat'] + $p['financing']['base'] + $p['financing']['vat'], Money::SCALE),
+            'purchases_net' => round($p['bills']['gross'] - $p['bills']['vat'] + $p['imports']['base'] + $p['financing']['base'], Money::SCALE),
             'input_vat' => $p['input_vat'],
             'input_by_rate' => $p['bills']['by_rate'],
             // For information only — not deducted.
@@ -277,6 +278,7 @@ class ReportingController extends Controller
         // --- stockout risk ---
         $consumption = DB::table('stock_movements')
             ->where('movement_type', 'out')
+            ->where('reference_type', '!=', 'transfer') // moved between places, not consumed
             ->where('created_at', '>=', $from)
             ->groupBy('product_id')
             ->pluck(DB::raw('SUM(quantity) as consumed'), 'product_id');

@@ -6,10 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
+import { fixLayout } from "@/lib/scanner";
 import type { Product } from "@/types";
 
 export interface ProductFormValues {
   sku: string;
+  barcode: string;
   name: string;
   category: number | null;
   unit: string;
@@ -41,6 +43,7 @@ export function ProductForm({
 
   const [values, setValues] = useState<ProductFormValues>({
     sku: initial?.sku ?? "",
+    barcode: initial?.barcode ?? "",
     name: initial?.name ?? "",
     category: initial?.category ?? null,
     unit: initial?.unit ?? "unit",
@@ -71,6 +74,18 @@ export function ProductForm({
         <div className="space-y-1.5">
           <Label htmlFor="name">{t("field.name")}</Label>
           <Input id="name" value={values.name} onChange={set("name")} required />
+        </div>
+        <div className="col-span-2 space-y-1.5">
+          <Label htmlFor="barcode">{t("bc.barcode")}</Label>
+          {/* A scanner ends with Enter, which must not save the form. */}
+          <Input id="barcode" className="font-mono" maxLength={64} value={values.barcode} onChange={set("barcode")}
+            onBlur={() => setValues((v) => ({ ...v, barcode: fixLayout(v.barcode) }))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              setValues((v) => ({ ...v, barcode: fixLayout(v.barcode) }));
+            }} />
+          <p className="text-xs text-text-3">{t("bc.fieldHint")}</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="category">{t("products.category")}</Label>

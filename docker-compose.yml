@@ -36,7 +36,7 @@ services:
     command: >
       sh -c "php artisan migrate --force &&
              cd public &&
-             php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+             php -d upload_max_filesize=12M -d post_max_size=13M -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
 
   # Runs scheduled jobs (hourly notification scan: tax deadlines, attestations,
   # overdue instalments, cheques due…). Same image and code as the backend.

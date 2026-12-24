@@ -59,13 +59,14 @@ final class Modules
     public const SEGMENT_MODULE = [
         // inventory & catalogue
         'products' => 'inventory', 'categories' => 'inventory', 'stock' => 'inventory',
-        'warehouses' => 'inventory',
+        'warehouses' => 'inventory', 'stock-tasks' => 'inventory',
         'lots' => 'lots',
         'boms' => 'manufacturing', 'work-orders' => 'manufacturing',
         // purchasing
         'suppliers' => 'purchasing', 'purchases' => 'purchasing',
         'vendor-bills' => 'vendor_bills',
         'import-files' => 'vendor_bills',
+        'scans' => 'accounting',
         'reorder-rules' => 'reordering', 'reorder-run' => 'reordering', 'reorder-suggestions' => 'reordering',
         'rfqs' => 'rfq',
         // sales

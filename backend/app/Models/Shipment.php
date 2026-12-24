@@ -19,7 +19,7 @@ class Shipment extends Model
     protected $fillable = [
         'number', 'sale_id', 'customer_id', 'carrier', 'tracking_number',
         'address', 'status', 'shipped_at', 'delivered_at', 'created_by',
-        'warehouse_id', 'backorder_of_id',
+        'warehouse_id', 'backorder_of_id', 'route_steps',
     ];
 
     protected $attributes = ['status' => self::STATUS_PENDING, 'address' => ''];
@@ -37,6 +37,11 @@ class Shipment extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(ShipmentLine::class)->orderBy('id');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(StockTask::class)->orderBy('id');
     }
 
     public function warehouse(): BelongsTo
@@ -76,6 +81,11 @@ class Shipment extends Model
             'delivered_at' => $this->delivered_at?->toISOString(),
             'warehouse' => $this->warehouse_id,
             'warehouse_name' => $this->warehouse?->name,
+            'route_steps' => $this->route_steps,
+            // Prepared so far, per line; null when nothing has to be prepared.
+            'ready' => $this->status === self::STATUS_PENDING ? \App\Services\StockRouteService::ready($this) : null,
+            'packages' => $this->tasks->sum('packages') ?: null,
+            'weight' => round((float) $this->tasks->sum('weight'), 3) ?: null,
             'backorder_of' => $this->backorderOf?->number,
             'lines' => $this->lines->map(fn ($l) => $l->toApi())->values()->all(),
         ];

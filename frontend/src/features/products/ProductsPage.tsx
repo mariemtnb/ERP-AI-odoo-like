@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Barcode, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   createCategory,
   createProduct,
@@ -21,6 +21,7 @@ import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useI18n } from "@/lib/i18n";
 import type { Product } from "@/types";
+import { LabelsDialog } from "./LabelsDialog";
 import { ProductForm, type ProductFormValues } from "./ProductForm";
 
 function apiError(err: any): string {
@@ -38,6 +39,7 @@ export default function ProductsPage() {
   const canWrite = user!.role !== "employee";
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [labels, setLabels] = useState(false);
   const [dialog, setDialog] = useState<"create" | Product | null>(null);
   const [error, setError] = useState("");
 
@@ -88,7 +90,9 @@ export default function ProductsPage() {
           className="max-w-xs"
         />
         <CategoriesManager canWrite={canWrite} />
+        {canWrite && <Button variant="outline" onClick={() => setLabels(true)}><Barcode className="h-4 w-4" /> {t("bc.labels")}</Button>}
       </div>
+      {labels && <LabelsDialog onClose={() => setLabels(false)} />}
 
       {isLoading ? (
         <TableSkeleton rows={5} />
@@ -121,7 +125,7 @@ export default function ProductsPage() {
           <TBody>
             {data!.results.map((p) => (
               <tr key={p.id} className={!p.is_active ? "opacity-50" : undefined}>
-                <Td className="font-mono text-xs">{p.sku}</Td>
+                <Td className="font-mono text-xs">{p.sku}{p.barcode && <div className="text-text-3">{p.barcode}</div>}</Td>
                 <Td>{p.name}</Td>
                 <Td>{p.category_name ?? "—"}</Td>
                 <Td className="text-right">

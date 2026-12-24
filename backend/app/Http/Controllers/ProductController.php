@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Support\Barcode;
 use App\Support\DrfPagination;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,7 @@ class ProductController extends Controller
         if ($search = $request->query('search')) {
             $query->where(fn ($q) => $q
                 ->where('sku', 'ilike', "%{$search}%")
+                ->orWhere('barcode', Barcode::normalize($search))
                 ->orWhere('name', 'ilike', "%{$search}%"));
         }
         if ($category = $request->query('category')) {
@@ -38,6 +40,17 @@ class ProductController extends Controller
         return [
             'sku' => ['sometimes', 'required', 'string', 'max:50',
                 Rule::unique('products', 'sku')->ignore($product?->id)],
+            'barcode' => ['sometimes', 'nullable', 'string', 'max:64', function ($attribute, $value, $fail) use ($product) {
+                $code = Barcode::normalize($value);
+                if ($code === null) {
+                    return;
+                }
+                if ($problem = Barcode::problem($code)) {
+                    $fail($problem);
+                } elseif ($other = Product::where('barcode', $code)->whereKeyNot($product?->id ?? 0)->first()) {
+                    $fail("This barcode is already on {$other->name} ({$other->sku}).");
+                }
+            }],
             'name' => ['sometimes', 'required', 'string', 'max:200'],
             'category' => ['sometimes', 'nullable', 'integer', 'exists:categories,id'],
             'description' => ['sometimes', 'string'],
@@ -58,6 +71,9 @@ class ProductController extends Controller
         if (array_key_exists('category', $data)) {
             $data['category_id'] = $data['category'];
             unset($data['category']);
+        }
+        if (array_key_exists('barcode', $data)) {
+            $data['barcode'] = Barcode::normalize($data['barcode']);
         }
         if (array_key_exists('consumption_duty_rate', $data)) {
             $data['consumption_duty_rate'] = (float) ($data['consumption_duty_rate'] ?? 0);

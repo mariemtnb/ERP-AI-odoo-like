@@ -8,6 +8,7 @@ use App\Models\Loan;
 use App\Models\LoanInstallment;
 use App\Models\PaymentInstrument;
 use App\Services\InstrumentService;
+use App\Services\LoanRepaymentService;
 use App\Services\LoanService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -65,6 +66,29 @@ class LoanController extends Controller
         $data = $request->validate(['paid_at' => ['sometimes', 'nullable', 'date']]);
 
         return $this->run(fn () => LoanService::pay($installment, $request->user(), $data['paid_at'] ?? null)->toApi());
+    }
+
+    /** Figures of an early repayment, nothing saved. */
+    public function repaymentQuote(Request $request, Loan $loan)
+    {
+        return $this->run(fn () => LoanRepaymentService::quote($loan, $this->repayment($request)));
+    }
+
+    public function repay(Request $request, Loan $loan)
+    {
+        return $this->run(fn () => LoanRepaymentService::repay($loan, $this->repayment($request), $request->user())->toApi(true));
+    }
+
+    private function repayment(Request $request): array
+    {
+        return $request->validate([
+            'date' => ['required', 'date'],
+            'amount' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
+            'interest' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'penalty' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'vat' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'mode' => ['sometimes', 'nullable', Rule::in(LoanRepaymentService::MODES)],
+        ]);
     }
 
     public function discount(Request $request, PaymentInstrument $instrument)

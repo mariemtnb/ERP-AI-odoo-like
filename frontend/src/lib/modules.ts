@@ -13,6 +13,7 @@
 export const MODULE_BY_PATH: Record<string, string> = {
   "/products": "inventory",
   "/inventory": "inventory",
+  "/stock-tasks": "inventory",
   "/lots": "lots",
   "/manufacturing": "manufacturing",
   "/suppliers": "purchasing",
@@ -33,6 +34,7 @@ export const MODULE_BY_PATH: Record<string, string> = {
   "/helpdesk": "helpdesk",
   "/owner": "profit",
   "/accounting": "accounting",
+  "/scan": "accounting",
   "/assets": "assets",
   "/payroll": "payroll",
   "/hr": "hr",

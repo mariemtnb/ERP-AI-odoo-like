@@ -33,7 +33,8 @@ class CompanyProfile extends Model
         'currency', 'currency_decimals', 'locale',
         'invoice_number_format', 'default_payment_terms_days', 'late_payment_grace_days',
         'enforce_legal_validation', 'einvoice_scope', 'einvoice_since', 'einvoice_category_ids',
-        'pos_onsite', 'pos_onsite_category', 'pos_register_id', 'pos_imdf',
+        'pos_onsite', 'pos_onsite_category', 'pos_register_id', 'pos_imdf', 'scan_auto_post',
+        'quote_validity_days', 'quote_auto_confirm',
     ];
 
     protected function casts(): array
@@ -41,6 +42,8 @@ class CompanyProfile extends Model
         return [
             'vat_registered' => 'boolean',
             'pos_onsite' => 'boolean',
+            'scan_auto_post' => 'boolean',
+            'quote_auto_confirm' => 'boolean',
             'einvoice_since' => 'date:Y-m-d',
             'einvoice_category_ids' => 'array',
             'stamp_duty_enabled' => 'boolean',

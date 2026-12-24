@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Mail, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Chatter } from "@/components/Chatter";
+import { listWarehouses } from "@/api/crm";
 import { documentsApi, extractInvoice, receivePurchase } from "@/api/documents";
 import { downloadInvoice, emailSale, generateInvoice } from "@/api/reports";
 import { listProducts } from "@/api/catalog";
@@ -17,8 +18,10 @@ import { Select } from "@/components/ui/select";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
 import { DeliveryPanel } from "@/features/documents/DeliveryPanel";
+import { QUOTE_TONE, QuotePanel } from "@/features/documents/QuotePanel";
+import { ScanField } from "@/components/ScanField";
 import { useI18n } from "@/lib/i18n";
-import type { BusinessDoc } from "@/types";
+import type { BusinessDoc, Product } from "@/types";
 
 const statusTone: Record<string, string> = {
   draft: "manager",
@@ -82,6 +85,7 @@ export default function DocumentsPage({
   const [creditIssues, setCreditIssues] = useState<{ code: string; message: string }[] | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [portalLink, setPortalLink] = useState("");
+  const [linkSent, setLinkSent] = useState(false);
   const [staged, setStaged] = useState(false); // sales: deliver in several parts
   const [closingRest, setClosingRest] = useState(false); // purchases: drop what will never arrive
   const [scanning, setScanning] = useState(false);
@@ -172,15 +176,27 @@ export default function DocumentsPage({
 
   const emailMutation = useMutation({
     mutationFn: (id: number) => emailSale(id),
-    onSuccess: (r) => { setPortalLink(r.portal_url); invalidate(); },
+    onSuccess: (r) => { setPortalLink(r.portal_url); setLinkSent(r.sent); invalidate(); },
     onError: (err: any) => setActionError(err?.response?.data?.detail ?? t("docs.actionFailed")),
   });
 
   // Partial goods receipt: a map of line id -> quantity to receive now.
   const [receiveQty, setReceiveQty] = useState<Record<number, string> | null>(null);
+  // Receiving with a scanner: +1 on the first line of this product not yet at what is left to receive.
+  const onReceiveScan = (p: Product) => {
+    const lines = (viewDoc?.lines ?? []).filter((l) => l.product === p.id);
+    if (lines.length === 0) return { ok: false, text: `${p.name} ${t("bc.notInOrder")}` };
+    const line = lines.find((l) => Number(receiveQty?.[l.id!] || 0) + 1 <= Number(l.remaining ?? l.quantity));
+    if (!line) return { ok: false, text: `${p.name} ${t("bc.allReceived")}` };
+    const n = Number((Number(receiveQty?.[line.id!] || 0) + 1).toFixed(3));
+    setReceiveQty((m) => ({ ...m!, [line.id!]: String(n) }));
+    return { ok: true, text: `${p.name} : ${n}` };
+  };
+  const [receiveIn, setReceiveIn] = useState("");
+  const receiveWarehouses = useQuery({ queryKey: ["warehouses"], queryFn: listWarehouses, enabled: receiveQty !== null }).data?.filter((w) => w.is_active) ?? [];
   const receiveMutation = useMutation({
-    mutationFn: ({ id, lines }: { id: number; lines: { line: number; quantity: number }[] }) => receivePurchase(id, lines),
-    onSuccess: (doc) => { invalidate(); setViewDoc(doc); setReceiveQty(null); setActionError(""); },
+    mutationFn: ({ id, lines }: { id: number; lines: { line: number; quantity: number }[] }) => receivePurchase(id, lines, receiveIn ? Number(receiveIn) : undefined),
+    onSuccess: (doc) => { invalidate(); qc.invalidateQueries({ queryKey: ["stock-tasks"] }); setViewDoc(doc); setReceiveQty(null); setReceiveIn(""); setActionError(""); },
     onError: (err: any) => setActionError(err?.response?.data?.detail ?? t("docs.actionFailed")),
   });
 
@@ -286,6 +302,9 @@ export default function DocumentsPage({
                 </Td>
                 <Td>
                   <Badge tone={statusTone[d.status]}>{statusLabel(d.status)}</Badge>
+                  {d.status === "draft" && d.quote_state && (
+                    <> <Badge tone={QUOTE_TONE[d.quote_state]}>{t(`qt.state.${d.quote_state}`)}</Badge></>
+                  )}
                   {(d.delivery_status === "pending" || d.delivery_status === "partial") && (
                     <> <Badge tone="amber">{t(`dlv.status.${d.delivery_status}`)}</Badge></>
                   )}
@@ -470,6 +489,9 @@ export default function DocumentsPage({
                 setViewDoc(doc ?? (await client.get(viewDoc.id)));
               }} />
             )}
+            {!isPurchase && (viewDoc.status === "draft" || viewDoc.quote_response) && (
+              <QuotePanel key={`q${viewDoc.id}`} sale={viewDoc} onChange={(doc) => { invalidate(); setViewDoc(doc); }} />
+            )}
             {!isPurchase && viewDoc.status === "draft" && (
               <label className="flex items-center gap-2 text-sm text-text-2">
                 <input type="checkbox" checked={staged} onChange={(e) => setStaged(e.target.checked)} />
@@ -488,7 +510,7 @@ export default function DocumentsPage({
             )}
             {portalLink && (
               <div className="rounded-md bg-surface-2 p-3 text-sm">
-                <p className="mb-1 text-text-2">{t("docs.emailSent")}</p>
+                <p className="mb-1 text-text-2">{t(linkSent ? "docs.emailSent" : "docs.linkNotSent")}</p>
                 <div className="flex items-center gap-2">
                   <input readOnly value={portalLink} className="flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-text-2" />
                   <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(portalLink)}>{t("common.copy")}</Button>
@@ -581,6 +603,19 @@ export default function DocumentsPage({
         <Dialog open onClose={() => setReceiveQty(null)} title={t("docs.receiveGoods")}>
           <div className="space-y-3">
             <p className="text-sm text-text-2">{t("docs.receiveHint")}</p>
+            {receiveWarehouses.length > 1 && (
+              <label className="flex items-center gap-3 text-sm">{t("wt.receiveIn")}
+                <Select className="flex-1" value={receiveIn} onChange={(e) => setReceiveIn(e.target.value)}>
+                  {receiveWarehouses.map((w) => <option key={w.id} value={w.is_default ? "" : w.id}>{w.name}</option>)}
+                </Select>
+              </label>
+            )}
+            <ScanField onProduct={onReceiveScan} hint={t("bc.receiveHint")} disabled={receiveMutation.isPending}>
+              <Button type="button" size="sm" variant="outline"
+                onClick={() => setReceiveQty((m) => Object.fromEntries(Object.keys(m!).map((k) => [k, "0"])))}>
+                {t("bc.fromZero")}
+              </Button>
+            </ScanField>
             {(viewDoc.lines ?? []).map((l) => {
               const remaining = Number(l.remaining ?? l.quantity);
               return (

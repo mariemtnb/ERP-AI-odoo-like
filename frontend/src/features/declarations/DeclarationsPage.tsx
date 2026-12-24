@@ -154,6 +154,7 @@ function DeclarationDialog({ id, onClose, onChanged }: { id: number; onClose: ()
             [t("decl.vat.deductible"), v.deductible],
             [t("decl.vat.creditNotes"), v.credit_notes_vat],
             ...(v.imports && v.imports.vat > 0 ? [[t("vat.src.imports"), v.imports.vat] as [string, number]] : []),
+            ...(v.financing && v.financing.vat > 0 ? [[t("vat.src.financing"), v.financing.vat] as [string, number]] : []),
             [t("decl.vat.carried"), v.credit_carried],
             [v.credit_out > 0 ? t("decl.vat.creditOut") : t("decl.vat.due"), v.credit_out > 0 ? v.credit_out : v.due],
           ]} />

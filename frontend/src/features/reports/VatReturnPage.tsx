@@ -87,6 +87,9 @@ export default function VatReturnPage() {
                 {v.imports.count > 0 && (
                   <SourceRow label={t("vat.src.imports")} block={{ count: v.imports.count, gross: v.imports.base + v.imports.vat, vat: v.imports.vat, by_rate: [] }} />
                 )}
+                {(v.financing?.count ?? 0) > 0 && (
+                  <SourceRow label={t("vat.src.financing")} block={{ count: v.financing!.count, gross: v.financing!.base + v.financing!.vat, vat: v.financing!.vat, by_rate: [] }} />
+                )}
                 <TotalRow label={t("vat.input")} value={v.input_vat} />
                 <TotalRow label={t("vat.beforeCredit")} value={v.vat_before_credit} top />
                 <TotalRow

@@ -11,10 +11,11 @@ use InvalidArgumentException;
 
 class WarehouseController extends Controller
 {
-    public function index()
+    /** Real warehouses; `zones=1` adds the internal zones, which can be counted. */
+    public function index(Request $request)
     {
         return response()->json([
-            'results' => Warehouse::orderByDesc('is_default')->orderBy('name')
+            'results' => Warehouse::when(! $request->boolean('zones'), fn ($q) => $q->whereNull('parent_id'))->orderByDesc('is_default')->orderBy('name')
                 ->get()->map(fn (Warehouse $w) => $w->toApi())->values()->all(),
         ]);
     }
@@ -32,14 +33,23 @@ class WarehouseController extends Controller
     public function update(Request $request, Warehouse $warehouse)
     {
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100'],
+            'name' => ['sometimes', 'string', 'max:100', \Illuminate\Validation\Rule::unique('warehouses', 'name')->ignore($warehouse->id)],
             'address' => ['sometimes', 'string'],
             'is_active' => ['sometimes', 'boolean'],
+            'reception_steps' => ['sometimes', 'integer', 'between:1,3'],
+            'delivery_steps' => ['sometimes', 'integer', 'between:1,3'],
         ]);
+        if ($warehouse->parent_id) {
+            return response()->json(['detail' => 'This is an internal zone: change its warehouse instead.'], 409);
+        }
         if (($data['is_active'] ?? true) === false && $warehouse->is_default) {
             return response()->json(['detail' => 'The default warehouse cannot be deactivated.'], 400);
         }
         $warehouse->update($data);
+        if ($warehouse->wasChanged('name')) {
+            Warehouse::where('parent_id', $warehouse->id)->get()
+                ->each(fn ($z) => $z->update(['name' => \App\Services\StockRouteService::zoneName($warehouse->name, $z->zone)]));
+        }
 
         return response()->json($warehouse->toApi());
     }
@@ -69,8 +79,8 @@ class WarehouseController extends Controller
     {
         $data = $request->validate([
             'product' => ['required', 'integer', 'exists:products,id'],
-            'from_warehouse' => ['required', 'integer', 'exists:warehouses,id'],
-            'to_warehouse' => ['required', 'integer', 'exists:warehouses,id'],
+            'from_warehouse' => ['required', 'integer', \App\Models\Warehouse::storage()],
+            'to_warehouse' => ['required', 'integer', \App\Models\Warehouse::storage()],
             'quantity' => ['required', 'numeric', 'gt:0'],
             'reason' => ['sometimes', 'string', 'max:255'],
         ]);

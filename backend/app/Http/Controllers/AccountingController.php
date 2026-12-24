@@ -101,7 +101,7 @@ class AccountingController extends Controller
 
         $source = match ($entry->reference_type) {
             'sale' => Sale::with('customer')->find($entry->reference_id),
-            'purchase' => PurchaseOrder::with('supplier')->find($entry->reference_id),
+            'purchase', 'purchase_return' => PurchaseOrder::with('supplier')->find($entry->reference_id),
             'shipment' => \App\Models\Shipment::find($entry->reference_id),
             'instrument' => PaymentInstrument::with(['customer', 'supplier'])->find($entry->reference_id),
             default => null,
@@ -135,6 +135,8 @@ class AccountingController extends Controller
             'sale' => 'A sale was confirmed or cancelled.',
             'shipment' => 'Goods of a sale left the stock, or came back.',
             'purchase' => 'Goods were received against a purchase order.',
+            'purchase_return' => 'Rejected goods were sent back to the supplier.',
+            'stock_task' => 'Rejected goods were scrapped.',
             'instrument' => 'A cheque or commercial paper changed state in its lifecycle.',
             'reconciliation' => 'A bank statement line was reconciled as an adjustment.',
             'payment' => 'A payment was recorded.',

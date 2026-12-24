@@ -27,12 +27,13 @@ class ReorderService
             ->where('is_active', true)
             ->get();
 
+        $rejected = StockRouteService::rejected(); // on hand, but no use to anyone
         $out = [];
         foreach ($rules as $rule) {
             if (! $rule->product) {
                 continue;
             }
-            $current = (float) $rule->product->quantity_in_stock;
+            $current = round((float) $rule->product->quantity_in_stock - ($rejected[$rule->product_id] ?? 0), 3);
             if ($current > (float) $rule->min_qty) {
                 continue;
             }

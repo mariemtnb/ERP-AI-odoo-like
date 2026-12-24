@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { listProducts } from "@/api/catalog";
+import { listProducts, lookupProduct } from "@/api/catalog";
 import {
   checkout as apiCheckout,
   closeSession as apiClose,
@@ -16,6 +16,7 @@ import { printTicket, type PosTicket } from "@/api/posRegister";
 import { getCompanyProfile } from "@/api/tunisia";
 import { Segmented } from "@/components/ui/segmented";
 import { useI18n } from "@/lib/i18n";
+import { fixLayout, useScanner } from "@/lib/scanner";
 import type { Product } from "@/types";
 
 type BasketLine = { product: Product; quantity: number };
@@ -122,6 +123,23 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
         ? b.map((l) => (l.product.id === p.id ? { ...l, quantity: l.quantity + 1 } : l))
         : [...b, { product: p, quantity: 1 }];
     });
+  // A scanned code (or Enter in the search box) adds the product straight to the basket.
+  const [scanned, setScanned] = useState<{ ok: boolean; text: string } | null>(null);
+  const scan = async (raw: string) => {
+    const code = raw.trim();
+    if (closing || !code) return;
+    try {
+      const p = await lookupProduct(code);
+      if (p) {
+        add(p);
+        setSearch("");
+      }
+      setScanned(p ? { ok: true, text: `+1 ${p.name}` } : { ok: false, text: `${t("bc.unknown")} ${code}` });
+    } catch {
+      setScanned({ ok: false, text: t("bc.failed") });
+    }
+  };
+  useScanner(scan);
   const setQty = (id: number, q: number) =>
     setBasket((b) => b.flatMap((l) => (l.product.id === id ? (q > 0 ? [{ ...l, quantity: q }] : []) : [l])));
 
@@ -198,7 +216,11 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
       <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 18, alignItems: "start" }}>
         {/* catalog */}
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 16 }}>
-          <Input placeholder={t("pos.searchProduct")} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input autoFocus data-scan placeholder={t("pos.searchProduct")} aria-label={t("pos.searchProduct")} value={search}
+            onChange={(e) => { setSearch(e.target.value); setScanned(null); }}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(fixLayout(e.currentTarget.value)); e.currentTarget.select(); } }} />
+          {scanned && <p role="status" className={`mt-2 text-sm ${scanned.ok ? "text-positive" : "text-danger"}`}>{scanned.text}</p>}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
             {(productsQ.data?.results ?? []).map((p) => (
               <button

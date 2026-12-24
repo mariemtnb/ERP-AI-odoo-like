@@ -113,6 +113,9 @@
     @if (($vat['imports']['vat'] ?? 0) > 0)
       <tr><td>&nbsp;&nbsp;Importations — TVA payée en douane</td><td class="r">{{ $f($vat['imports']['base']) }}</td><td></td><td></td><td class="r">{{ $f($vat['imports']['vat']) }}</td></tr>
     @endif
+    @if (($vat['financing']['vat'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;Leasing et commissions bancaires</td><td class="r">{{ $f($vat['financing']['base']) }}</td><td></td><td></td><td class="r">{{ $f($vat['financing']['vat']) }}</td></tr>
+    @endif
     <tr><td colspan="5"><strong>4 — Régularisations</strong></td></tr>
     <tr><td>&nbsp;&nbsp;Déduction complémentaire — opérations de résiliation et d'annulation (avoirs)</td><td></td><td></td><td></td><td class="r">{{ $f($vat['credit_notes_vat'] ?? 0) }}</td></tr>
     @if (($vat['vat_withheld'] ?? 0) > 0)

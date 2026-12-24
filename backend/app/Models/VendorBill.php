@@ -16,6 +16,7 @@ class VendorBill extends Model
     public const STATUS_EXCEPTION = 'exception';    // discrepancy, needs approval
     public const STATUS_APPROVED = 'approved';      // exception cleared by a manager
     public const STATUS_PAID = 'paid';
+    public const STATUS_CANCELLED = 'cancelled';    // a scanned paper taken back out of the books
 
     protected $fillable = [
         'number', 'supplier_id', 'purchase_order_id', 'bill_date', 'supplier_ref',

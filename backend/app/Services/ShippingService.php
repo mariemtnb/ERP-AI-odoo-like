@@ -8,6 +8,7 @@ use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -63,6 +64,9 @@ class ShippingService
                     'product_id' => $sale->lines->firstWhere('id', $lineId)->product_id,
                     'quantity' => $qty,
                 ]);
+            }
+            if ($planned) {
+                StockRouteService::planned($shipment, $warehouseId ? Warehouse::findOrFail($warehouseId) : Warehouse::defaultWarehouse());
             }
 
             return $shipment;
@@ -121,24 +125,45 @@ class ShippingService
         ?array $quantities = null,
         bool $backorder = false,
         ?int $warehouseId = null,
+        ?string $carrier = null,
     ): Shipment {
-        return DB::transaction(function () use ($shipment, $tracking, $user, $quantities, $backorder, $warehouseId) {
+        return DB::transaction(function () use ($shipment, $tracking, $user, $quantities, $backorder, $warehouseId, $carrier) {
             [$shipment, $sale] = self::lock($shipment);
             if ($shipment->status !== Shipment::STATUS_PENDING) {
                 throw new InvalidTransition("Only pending shipments can be shipped (status: {$shipment->status}).");
             }
 
+            // Several steps: only what was prepared can leave, and it leaves from the shipping zone.
+            $ready = StockRouteService::ready($shipment);
+            if ($ready !== null) {
+                if ($warehouseId !== null && $warehouseId !== $shipment->warehouse_id) {
+                    throw new InvalidTransition("This shipment is prepared in {$shipment->warehouse?->name}: it cannot leave from another warehouse.");
+                }
+                if (array_sum($ready) <= 0) {
+                    throw new InvalidTransition('This shipment is not prepared yet: finish its picking'.($shipment->route_steps > 2 ? ' and packing' : '').' first.');
+                }
+                $quantities ??= $ready;
+                foreach ($quantities as $lineId => $qty) {
+                    if ((float) $qty > ($ready[$lineId] ?? 0) + 0.0005) {
+                        throw new InvalidTransition('Only '.($ready[$lineId] ?? 0).' prepared of '.$shipment->lines->firstWhere('id', $lineId)?->product?->name.'.');
+                    }
+                }
+            }
             $warehouseId ??= $shipment->warehouse_id;
             $left = [];
             if ($shipment->lines->isNotEmpty()) {
                 $user ??= $shipment->creator;
                 // Remember the warehouse really used, so a cancellation puts the goods back there.
-                $warehouseId ??= \App\Models\Warehouse::defaultWarehouse()->id;
-                $left = self::takeOut($shipment, $sale, $user, $quantities, $warehouseId);
+                $warehouseId ??= Warehouse::defaultWarehouse()->id;
+                $from = $ready === null ? $warehouseId : StockRouteService::zone(Warehouse::findOrFail($warehouseId), 'shipping')->id;
+                $left = self::takeOut($shipment, $sale, $user, $quantities, $from);
+                StockRouteService::finish($shipment, $user, $shipment->lines()->get()->groupBy('product_id')
+                    ->map(fn ($g) => $g->sum(fn ($l) => (float) $l->quantity))->all());
             }
             $shipment->update([
                 'status' => Shipment::STATUS_SHIPPED,
                 'tracking_number' => $tracking,
+                'carrier' => $carrier ?: $shipment->carrier,
                 'shipped_at' => now(),
                 'warehouse_id' => $warehouseId,
             ]);
@@ -222,6 +247,8 @@ class ShippingService
             }
             if ($shipment->status === Shipment::STATUS_SHIPPED && $shipment->lines->isNotEmpty()) {
                 self::putBack($shipment, $sale, $user ?? $shipment->creator);
+            } elseif ($shipment->status === Shipment::STATUS_PENDING) {
+                StockRouteService::finish($shipment, $user ?? $shipment->creator);
             }
             $shipment->update(['status' => Shipment::STATUS_CANCELLED]);
 
@@ -278,8 +305,7 @@ class ShippingService
                 throw new InvalidTransition('Nothing was delivered yet: cancel the sale instead.');
             }
 
-            Shipment::where('sale_id', $sale->id)->where('status', Shipment::STATUS_PENDING)->get()
-                ->each(fn (Shipment $s) => $s->update(['status' => Shipment::STATUS_CANCELLED]));
+            StockRouteService::dropPending($sale, $user);
 
             $credit = [];
             foreach ($sale->lines as $line) {

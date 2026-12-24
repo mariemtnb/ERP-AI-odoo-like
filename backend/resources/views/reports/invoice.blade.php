@@ -57,7 +57,8 @@
       <td class="meta">
         <strong>{{ $invoice->number }}</strong><br>
         Date : {{ $invoice->issued_at?->format('d/m/Y') }}<br>
-        Commande : {{ $sale->number }} ({{ $sale->sale_date->format('d/m/Y') }})
+        @if (! $isQuote) Commande : {{ $sale->number }} ({{ $sale->sale_date->format('d/m/Y') }}) @endif
+        @if ($isQuote && ($sale->quote_valid_until ?? null)) Valable jusqu'au : {{ $sale->quote_valid_until->format('d/m/Y') }} @endif
       </td>
     </tr>
   </table>
@@ -65,7 +66,7 @@
   <table class="parties">
     <tr>
       <td>
-        <p class="label">Facturé à</p>
+        <p class="label">{{ $isQuote ? 'Client' : 'Facturé à' }}</p>
         <strong>{{ $sale->customer->name }}</strong><br>
         @if ($sale->customer->tax_id) Matricule fiscal : {{ $sale->customer->tax_id }}<br> @endif
         @if ($sale->customer->address) {{ $sale->customer->address }}<br> @endif
@@ -122,6 +123,25 @@
       @endforeach
     </tbody>
   </table>
+  @endif
+
+  @if ($isQuote && $stamp <= 0 && $company->stamp_duty_enabled)
+  <p class="label" style="margin-top:12px">Le timbre fiscal éventuel s'ajoute à la facture.</p>
+  @endif
+
+  @if ($response ?? null)
+  <table class="lines" style="page-break-inside: avoid"><tr>
+    <td style="width:55%">
+      <p class="label">Bon pour accord — accepté et signé en ligne</p>
+      <strong>{{ $response->signer_name }}</strong>@if ($response->signer_role) , {{ $response->signer_role }}@endif<br>
+      Le {{ $response->created_at->timezone('Africa/Tunis')->format('d/m/Y à H:i') }} (heure de Tunis)<br>
+      <span class="label">Adresse IP {{ $response->ip ?: '—' }}<br>Empreinte du contenu {{ $response->content_hash }}</span>
+    </td>
+    <td style="text-align:center">
+      @if ($signature ?? null)<img src="data:image/png;base64,{{ $signature }}" style="width:200px">
+      @else<span style="font-size:20px; font-style:italic">{{ $response->signer_name }}</span>@endif
+    </td>
+  </tr></table>
   @endif
 
   @php $e = $invoice->einvoice ?? null; @endphp

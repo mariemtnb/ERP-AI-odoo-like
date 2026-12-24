@@ -156,6 +156,7 @@ class PurchaseOrderController extends Controller
             'lines' => ['sometimes', 'array'],
             'lines.*.line' => ['required_with:lines', 'integer'],
             'lines.*.quantity' => ['required_with:lines', 'numeric', 'min:0'],
+            'warehouse' => ['sometimes', 'nullable', 'integer', \App\Models\Warehouse::storage()],
         ]);
 
         // Map of line id => quantity to receive now; null means "receive the lot".
@@ -165,7 +166,7 @@ class PurchaseOrderController extends Controller
 
         return $this->transition(
             $purchase,
-            fn ($po) => DocumentService::receivePurchase($po, $request->user(), $receiveLines)
+            fn ($po) => DocumentService::receivePurchase($po, $request->user(), $receiveLines, $data['warehouse'] ?? null)
         );
     }
 

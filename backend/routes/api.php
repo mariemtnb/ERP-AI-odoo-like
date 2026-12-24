@@ -55,6 +55,13 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:60,1');
     Route::post('portal/sales/{token}/pay', [\App\Http\Controllers\PortalController::class, 'pay'])
         ->middleware('throttle:20,1');
+    // The customer answers a quote: accept and sign, or refuse.
+    Route::post('portal/sales/{token}/accept', [\App\Http\Controllers\PortalController::class, 'accept'])
+        ->middleware('throttle:10,1');
+    Route::post('portal/sales/{token}/refuse', [\App\Http\Controllers\PortalController::class, 'refuse'])
+        ->middleware('throttle:10,1');
+    Route::get('portal/sales/{token}/pdf', [\App\Http\Controllers\PortalController::class, 'pdf'])
+        ->middleware('throttle:20,1');
     Route::get('portal/pay/{payToken}', [\App\Http\Controllers\PortalController::class, 'payIntent'])
         ->middleware('throttle:60,1');
     Route::post('portal/pay/{payToken}/confirm', [\App\Http\Controllers\PortalController::class, 'confirmPay'])
@@ -85,9 +92,17 @@ Route::prefix('v1')->group(function () {
         Route::get('categories', [CategoryController::class, 'index']);
         Route::get('categories/{category}', [CategoryController::class, 'show']);
         Route::get('products', [ProductController::class, 'index']);
+        Route::get('products/lookup', [\App\Http\Controllers\BarcodeController::class, 'lookup']);
+        Route::get('products/labels', [\App\Http\Controllers\BarcodeController::class, 'labels'])->middleware('role:admin,manager');
         Route::get('products/{product}', [ProductController::class, 'show']);
         Route::get('stock/movements', [StockMovementController::class, 'index']);
         Route::get('stock/movements/{movement}', [StockMovementController::class, 'show']);
+
+        // --- warehouse operations: anyone prepares; managers decide about rejects ---
+        Route::get('stock-tasks', [\App\Http\Controllers\StockTaskController::class, 'index']);
+        Route::get('stock-tasks/rejects', [\App\Http\Controllers\StockTaskController::class, 'rejects']);
+        Route::post('stock-tasks/{task}/complete', [\App\Http\Controllers\StockTaskController::class, 'complete']);
+        Route::post('stock-tasks/rejects/{line}/settle', [\App\Http\Controllers\StockTaskController::class, 'settle'])->middleware('role:admin,manager');
 
         // --- warehouses: everyone reads; managers/admins manage & transfer ---
         Route::get('warehouses', [\App\Http\Controllers\WarehouseController::class, 'index']);
@@ -103,6 +118,7 @@ Route::prefix('v1')->group(function () {
             Route::match(['put', 'patch'], 'categories/{category}', [CategoryController::class, 'update']);
             Route::delete('categories/{category}', [CategoryController::class, 'destroy']);
             Route::post('products', [ProductController::class, 'store']);
+            Route::post('products/barcodes', [\App\Http\Controllers\BarcodeController::class, 'generate']);
             Route::match(['put', 'patch'], 'products/{product}', [ProductController::class, 'update']);
             Route::delete('products/{product}', [ProductController::class, 'destroy']);
             Route::post('stock/movements', [StockMovementController::class, 'store']);
@@ -187,6 +203,8 @@ Route::prefix('v1')->group(function () {
         Route::get('sales/{sale}/deliveries', [SaleController::class, 'deliveries']);
         Route::post('sales/{sale}/close-remainder', [SaleController::class, 'closeRemainder'])->middleware('role:admin,manager');
         Route::match(['get', 'post'], 'sales/{sale}/invoice', [SaleController::class, 'invoice']);
+        Route::post('sales/{sale}/share', [SaleController::class, 'share']);
+        Route::get('sales/{sale}/quote', [SaleController::class, 'quotePdf']);
         Route::post('sales/{sale}/email', [SaleController::class, 'email'])->middleware('throttle:20,1');
 
         // --- point of sale: cashiers (any authenticated) run the till ---
@@ -630,6 +648,8 @@ Route::prefix('v1')->group(function () {
             Route::get('loans/{loan}', [\App\Http\Controllers\LoanController::class, 'show']);
             Route::patch('loans/{loan}', [\App\Http\Controllers\LoanController::class, 'update']);
             Route::post('loans/{loan}/activate', [\App\Http\Controllers\LoanController::class, 'activate']);
+            Route::post('loans/{loan}/repayment-quote', [\App\Http\Controllers\LoanController::class, 'repaymentQuote']);
+            Route::post('loans/{loan}/repay', [\App\Http\Controllers\LoanController::class, 'repay']);
             Route::post('loan-installments/{installment}/pay', [\App\Http\Controllers\LoanController::class, 'pay']);
             Route::post('instruments/{instrument}/discount', [\App\Http\Controllers\LoanController::class, 'discount']);
         });
@@ -785,6 +805,21 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/purchases', [ReportingController::class, 'purchasesReport']);
             Route::get('reports/stock', [ReportingController::class, 'stockReport']);
             Route::get('reports/vat', [ReportingController::class, 'vatReturn']);
+        });
+
+        // --- Any scanned paper: read, then booked in the accounts ---
+        Route::middleware('role:admin,manager')->controller(\App\Http\Controllers\DocumentScanController::class)->prefix('scans')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('options', 'options');
+            Route::put('settings', 'settings')->middleware('role:admin');
+            Route::get('links/{supplier}', 'links');
+            Route::get('{scan}', 'show');
+            Route::get('{scan}/file', 'file');
+            Route::post('{scan}/book', 'book');
+            Route::post('{scan}/undo', 'undo');
+            Route::post('{scan}/read-again', 'readAgain');
+            Route::delete('{scan}', 'destroy');
         });
 
         // --- OCR: invoice image → structured data (managers/admins) ---

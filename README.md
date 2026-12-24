@@ -30,6 +30,7 @@ reloads the demo data, `start.bat rebuild` rebuilds the images.
 cp .env.example .env        # then edit secrets
 docker compose up --build
 docker compose exec ollama ollama pull qwen3:14b   # first time only
+docker compose exec ollama ollama pull qwen3-vl:4b-instruct   # first time only: reads scanned papers
 docker compose exec backend php artisan db:seed --class=DemoSeeder --force
 ```
 
