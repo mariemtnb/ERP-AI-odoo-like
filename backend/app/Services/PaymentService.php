@@ -72,6 +72,8 @@ class PaymentService
         $direction = $data['direction'];
         $method = $data['method'];
 
+        [$data, $fx] = ForeignPaymentService::resolve($data);
+
         // Retenue à la source: `amount` is what actually moves (net); the
         // retenue clears the rest of the invoice through its own entry.
         $wh = WithholdingService::resolve($data, $decimals);
@@ -79,6 +81,14 @@ class PaymentService
             TaxDeclarationService::assertOpen($data['payment_date'] ?? null, 'a payment with a retenue');
         }
         $amount = $wh['net'];
+        // TVA withheld by a public customer (25 % of the TVA): also part of the gross, not of the cash.
+        $vatWh = PublicBodyVatService::resolve($data, $wh, $direction, $decimals);
+        if ($vatWh > 0) {
+            TaxDeclarationService::assertOpen($data['payment_date'] ?? null, 'a payment with a TVA retenue');
+            if (isset($data['gross_amount'])) {
+                $amount = round($amount - $vatWh, $decimals);
+            }
+        }
         $data['amount'] = $amount;
 
         $bill = null;
@@ -93,12 +103,17 @@ class PaymentService
         if ($amount <= 0) {
             throw new InvalidTransition('The payment amount must be greater than zero.');
         }
+        // Cash received from the limit (5 000 TND) needs the client identified.
+        if ($direction === Payment::DIRECTION_IN && $method === Payment::METHOD_CASH) {
+            CashPaymentService::assertIdentified($amount, isset($data['customer_id']) ? (int) $data['customer_id'] : null,
+                $data['payer_identity'] ?? null, (bool) ($data['identity_override'] ?? false));
+        }
         if (in_array($method, [Payment::METHOD_TRANSFER, Payment::METHOD_CARD, Payment::METHOD_DEPOSIT, Payment::METHOD_WITHDRAWAL], true)
             && empty($data['bank_account_id'])) {
             throw new InvalidTransition('This payment method needs a bank account.');
         }
 
-        return DB::transaction(function () use ($data, $user, $amount, $direction, $method, $decimals, $wh, $bill) {
+        return DB::transaction(function () use ($data, $user, $amount, $direction, $method, $decimals, $wh, $bill, $vatWh, $fx) {
             $installment = ! empty($data['installment_id'])
                 ? Installment::with('plan')->find($data['installment_id'])
                 : null;
@@ -122,6 +137,9 @@ class PaymentService
                 'journal_entry_id' => $entry?->id,
                 'reference' => $data['reference'] ?? '',
                 'notes' => $data['notes'] ?? '',
+                'payer_name' => (string) ($data['payer_name'] ?? ''),
+                'payer_identity' => (string) ($data['payer_identity'] ?? ''),
+                'identity_override' => (bool) ($data['identity_override'] ?? false),
                 'created_by' => $user->id,
                 'withholding_code' => $wh['code'],
                 'withholding_rate' => $wh['rate'],
@@ -139,6 +157,14 @@ class PaymentService
                 $whEntry = WithholdingService::post($payment, $user);
                 $payment->update(['withholding_entry_id' => $whEntry?->id]);
             }
+            if ($vatWh > 0) {
+                $payment->update(['vat_withholding_amount' => $vatWh]);
+                $payment->update(['vat_withholding_entry_id' => PublicBodyVatService::post($payment, $user)->id]);
+            }
+
+            if ($fx) {
+                ForeignPaymentService::post($payment, $bill, $fx, $user);
+            }
 
             // Keep the schedule in step with the money — but only when the
             // money actually moved. A cheque or traite is a promise: the
@@ -147,7 +173,7 @@ class PaymentService
             // would count the same payment twice.
             // The retenue settles its share of the instalment at once, even
             // when the money itself comes by cheque or traite later.
-            $credit = self::isInstrumentMethod($method) ? $wh['withholding'] : $amount + $wh['withholding'];
+            $credit = self::isInstrumentMethod($method) ? $wh['withholding'] + $vatWh : $amount + $wh['withholding'] + $vatWh;
             if ($installment && $credit > 0) {
                 InstallmentService::applyPayment(
                     $installment,
@@ -160,7 +186,7 @@ class PaymentService
             // A supplier bill is paid once payments (net + retenue) cover it.
             if ($bill) {
                 $settled = Payment::where('reference_type', 'vendor_bill')->where('reference_id', $bill->id)
-                    ->get()->sum(fn (Payment $p) => (float) $p->amount + (float) $p->withholding_amount);
+                    ->get()->sum(fn (Payment $p) => (float) $p->amount + (float) $p->withholding_amount - (float) $p->exchange_difference);
                 if ($settled + 0.0005 >= (float) $bill->total_amount) {
                     $bill->update(['status' => VendorBill::STATUS_PAID]);
                 }

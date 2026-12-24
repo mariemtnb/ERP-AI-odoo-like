@@ -65,6 +65,7 @@ final class Modules
         // purchasing
         'suppliers' => 'purchasing', 'purchases' => 'purchasing',
         'vendor-bills' => 'vendor_bills',
+        'import-files' => 'vendor_bills',
         'reorder-rules' => 'reordering', 'reorder-run' => 'reordering', 'reorder-suggestions' => 'reordering',
         'rfqs' => 'rfq',
         // sales

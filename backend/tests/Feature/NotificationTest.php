@@ -34,6 +34,10 @@ class NotificationTest extends TestCase
         $this->employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         // These tests cover the business alerts; tax deadlines have their own (FiscalCalendarTest).
         \App\Models\FiscalObligation::query()->update(['is_active' => false]);
+        // Islamic holidays typed in, so the "dates missing" reminder stays quiet.
+        foreach ([now()->year, now()->year + 1] as $y) {
+            \App\Models\PublicHoliday::create(['date' => "{$y}-06-01", 'name' => 'Aïd', 'kind' => 'islamic']);
+        }
     }
 
     private function lowStockProduct(): Product

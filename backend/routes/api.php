@@ -147,6 +147,17 @@ Route::prefix('v1')->group(function () {
 
         // --- vendor bills (3-way match): managers/admins record and clear ---
         Route::middleware('feature:vendor_bills')->group(function () {
+            // Imports: customs declaration and landed cost of a received order.
+            Route::middleware('role:admin,manager')->prefix('import-files')->controller(\App\Http\Controllers\ImportFileController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('candidates', 'candidates');
+                Route::post('/', 'store');
+                Route::get('{importFile}', 'show');
+                Route::match(['put', 'patch'], '{importFile}', 'update');
+                Route::delete('{importFile}', 'destroy');
+                Route::post('{importFile}/validate', 'confirm');
+                Route::post('{importFile}/pay-customs', 'payCustoms');
+            });
             Route::get('vendor-bills', [\App\Http\Controllers\VendorBillController::class, 'index']);
             Route::get('vendor-bills/{vendorBill}', [\App\Http\Controllers\VendorBillController::class, 'show']);
             Route::middleware('role:admin,manager')->group(function () {
@@ -182,6 +193,23 @@ Route::prefix('v1')->group(function () {
         Route::get('pos/orders', [\App\Http\Controllers\PosController::class, 'index']);
         Route::post('pos/orders', [\App\Http\Controllers\PosController::class, 'checkout']);
         Route::get('pos/orders/{order}', [\App\Http\Controllers\PosController::class, 'show']);
+        // Register journal (décret 2019-1126): cashiers print and copy their tickets, managers do the rest.
+        $reg = \App\Http\Controllers\PosRegisterController::class;
+        Route::get('pos/tickets', [$reg, 'tickets']);
+        Route::post('pos/tickets/{ticket}/print', [$reg, 'printTicket']);
+        Route::post('pos/tickets/{ticket}/copy', [$reg, 'copy']);
+        Route::middleware('role:admin,manager')->group(function () use ($reg) {
+            Route::post('pos/orders/{order}/refund', [$reg, 'refund']);
+            Route::get('pos/register', [$reg, 'status']);
+            Route::get('pos/closures', [$reg, 'closures']);
+            Route::post('pos/closures', [$reg, 'close']);
+            Route::get('pos/closures/{closure}/pdf', [$reg, 'closurePdf']);
+            Route::get('pos/journal/verify', [$reg, 'verify']);
+            Route::get('pos/journal/export', [$reg, 'export']);
+            Route::get('pos/incidents', [$reg, 'incidents']);
+            Route::post('pos/incidents', [$reg, 'storeIncident']);
+            Route::patch('pos/incidents/{incident}', [$reg, 'updateIncident']);
+        });
 
         // --- pricelists & discounts: everyone reads and resolves prices;
         //     managers/admins manage the lists and rules ---
@@ -336,12 +364,17 @@ Route::prefix('v1')->group(function () {
             Route::get('leave', [$hr, 'leaveIndex']);
             Route::post('leave', [$hr, 'requestLeave']);
             Route::get('leave/balance', [$hr, 'leaveBalance']);
+            Route::get('holidays', [\App\Http\Controllers\LabourLawController::class, 'holidays']);
             Route::get('expenses', [$hr, 'expenseIndex']);
             Route::post('expenses', [$hr, 'submitClaim']);
             // approvals: managers/admins only
             Route::middleware('role:admin,manager')->group(function () use ($hr) {
                 Route::post('leave/{leaveRequest}/{decision}', [$hr, 'decideLeave'])->whereIn('decision', ['approve', 'reject']);
                 Route::post('expenses/{expenseClaim}/{decision}', [$hr, 'decideClaim'])->whereIn('decision', ['approve', 'reject', 'reimburse']);
+                $ll = \App\Http\Controllers\LabourLawController::class;
+                Route::post('holidays', [$ll, 'storeHoliday']);
+                Route::match(['put', 'patch'], 'holidays/{holiday}', [$ll, 'updateHoliday']);
+                Route::delete('holidays/{holiday}', [$ll, 'destroyHoliday']);
             });
         });
 
@@ -409,12 +442,28 @@ Route::prefix('v1')->group(function () {
         // Reconciliation reads: admins and managers only.
         Route::middleware('role:admin,manager')->group(function () {
             Route::get('reconciliation/pending', [ReconciliationController::class, 'pending']);
+            Route::get('reconciliation/proposals', [ReconciliationController::class, 'proposals']);
+            Route::post('reconciliation/proposals', [ReconciliationController::class, 'acceptProposals']);
             Route::get('reconciliation/{bankTransaction}/suggestions', [ReconciliationController::class, 'suggestions']);
         });
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('reconciliation/{bankTransaction}/match', [ReconciliationController::class, 'match']);
             Route::post('reconciliation/{bankTransaction}/dispute', [ReconciliationController::class, 'dispute']);
             Route::delete('reconciliation/matches/{match}', [ReconciliationController::class, 'unmatch']);
+        });
+
+        // --- banking tools: bordereaux, bank forms, transfer format ---
+        Route::middleware('role:admin,manager')->group(function () {
+            $bt = \App\Http\Controllers\BankingToolsController::class;
+            Route::get('bank-accounts/{bankAccount}/tools', [$bt, 'settings']);
+            Route::put('bank-accounts/{bankAccount}/print-layouts/{kind}', [$bt, 'updateLayout']);
+            Route::get('bank-accounts/{bankAccount}/print-layouts/{kind}/test', [$bt, 'printTest']);
+            Route::put('bank-accounts/{bankAccount}/transfer-format', [$bt, 'updateTransferFormat']);
+            Route::get('bank-remittances', [$bt, 'remittances']);
+            Route::get('bank-remittances/candidates', [$bt, 'candidates']);
+            Route::post('bank-remittances', [$bt, 'storeRemittance']);
+            Route::get('bank-remittances/{remittance}/pdf', [$bt, 'remittancePdf']);
+            Route::get('instruments/{instrument}/print', [$bt, 'printInstrument']);
         });
 
         // --- cheques & effets de commerce (traites) ---
@@ -473,6 +522,43 @@ Route::prefix('v1')->group(function () {
             Route::get('withholdings', [\App\Http\Controllers\WithholdingController::class, 'index']);
             Route::get('withholdings/export', [\App\Http\Controllers\WithholdingController::class, 'export']);
             Route::get('payments/{payment}/certificate', [\App\Http\Controllers\WithholdingController::class, 'certificate']);
+        });
+
+        // --- cash payments from 5 000 TND (managers and admins) ---
+        Route::get('cash-payments', [\App\Http\Controllers\CashPaymentController::class, 'index'])->middleware('role:admin,manager');
+
+        // --- year-end filings: NCT statements, notes, liasse fiscale, RNE pack (managers and admins) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('year-end', [\App\Http\Controllers\YearEndController::class, 'show']);
+            Route::get('year-end/income-statement', [\App\Http\Controllers\YearEndController::class, 'incomeStatementPdf']);
+            Route::get('year-end/notes', [\App\Http\Controllers\YearEndController::class, 'notes']);
+            Route::put('year-end/notes', [\App\Http\Controllers\YearEndController::class, 'saveNote']);
+            Route::get('year-end/notes/pdf', [\App\Http\Controllers\YearEndController::class, 'notesPdf']);
+            Route::get('year-end/liasse', [\App\Http\Controllers\YearEndController::class, 'liasse']);
+            Route::get('year-end/pack', [\App\Http\Controllers\YearEndController::class, 'pack']);
+        });
+
+        // --- physical inventory and livre d'inventaire (managers and admins) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('inventory-counts', [\App\Http\Controllers\InventoryCountController::class, 'index']);
+            Route::post('inventory-counts', [\App\Http\Controllers\InventoryCountController::class, 'store']);
+            Route::get('inventory-counts/{count}', [\App\Http\Controllers\InventoryCountController::class, 'show']);
+            Route::post('inventory-counts/{count}/lines', [\App\Http\Controllers\InventoryCountController::class, 'record']);
+            Route::post('inventory-counts/{count}/validate', [\App\Http\Controllers\InventoryCountController::class, 'validateCount']);
+            Route::post('inventory-counts/{count}/cancel', [\App\Http\Controllers\InventoryCountController::class, 'cancel']);
+            Route::get('inventory-counts/{count}/sheet', [\App\Http\Controllers\InventoryCountController::class, 'sheet']);
+            Route::get('inventory-book', [\App\Http\Controllers\InventoryCountController::class, 'book']);
+        });
+
+        // --- TEJ: retenue certificates on tej.finances.gov.tn (managers and admins) ---
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('tej', [\App\Http\Controllers\TejController::class, 'year']);
+            Route::get('tej/{year}/{month}', [\App\Http\Controllers\TejController::class, 'month'])->whereNumber(['year', 'month']);
+            Route::post('tej/declarations', [\App\Http\Controllers\TejController::class, 'store']);
+            Route::get('tej/declarations/{declaration}/xml', [\App\Http\Controllers\TejController::class, 'download']);
+            Route::post('tej/declarations/{declaration}/file', [\App\Http\Controllers\TejController::class, 'file']);
+            Route::delete('tej/declarations/{declaration}', [\App\Http\Controllers\TejController::class, 'destroy']);
+            Route::patch('payments/{payment}/tej-number', [\App\Http\Controllers\TejController::class, 'number']);
         });
         // --- calendrier fiscal & attestations ---
         Route::middleware('role:admin,manager')->group(function () {
@@ -641,6 +727,21 @@ Route::prefix('v1')->group(function () {
                 Route::delete('payroll/lines/{line}', [PayrollController::class, 'removeLine']);
                 Route::post('payroll/runs/{run}/approve', [PayrollController::class, 'approveRun']);
                 Route::post('payroll/runs/{run}/pay', [PayrollController::class, 'payRun']);
+                Route::get('payroll/runs/{run}/transfer', [\App\Http\Controllers\BankingToolsController::class, 'salaryTransfer']);
+
+                // labour law: grids, seniority steps, overtime, attestations
+                $ll = \App\Http\Controllers\LabourLawController::class;
+                Route::post('payroll/payslips/{payslip}/overtime', [$ll, 'addOvertime']);
+                Route::get('payroll/grids', [$ll, 'grids']);
+                Route::post('payroll/grids', [$ll, 'storeGrid']);
+                Route::match(['put', 'patch'], 'payroll/grids/{grid}', [$ll, 'updateGrid']);
+                Route::delete('payroll/grids/{grid}', [$ll, 'destroyGrid']);
+                Route::get('payroll/steps-due', [$ll, 'stepsDue']);
+                Route::post('employees/{employee}/step', [$ll, 'applyStep']);
+                Route::post('employees/{employee}/grid', [$ll, 'assignGrid']);
+                Route::get('employees/{employee}/salary-history', [$ll, 'salaryHistory']);
+                Route::get('employees/{employee}/attestation-travail', [$ll, 'workAttestation']);
+                Route::get('employees/{employee}/attestation-salaire', [$ll, 'salaryAttestation']);
             });
         });
 

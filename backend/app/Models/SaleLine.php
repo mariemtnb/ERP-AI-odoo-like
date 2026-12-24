@@ -10,13 +10,16 @@ class SaleLine extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['sale_id', 'product_id', 'quantity', 'unit_price', 'discount_pct', 'tax_rate'];
+    use \App\Models\Concerns\HasTurnoverTaxes;
 
-    protected $attributes = ['discount_pct' => 0, 'tax_rate' => 0];
+    protected $fillable = ['sale_id', 'product_id', 'quantity', 'unit_price', 'discount_pct', 'tax_rate', 'suspended_rate', 'fodec_rate', 'duty_rate'];
+
+    protected $attributes = ['discount_pct' => 0, 'tax_rate' => 0, 'suspended_rate' => 0, 'fodec_rate' => 0, 'duty_rate' => 0];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price' => Money::CAST, 'discount_pct' => 'decimal:2', 'tax_rate' => Money::CAST];
+        return ['quantity' => 'decimal:3', 'unit_price' => Money::CAST, 'discount_pct' => 'decimal:2', 'tax_rate' => Money::CAST,
+            'suspended_rate' => 'decimal:2', 'fodec_rate' => 'decimal:2', 'duty_rate' => 'decimal:2'];
     }
 
     public function product(): BelongsTo
@@ -57,6 +60,12 @@ class SaleLine extends Model
             'tax_rate' => $this->tax_rate,
             'subtotal' => number_format($this->subtotal(), 2, '.', ''),
             'vat' => number_format($this->vatAmount(), 2, '.', ''),
+            'suspended_rate' => $this->suspended_rate,
+            'fodec_rate' => $this->fodec_rate,
+            'duty_rate' => $this->duty_rate,
+            'ht' => number_format($this->htAmount(), Money::SCALE, '.', ''),
+            'fodec' => number_format($this->fodecAmount(), Money::SCALE, '.', ''),
+            'duty' => number_format($this->dutyAmount(), Money::SCALE, '.', ''),
         ];
     }
 }

@@ -28,6 +28,10 @@ export interface Employee {
   cnss_number?: string;
   marital_status?: number;
   address?: string;
+  salary_grid_id?: number | null;
+  grid_step_since?: string | null;
+  leave_opening_balance?: number;
+  leave_opening_date?: string | null;
 }
 
 export interface EmployeeAdvance {
@@ -54,6 +58,9 @@ export interface PayslipLine {
   amount: string;
   is_bonus: boolean;
   employee_advance_id: number | null;
+  kind?: string;
+  hours?: number | null;
+  rate_percent?: number | null;
 }
 
 export interface Payslip {
@@ -73,6 +80,9 @@ export interface Payslip {
   css: string;
   net_pay: string;
   status: string;
+  leave_accrued?: number;
+  leave_taken?: number;
+  leave_balance?: number;
   lines?: PayslipLine[];
 }
 

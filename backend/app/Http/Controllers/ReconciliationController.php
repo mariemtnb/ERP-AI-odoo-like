@@ -24,6 +24,53 @@ class ReconciliationController extends Controller
         ]);
     }
 
+    /** Lines with a single certain explanation. */
+    public function proposals(Request $request)
+    {
+        $data = $request->validate(['bank_account' => ['required', 'integer', 'exists:bank_accounts,id']]);
+
+        return response()->json([
+            'results' => ReconciliationService::proposals(BankAccount::findOrFail($data['bank_account'])),
+        ]);
+    }
+
+    /** Confirm several proposals. They are recomputed, so a stale screen cannot match the wrong thing. */
+    public function acceptProposals(Request $request)
+    {
+        $data = $request->validate([
+            'bank_account_id' => ['required', 'integer', 'exists:bank_accounts,id'],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.transaction_id' => ['required', 'integer'],
+            'items.*.type' => ['required', 'string'],
+            'items.*.id' => ['required', 'integer'],
+        ]);
+        $current = [];
+        foreach (ReconciliationService::proposals(BankAccount::findOrFail($data['bank_account_id'])) as $p) {
+            $current[$p['transaction']['id']] = $p['suggestion'];
+        }
+
+        $matched = 0;
+        $errors = [];
+        foreach ($data['items'] as $item) {
+            $s = $current[$item['transaction_id']] ?? null;
+            if (! $s || $s['type'] !== $item['type'] || $s['id'] !== (int) $item['id']) {
+                $errors[] = ['transaction_id' => $item['transaction_id'], 'detail' => 'This proposal is no longer valid.'];
+
+                continue;
+            }
+            unset($current[$item['transaction_id']]);
+            try {
+                $tx = BankTransaction::findOrFail($item['transaction_id']);
+                ReconciliationService::match($tx, $s['type'], $s['id'], $tx->remainingAmount(), $request->user());
+                $matched++;
+            } catch (InvalidTransition|UnbalancedEntry $e) {
+                $errors[] = ['transaction_id' => $item['transaction_id'], 'detail' => $e->getMessage()];
+            }
+        }
+
+        return response()->json(['matched' => $matched, 'errors' => $errors]);
+    }
+
     public function match(Request $request, BankTransaction $bankTransaction)
     {
         $data = $request->validate([

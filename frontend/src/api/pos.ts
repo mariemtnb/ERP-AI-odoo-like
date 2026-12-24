@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { PosTicket } from "./posRegister";
 import type { Paginated } from "@/types";
 
 export interface PosSession {
@@ -16,6 +17,7 @@ export interface PosSession {
 }
 
 export interface PosOrderLine {
+  id: number;
   product: number;
   product_name: string | null;
   sku: string | null;
@@ -40,10 +42,17 @@ export interface PosOrder {
   created_at: string | null;
 }
 
+/** Training and pro-forma tickets move no stock and no money. */
+export type PosMode = "sale" | "training" | "proforma";
+
 export interface CheckoutInput {
+  mode?: PosMode;
   customer?: number | null;
   lines: { product: number; quantity: number; unit_price: number }[];
   payments: { method: "cash" | "card" | "cheque"; amount: number }[];
+  /** Cash from the legal limit: who paid. */
+  payer_name?: string;
+  payer_identity?: string;
 }
 
 export async function getCurrentSession() {
@@ -62,7 +71,8 @@ export async function closeSession(id: number, counted_cash: number) {
 }
 
 export async function checkout(input: CheckoutInput) {
-  const { data } = await api.post<PosOrder>("/pos/orders/", input);
+  // Only a real sale comes back with an order around its ticket.
+  const { data } = await api.post<Partial<PosOrder> & { ticket: PosTicket }>("/pos/orders/", input);
   return data;
 }
 

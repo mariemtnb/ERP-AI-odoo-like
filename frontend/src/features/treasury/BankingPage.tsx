@@ -1,9 +1,8 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Plus, Upload } from "lucide-react";
+import { Landmark, Plus, Settings2, Upload } from "lucide-react";
 import {
-  createBankAccount, importStatementFile, listBankAccounts, listBanks,
-  previewStatementFile,
+  createBankAccount, listBankAccounts, listBanks,
 } from "@/api/tunisia";
 import { listAccounts } from "@/api/accounting";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +17,8 @@ import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import { AccountToolsDialog } from "./AccountToolsDialog";
+import { ImportStatementDialog } from "./ImportStatementDialog";
 
 const emptyAccount = {
   bank_id: "",
@@ -37,6 +38,7 @@ export default function BankingPage() {
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [tools, setTools] = useState<{ id: number; label: string } | null>(null);
   const [form, setForm] = useState(emptyAccount);
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -139,6 +141,9 @@ export default function BankingPage() {
                   <span className="font-medium">{a.label}</span>
                   {a.is_default && <Badge tone="emerald" className="ml-2">{t("bnk.default")}</Badge>}
                   {a.branch && <p className="text-xs text-text-3">{a.branch}</p>}
+                  <Button size="sm" variant="ghost" className="-ms-2 mt-1 whitespace-nowrap" onClick={() => setTools(a)}>
+                    <Settings2 className="h-3.5 w-3.5" /> {t("bt.settings")}
+                  </Button>
                 </Td>
                 <Td>{a.bank_name ?? "—"}</Td>
                 <Td className="font-mono text-xs">{a.rib || "—"}</Td>
@@ -227,141 +232,18 @@ export default function BankingPage() {
         </form>
       </Dialog>
 
-      <ImportDialog
+      <AccountToolsDialog account={tools} onClose={() => setTools(null)} />
+
+      <ImportStatementDialog
         open={importOpen}
         onClose={() => setImportOpen(false)}
         accounts={rows}
         onImported={() => {
           qc.invalidateQueries({ queryKey: ["bank-transactions"] });
+          qc.invalidateQueries({ queryKey: ["match-proposals"] });
           qc.invalidateQueries({ queryKey: ["treasury"] });
-          setImportOpen(false);
         }}
       />
     </div>
-  );
-}
-
-function ImportDialog({
-  open,
-  onClose,
-  accounts,
-  onImported,
-}: {
-  open: boolean;
-  onClose: () => void;
-  accounts: { id: number; label: string }[];
-  onImported: () => void;
-}) {
-  const { t } = useI18n();
-  const [accountId, setAccountId] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<{ count: number; rows: any[] } | null>(null);
-  const [result, setResult] = useState<{ imported: number; skipped: number } | null>(null);
-  const [error, setError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const previewMutation = useMutation({
-    mutationFn: (f: File) => previewStatementFile(f),
-    onSuccess: (data) => {
-      setPreview(data);
-      setError("");
-    },
-    onError: (e: any) => {
-      setPreview(null);
-      setError(e?.response?.data?.detail ?? t("bnk.couldNotRead"));
-    },
-  });
-
-  const importMutation = useMutation({
-    mutationFn: () => importStatementFile(Number(accountId), file!),
-    onSuccess: (data) => {
-      setResult(data);
-      setError("");
-      onImported();
-    },
-    onError: (e: any) => setError(e?.response?.data?.detail ?? t("bnk.importFailed")),
-  });
-
-  return (
-    <Dialog open={open} onClose={onClose} title={t("bnk.importTitle")} className="max-w-2xl">
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="im-account">{t("bnk.bankAccount")}</Label>
-          <Select id="im-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">{t("pay.choose")}</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>{a.label}</option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="im-file">{t("bnk.csvFile")}</Label>
-          <input
-            ref={inputRef}
-            id="im-file"
-            type="file"
-            accept=".csv,.txt"
-            className="text-sm text-text-2"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setFile(f);
-              setResult(null);
-              if (f) previewMutation.mutate(f);
-            }}
-          />
-          <p className="text-xs text-text-3">
-            {t("bnk.csvHint")}
-          </p>
-        </div>
-
-        {preview && (
-          <div className="space-y-2">
-            <p className="text-sm text-text-2">
-              {preview.count} {t("bnk.linesFound")}
-            </p>
-            <Table>
-              <THead>
-                <tr>
-                  <Th>{t("common.date")}</Th>
-                  <Th>{t("bnk.labelCol")}</Th>
-                  <Th>{t("bnk.reference")}</Th>
-                  <Th className="text-right">{t("subs.amount")}</Th>
-                </tr>
-              </THead>
-              <TBody>
-                {preview.rows.slice(0, 6).map((r, i) => (
-                  <tr key={i}>
-                    <Td>{r.operation_date}</Td>
-                    <Td>{r.label}</Td>
-                    <Td>{r.reference}</Td>
-                    <Td className="text-right">{formatTnd(r.amount)}</Td>
-                  </tr>
-                ))}
-              </TBody>
-            </Table>
-          </div>
-        )}
-
-        {result && (
-          <p className="rounded-md bg-surface-2 p-3 text-sm text-positive">
-            {t("bnk.importedPrefix")} {result.imported} {t("bnk.linesWord")}
-            {result.skipped > 0 && ` · ${result.skipped} ${t("bnk.skippedWord")}`}.
-          </p>
-        )}
-        {error && <p className="text-sm text-danger">{error}</p>}
-
-        <Button
-          className="w-full"
-          disabled={!accountId || !file || importMutation.isPending}
-          onClick={() => importMutation.mutate()}
-        >
-          {importMutation.isPending ? t("bnk.importing") : t("bnk.import")}
-        </Button>
-        <p className="text-xs text-text-3">
-          {t("bnk.reimportSafe")}
-        </p>
-      </div>
-    </Dialog>
   );
 }

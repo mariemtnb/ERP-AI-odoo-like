@@ -80,7 +80,7 @@ class CustomerCreditService
         foreach (Payment::where('customer_id', $c->id)->where('direction', Payment::DIRECTION_IN)
             ->whereNull('installment_id')->where('is_advance', false)
             ->whereNotIn('method', [Payment::METHOD_CHEQUE, Payment::METHOD_TRAITE])->get() as $p) {
-            $apply($p->reference_type === 'sale' ? (int) $p->reference_id : null, (float) $p->amount + (float) $p->withholding_amount);
+            $apply($p->reference_type === 'sale' ? (int) $p->reference_id : null, (float) $p->amount + (float) $p->withholding_amount + (float) $p->vat_withholding_amount);
         }
         foreach (OnlinePayment::whereIn('sale_id', array_keys($invoices))->where('status', 'paid')->get() as $op) {
             $apply((int) $op->sale_id, (float) $op->amount);

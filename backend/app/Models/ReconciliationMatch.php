@@ -20,10 +20,11 @@ class ReconciliationMatch extends Model
     public const TYPE_SALE = 'sale';
     public const TYPE_PURCHASE = 'purchase';
     public const TYPE_ADJUSTMENT = 'adjustment';
+    public const TYPE_PAYROLL = 'payroll';
 
     public const TYPES = [
         self::TYPE_PAYMENT, self::TYPE_INSTRUMENT, self::TYPE_INSTALLMENT,
-        self::TYPE_SALE, self::TYPE_PURCHASE, self::TYPE_ADJUSTMENT,
+        self::TYPE_SALE, self::TYPE_PURCHASE, self::TYPE_ADJUSTMENT, self::TYPE_PAYROLL,
     ];
 
     protected $fillable = [
@@ -66,6 +67,7 @@ class ReconciliationMatch extends Model
             })(),
             self::TYPE_SALE => Sale::find($this->matchable_id)?->number ?? 'sale',
             self::TYPE_PURCHASE => PurchaseOrder::find($this->matchable_id)?->number ?? 'purchase',
+            self::TYPE_PAYROLL => PayrollRun::find($this->matchable_id)?->number ?? 'payroll',
             default => 'adjustment',
         };
     }

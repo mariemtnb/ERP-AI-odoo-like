@@ -8,6 +8,8 @@ export interface WithholdingRate {
   rate: string;
   threshold: string;
   is_active: boolean;
+  /** DGI operation code used in the TEJ file (RS1_…, RS7_…). */
+  tej_operation_code?: string | null;
 }
 
 export interface WithholdingRow {

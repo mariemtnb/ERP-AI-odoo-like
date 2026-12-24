@@ -51,7 +51,7 @@ class CorporateTaxTest extends TestCase
     {
         $p = Product::create(['sku' => 'S', 'name' => 'Service', 'sale_price' => 0, 'cost_price' => 0, 'unit' => 'u']);
         StockService::recordMovement(productId: $p->id, movementType: StockMovement::TYPE_IN, quantity: 10, user: $this->manager, reason: 'seed');
-        $c = Customer::create(['name' => 'Ministère']);
+        $c = Customer::create(['name' => 'Ministère', 'tax_id' => '0001238L/A/P/000']);   // identified: large cash receipts need it
         $s = Sale::create(['number' => 'SO-1', 'customer_id' => $c->id, 'sale_date' => '2025-05-10', 'created_by' => $this->manager->id]);
         SaleLine::create(['sale_id' => $s->id, 'product_id' => $p->id, 'quantity' => 1, 'unit_price' => 11900, 'tax_rate' => 19]);
         $s->load('lines')->recomputeTotal();

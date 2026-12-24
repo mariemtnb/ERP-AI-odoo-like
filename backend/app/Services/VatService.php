@@ -33,7 +33,8 @@ class VatService
             ->whereBetween('created_at', [$start, $end])->get());
 
         $accepted = [VendorBill::STATUS_MATCHED, VendorBill::STATUS_APPROVED, VendorBill::STATUS_PAID];
-        $bills = self::block(VendorBill::with('lines')->whereIn('status', $accepted)
+        // Import invoices carry no TVA: theirs is on the customs declaration, below.
+        $bills = self::block(VendorBill::with('lines')->whereIn('status', $accepted)->where('currency_code', '')
             ->whereBetween('bill_date', [$from, $to])->get());
         $pending = self::block(VendorBill::with('lines')->where('status', VendorBill::STATUS_EXCEPTION)
             ->whereBetween('bill_date', [$from, $to])->get());
@@ -43,7 +44,27 @@ class VatService
             ->whereNotIn('id', VendorBill::whereNotNull('purchase_order_id')->select('purchase_order_id'))
             ->get());
 
+        // Sales outside the normal TVA (rate 0 on their lines): suspension and exemption.
+        $special = Sale::with('lines')->where('status', Sale::STATUS_CONFIRMED)->whereIn('vat_regime', ['suspension', 'exempt'])
+            ->whereBetween('sale_date', [$from, $to])->get();
+        $regime = fn (string $r) => [
+            'count' => $special->where('vat_regime', $r)->count(),
+            'base' => round($special->where('vat_regime', $r)->sum(fn ($s) => $s->lines->sum(fn ($l) => $l->subtotal())), Money::SCALE),
+            'suspended_vat' => round($special->where('vat_regime', $r)->sum(fn ($s) => (float) $s->suspended_vat), Money::SCALE),
+        ];
+        // Deductions besides purchase TVA: TVA withheld by public customers, TVA recovered on bad debts.
+        $withheld = round((float) \App\Models\Payment::where('direction', \App\Models\Payment::DIRECTION_IN)
+            ->whereBetween('payment_date', [$from, $to])->sum('vat_withholding_amount'), Money::SCALE);
+        $adjustments = round((float) DB::table('vat_adjustments')->whereBetween('adjustment_date', [$from, $to])->sum('vat_amount'), Money::SCALE);
+
+        $imports = ImportFileService::vatForPeriod($from, $to);
+
         return [
+            'imports' => $imports,
+            'suspension' => $regime('suspension'),
+            'exempt' => $regime('exempt'),
+            'vat_withheld' => $withheld,
+            'vat_adjustments' => $adjustments,
             'sales' => $sales,
             'pos' => $pos,
             'credit_notes' => $notes,
@@ -51,7 +72,7 @@ class VatService
             'output_vat' => round($sales['vat'] + $pos['vat'] - $notes['vat'], Money::SCALE),
             'output_by_rate' => self::mergeRates([[$sales['by_rate'], 1], [$pos['by_rate'], 1], [$notes['by_rate'], -1]]),
             'bills' => $bills,
-            'input_vat' => $bills['vat'],
+            'input_vat' => round($bills['vat'] + $imports['vat'] + $withheld + $adjustments, Money::SCALE),
             'pending_bills' => $pending,
             'unbilled_receipts' => $unbilled,
         ];
@@ -81,6 +102,7 @@ class VatService
                 PosOrder::where('status', PosOrder::STATUS_PAID)->where('created_at', '<', $from.' 00:00:00')->min('created_at'),
                 CreditNote::where('created_at', '<', $from.' 00:00:00')->min('created_at'),
                 VendorBill::where('bill_date', '<', $from)->min('bill_date'),
+                \App\Models\ImportFile::where('status', 'validated')->where('declaration_date', '<', $from)->min('declaration_date'),
             ]);
             if ($firsts === []) {
                 return 0.0;
@@ -110,11 +132,21 @@ class VatService
     {
         $gross = 0.0;
         $vat = 0.0;
+        $fodec = ['base' => 0.0, 'amount' => 0.0];
+        $duty = ['base' => 0.0, 'amount' => 0.0];
         $byRate = [];
         foreach ($documents as $doc) {
             foreach ($doc->lines as $line) {
                 $sub = $line->subtotal();
                 $v = $line->vatAmount();
+                if (method_exists($line, 'fodecAmount') && (float) $line->fodec_rate > 0) {
+                    $fodec['base'] += $line->htAmount();
+                    $fodec['amount'] += $line->fodecAmount();
+                }
+                if (method_exists($line, 'dutyAmount') && (float) $line->duty_rate > 0) {
+                    $duty['base'] += $line->htAmount();
+                    $duty['amount'] += $line->dutyAmount();
+                }
                 $key = (string) (float) $line->tax_rate;
                 $gross += $sub;
                 $vat += $v;
@@ -128,6 +160,8 @@ class VatService
             'count' => count($documents),
             'gross' => round($gross, Money::SCALE),
             'vat' => round($vat, Money::SCALE),
+            'fodec' => array_map(fn ($x) => round($x, Money::SCALE), $fodec),
+            'duty' => array_map(fn ($x) => round($x, Money::SCALE), $duty),
             'by_rate' => self::rateRows($byRate),
         ];
     }

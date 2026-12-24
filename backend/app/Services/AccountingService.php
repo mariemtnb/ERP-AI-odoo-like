@@ -115,6 +115,29 @@ class AccountingService
      *      / Cr Sales revenue (HT) / Cr TVA collectée / Cr Timbre fiscal
      *   Dr Cost of goods sold  / Cr Inventory       (cost price, HT)
      */
+    /** [FODEC, droit de consommation] contained in document lines. */
+    public static function turnoverTaxes($lines): array
+    {
+        return [
+            round((float) collect($lines)->sum(fn ($l) => method_exists($l, 'fodecAmount') ? $l->fodecAmount() : 0), Money::SCALE),
+            round((float) collect($lines)->sum(fn ($l) => method_exists($l, 'dutyAmount') ? $l->dutyAmount() : 0), Money::SCALE),
+        ];
+    }
+
+    /** Ledger lines for FODEC and droit de consommation, on the given side. */
+    public static function turnoverTaxLines(float $fodec, float $duty, string $side, string $number): array
+    {
+        $out = [];
+        if ($fodec > 0) {
+            $out[] = ['account' => AccountMap::code('fodec_payable'), $side => $fodec, 'label' => "FODEC {$number}"];
+        }
+        if ($duty > 0) {
+            $out[] = ['account' => AccountMap::code('consumption_duty_payable'), $side => $duty, 'label' => "Droit de consommation {$number}"];
+        }
+
+        return $out;
+    }
+
     public static function postSaleConfirmed(Sale $sale, User $user): ?JournalEntry
     {
         $total = round((float) $sale->total_amount, Money::SCALE);
@@ -124,7 +147,9 @@ class AccountingService
         // The timbre fiscal and the TVA are collected for the State, not revenue.
         $stamp = round((float) $sale->stamp_duty, Money::SCALE);
         $vat = round((float) $sale->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
-        $revenue = round($total - $stamp - $vat, Money::SCALE);
+        // FODEC and droit de consommation are collected for the State too.
+        [$fodec, $duty] = self::turnoverTaxes($sale->lines);
+        $revenue = round($total - $stamp - $vat - $fodec - $duty, Money::SCALE);
 
         $cogs = 0.0;
         foreach ($sale->lines as $line) {
@@ -145,6 +170,7 @@ class AccountingService
         if ($stamp > 0) {
             $lines[] = ['account' => AccountMap::code('stamp_duty'), 'credit' => $stamp, 'label' => "Timbre fiscal {$sale->number}"];
         }
+        array_push($lines, ...self::turnoverTaxLines($fodec, $duty, 'credit', $sale->number));
         if ($cogs > 0) {
             $lines[] = ['account' => AccountMap::code('cogs'), 'debit' => $cogs, 'label' => "COGS {$sale->number}"];
             $lines[] = ['account' => AccountMap::code('inventory'), 'credit' => $cogs, 'label' => "COGS {$sale->number}"];
@@ -173,7 +199,8 @@ class AccountingService
             return null;
         }
         $vat = round((float) $order->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
-        $revenue = round($total - $vat, Money::SCALE);
+        [$fodec, $duty] = self::turnoverTaxes($order->lines);
+        $revenue = round($total - $vat - $fodec - $duty, Money::SCALE);
 
         $cogs = 0.0;
         foreach ($order->lines as $line) {
@@ -189,6 +216,7 @@ class AccountingService
         if ($vat > 0) {
             $lines[] = ['account' => AccountMap::code('vat_collected'), 'credit' => $vat, 'label' => "TVA {$order->number}"];
         }
+        array_push($lines, ...self::turnoverTaxLines($fodec, $duty, 'credit', $order->number));
         if ($cogs > 0) {
             $lines[] = ['account' => AccountMap::code('cogs'), 'debit' => $cogs, 'label' => "COGS {$order->number}"];
             $lines[] = ['account' => AccountMap::code('inventory'), 'credit' => $cogs, 'label' => "COGS {$order->number}"];
@@ -198,6 +226,44 @@ class AccountingService
             lines: $lines,
             user: $user,
             memo: "POS sale {$order->number}",
+            referenceType: 'pos',
+            referenceId: $order->id,
+            journalCode: Journal::CASH,
+        );
+    }
+
+    /**
+     * POS refund: the opposite of the sale entry. Its order carries negative
+     * amounts; the goods come back at today's average cost.
+     */
+    public static function postPosRefund(\App\Models\PosOrder $order, User $user): ?JournalEntry
+    {
+        $total = round(-(float) $order->total_amount, Money::SCALE);
+        if ($total <= 0) {
+            return null;
+        }
+        $vat = round(-(float) $order->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
+        [$fodec, $duty] = array_map(fn ($x) => round(-$x, Money::SCALE), self::turnoverTaxes($order->lines));
+        $cost = round((float) $order->lines->sum(fn ($l) => -(float) $l->quantity
+            * ($l->product ? InventoryValuationService::unitCost($l->product) : 0.0)), Money::SCALE);
+
+        $lines = [
+            ['account' => AccountMap::code('revenue'), 'debit' => round($total - $vat - $fodec - $duty, Money::SCALE), 'label' => "POS refund {$order->number}"],
+            ['account' => AccountMap::code('cash'), 'credit' => $total, 'label' => "POS refund {$order->number}"],
+        ];
+        if ($vat > 0) {
+            $lines[] = ['account' => AccountMap::code('vat_collected'), 'debit' => $vat, 'label' => "TVA {$order->number}"];
+        }
+        array_push($lines, ...self::turnoverTaxLines($fodec, $duty, 'debit', $order->number));
+        if ($cost > 0) {
+            $lines[] = ['account' => AccountMap::code('inventory'), 'debit' => $cost, 'label' => "COGS {$order->number}"];
+            $lines[] = ['account' => AccountMap::code('cogs'), 'credit' => $cost, 'label' => "COGS {$order->number}"];
+        }
+
+        return self::post(
+            lines: $lines,
+            user: $user,
+            memo: "POS refund {$order->number}",
             referenceType: 'pos',
             referenceId: $order->id,
             journalCode: Journal::CASH,

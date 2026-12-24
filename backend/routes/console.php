@@ -22,3 +22,10 @@ Artisan::command('inspire', function () {
     ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->onOneServer();
+
+// Closing report of the cash register for days that are over (catches up missed days).
+\Illuminate\Support\Facades\Schedule::command('pos:close-days')
+    ->timezone('Africa/Tunis')
+    ->dailyAt('00:05')
+    ->withoutOverlapping()
+    ->onOneServer();

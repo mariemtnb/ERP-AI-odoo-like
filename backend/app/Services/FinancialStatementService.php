@@ -110,6 +110,12 @@ class FinancialStatementService
         };
     }
 
+    /** Public access to account balances (liasse fiscale, notes). */
+    public static function accountBalances(?string $from, string $to, bool $excludeClosing = false): array
+    {
+        return self::balances($from, $to, $excludeClosing);
+    }
+
     /** Net (debit − credit) per account up to a date, optionally excluding closing entries. */
     private static function balances(?string $from, string $to, bool $excludeClosing = false): array
     {

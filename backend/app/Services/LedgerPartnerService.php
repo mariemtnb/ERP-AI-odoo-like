@@ -50,7 +50,7 @@ class LedgerPartnerService
 
         // Payments are posted under their document's reference: find them by entry.
         if ($entryId) {
-            $p = DB::table('payments')->where('journal_entry_id', $entryId)->orWhere('withholding_entry_id', $entryId)->first(['customer_id', 'supplier_id']);
+            $p = DB::table('payments')->where('journal_entry_id', $entryId)->orWhere('withholding_entry_id', $entryId)->orWhere('exchange_entry_id', $entryId)->first(['customer_id', 'supplier_id']);
             if ($r = $pick($p)) {
                 return $r;
             }

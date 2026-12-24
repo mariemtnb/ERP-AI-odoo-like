@@ -23,6 +23,8 @@ class CompanyProfile extends Model
         'trade_register', 'customs_code',
         'fiscal_regime', 'vat_registered', 'default_vat_rate', 'withholding_rate',
         'stamp_duty_amount', 'stamp_duty_enabled', 'stamp_duty_brackets', 'fiscal_year_start_month',
+        'liasse_amount_unit', 'vat_withholding_rate', 'vat_withholding_threshold',
+        'cash_limit', 'cash_fine_rate', 'cash_fine_minimum', 'cash_identity_penalty_rate',
         'activity', 'tfp_rate', 'foprolos_rate', 'tcl_rate', 'fodec_rate', 'declaration_due_day', 'recette_name', 'recette_code',
         'late_penalty_monthly_rate', 'late_penalty_fixed_rate', 'late_penalty_fixed_after_days',
         'cnss_employer_number', 'cnss_operating_code',
@@ -31,12 +33,14 @@ class CompanyProfile extends Model
         'currency', 'currency_decimals', 'locale',
         'invoice_number_format', 'default_payment_terms_days', 'late_payment_grace_days',
         'enforce_legal_validation', 'einvoice_scope', 'einvoice_since', 'einvoice_category_ids',
+        'pos_onsite', 'pos_onsite_category', 'pos_register_id', 'pos_imdf',
     ];
 
     protected function casts(): array
     {
         return [
             'vat_registered' => 'boolean',
+            'pos_onsite' => 'boolean',
             'einvoice_since' => 'date:Y-m-d',
             'einvoice_category_ids' => 'array',
             'stamp_duty_enabled' => 'boolean',
@@ -109,6 +113,17 @@ class CompanyProfile extends Model
             'stamp_duty_enabled' => $this->stamp_duty_enabled,
             'stamp_duty_brackets' => $this->stamp_duty_brackets ?? [],
             'activity' => $this->activity,
+            'liasse_amount_unit' => $this->liasse_amount_unit ?? 'millimes',
+            'vat_withholding_rate' => $this->vat_withholding_rate,
+            'vat_withholding_threshold' => $this->vat_withholding_threshold,
+            'cash_limit' => $this->cash_limit,
+            'pos_onsite' => (bool) $this->pos_onsite,
+            'pos_onsite_category' => $this->pos_onsite_category,
+            'pos_register_id' => $this->pos_register_id,
+            'pos_imdf' => $this->pos_imdf,
+            'cash_fine_rate' => $this->cash_fine_rate,
+            'cash_fine_minimum' => $this->cash_fine_minimum,
+            'cash_identity_penalty_rate' => $this->cash_identity_penalty_rate,
             'tfp_rate' => (string) $this->tfp_rate,
             'foprolos_rate' => (string) $this->foprolos_rate,
             'tcl_rate' => (string) $this->tcl_rate,

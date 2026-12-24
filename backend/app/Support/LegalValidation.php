@@ -45,6 +45,24 @@ class LegalValidation
         return $warnings;
     }
 
+    /**
+     * 20 digits whose last two are the control key: the whole number is a
+     * multiple of 97. That is also why every Tunisian IBAN begins with TN59.
+     */
+    public static function isValidRib(?string $rib): bool
+    {
+        $rib = preg_replace('/[\s-]/', '', (string) $rib);
+        if (! preg_match('/^\d{20}$/', $rib) || ! trim($rib, '0')) {
+            return false;
+        }
+        $rest = 0;
+        foreach (str_split($rib) as $digit) {
+            $rest = ($rest * 10 + (int) $digit) % 97;
+        }
+
+        return $rest === 0;
+    }
+
     /** @return string[] */
     public static function checkIban(?string $iban): array
     {

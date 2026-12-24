@@ -70,6 +70,7 @@ class SaleController extends Controller
                 $price = $line['unit_price'] ?? \App\Services\PricingService::priceFor(
                     $product, (float) $line['quantity'], $customer
                 );
+                [$fodecRate, $dutyRate] = \App\Models\Product::turnoverTaxRatesFor((int) $line['product']);
                 SaleLine::create([
                     'sale_id' => $sale->id,
                     'product_id' => $line['product'],
@@ -77,6 +78,8 @@ class SaleController extends Controller
                     'unit_price' => $price,
                     'discount_pct' => $line['discount_pct'] ?? 0,
                     'tax_rate' => $line['tax_rate'] ?? \App\Models\Product::vatRateFor((int) $line['product']),
+                    'fodec_rate' => $fodecRate,
+                    'duty_rate' => $dutyRate,
                 ]);
             }
             $sale->load('lines')->recomputeTotal();

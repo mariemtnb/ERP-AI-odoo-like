@@ -162,6 +162,6 @@ class PosTest extends TestCase
             ->postJson("/api/v1/pos/session/{$session->id}/close", ['counted_cash' => 23])
             ->assertOk()
             ->assertJsonPath('status', 'closed')
-            ->assertJsonPath('expected_cash', '23.000'); // 20 + 3 cash
+            ->assertJsonPath('expected_cash', '22.400'); // 20 + 3 cash - 0.60 change
     }
 }

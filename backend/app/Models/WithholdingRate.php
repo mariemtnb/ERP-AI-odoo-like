@@ -11,7 +11,7 @@ class WithholdingRate extends Model
 {
     use Auditable;
 
-    protected $fillable = ['code', 'label', 'rate', 'threshold', 'is_active', 'declaration_line'];
+    protected $fillable = ['code', 'label', 'rate', 'threshold', 'is_active', 'declaration_line', 'tej_operation_code'];
 
     protected $attributes = ['threshold' => 0, 'is_active' => true, 'declaration_line' => ''];
 
@@ -30,6 +30,7 @@ class WithholdingRate extends Model
             'threshold' => (string) $this->threshold,
             'is_active' => $this->is_active,
             'declaration_line' => $this->declaration_line,
+            'tej_operation_code' => $this->tej_operation_code,
         ];
     }
 }

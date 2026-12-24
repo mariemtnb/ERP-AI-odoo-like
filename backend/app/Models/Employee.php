@@ -21,6 +21,7 @@ class Employee extends Model
         'base_salary', 'head_of_family', 'dependent_children', 'currency', 'hire_date',
         'end_date', 'phone', 'email', 'rib', 'bank_account_id', 'is_active', 'notes',
         'cin', 'id_type', 'cnss_number', 'marital_status', 'address',
+        'salary_grid_id', 'grid_step_since', 'leave_opening_balance', 'leave_opening_date',
     ];
 
     protected $attributes = [
@@ -39,7 +40,20 @@ class Employee extends Model
             'hire_date' => 'date:Y-m-d',
             'end_date' => 'date:Y-m-d',
             'is_active' => 'boolean',
+            'grid_step_since' => 'date:Y-m-d',
+            'leave_opening_balance' => 'decimal:2',
+            'leave_opening_date' => 'date:Y-m-d',
         ];
+    }
+
+    public function salaryGrid(): BelongsTo
+    {
+        return $this->belongsTo(SalaryGrid::class);
+    }
+
+    public function salaryChanges(): HasMany
+    {
+        return $this->hasMany(EmployeeSalaryChange::class)->orderByDesc('effective_date')->orderByDesc('id');
     }
 
     public function user(): BelongsTo
@@ -105,6 +119,11 @@ class Employee extends Model
             'is_active' => $this->is_active,
             'outstanding_advance' => number_format($this->outstandingAdvance(), 3, '.', ''),
             'notes' => $this->notes,
+            'salary_grid_id' => $this->salary_grid_id,
+            'salary_grid' => $this->salaryGrid?->toApi(),
+            'grid_step_since' => $this->grid_step_since?->format('Y-m-d'),
+            'leave_opening_balance' => (float) $this->leave_opening_balance,
+            'leave_opening_date' => $this->leave_opening_date?->format('Y-m-d'),
         ];
     }
 }

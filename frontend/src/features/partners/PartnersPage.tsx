@@ -17,7 +17,9 @@ import type { Partner } from "@/types";
 import { Select } from "@/components/ui/select";
 import { listWithholdingRates } from "@/api/withholding";
 
-const empty = { name: "", email: "", phone: "", address: "", notes: "", tax_id: "", stamp_exempt: false, country: "TN", einvoice_mode: "auto", withholding_code: "", credit_limit: "", payment_terms_days: "", credit_hold: false };
+const empty = { name: "", email: "", phone: "", address: "", notes: "", tax_id: "", stamp_exempt: false, country: "TN", einvoice_mode: "auto", withholding_code: "", credit_limit: "", payment_terms_days: "", credit_hold: false,
+  tej_id_type: "mf", tej_id_number: "", birth_date: "", is_resident: true, activity: "", tej_operation_code: "",
+  vat_regime: "normal", vat_document_number: "", vat_document_date: "", vat_document_valid_until: "", is_public_body: false };
 
 export default function PartnersPage({
   kind,
@@ -47,12 +49,18 @@ export default function PartnersPage({
   const invalidate = () => qc.invalidateQueries({ queryKey: [kind] });
 
   function payload() {
-    const { stamp_exempt, country, einvoice_mode, withholding_code, credit_limit, payment_terms_days, credit_hold, ...common } = form;
+    const { stamp_exempt, country, einvoice_mode, withholding_code, credit_limit, payment_terms_days, credit_hold,
+      tej_id_type, tej_id_number, birth_date, is_resident, activity, tej_operation_code,
+      vat_regime, vat_document_number, vat_document_date, vat_document_valid_until, is_public_body, ...common } = form;
     return kind === "customers"
       ? { ...common, stamp_exempt, credit_hold, country: (country || "TN").toUpperCase(), einvoice_mode: einvoice_mode as Partner["einvoice_mode"],
           credit_limit: credit_limit === "" ? null : Number(credit_limit),
-          payment_terms_days: payment_terms_days === "" ? null : Number(payment_terms_days) }
-      : { ...common, withholding_code: withholding_code || null };
+          payment_terms_days: payment_terms_days === "" ? null : Number(payment_terms_days),
+          vat_regime: vat_regime as Partner["vat_regime"], vat_document_number,
+          vat_document_date: vat_document_date || null, vat_document_valid_until: vat_document_valid_until || null, is_public_body }
+      : { ...common, withholding_code: withholding_code || null, country: (country || "TN").toUpperCase(),
+          tej_id_type: tej_id_type as Partner["tej_id_type"], tej_id_number, birth_date: birth_date || null, is_resident, activity,
+          tej_operation_code: tej_operation_code.trim().toUpperCase() || null };
   }
 
   const saveMutation = useMutation({
@@ -94,6 +102,17 @@ export default function PartnersPage({
             credit_limit: target.credit_limit != null ? String(target.credit_limit) : "",
             payment_terms_days: target.payment_terms_days != null ? String(target.payment_terms_days) : "",
             credit_hold: !!target.credit_hold,
+            tej_id_type: target.tej_id_type ?? "mf",
+            tej_id_number: target.tej_id_number ?? "",
+            birth_date: target.birth_date ?? "",
+            is_resident: target.is_resident ?? true,
+            activity: target.activity ?? "",
+            tej_operation_code: target.tej_operation_code ?? "",
+            vat_regime: target.vat_regime ?? "normal",
+            vat_document_number: target.vat_document_number ?? "",
+            vat_document_date: target.vat_document_date ?? "",
+            vat_document_valid_until: target.vat_document_valid_until ?? "",
+            is_public_body: !!target.is_public_body,
           }
     );
     setDialog(target);
@@ -237,6 +256,48 @@ export default function PartnersPage({
               </label>
             )}
           </div>
+          {kind === "suppliers" && (
+            <fieldset className="grid grid-cols-2 gap-4 rounded-md border border-border p-3">
+              <legend className="px-1 text-xs font-medium text-text-2">{t("tej.supplierBlock")}</legend>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-tejtype">{t("tej.idType")}</Label>
+                <Select id="p-tejtype" value={form.tej_id_type} onChange={set("tej_id_type")}>
+                  {["mf", "cin", "passport", "residence", "other"].map((k) => <option key={k} value={k}>{t(`tej.id.${k}`)}</option>)}
+                </Select>
+              </div>
+              {form.tej_id_type !== "mf" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-tejnum">{t("tej.idNumber")}</Label>
+                  <Input id="p-tejnum" value={form.tej_id_number} onChange={set("tej_id_number")} placeholder={form.tej_id_type === "cin" ? "01234567" : ""} />
+                </div>
+              )}
+              {["cin", "passport", "residence"].includes(form.tej_id_type) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-birth">{t("tej.birthDate")}</Label>
+                  <Input id="p-birth" type="date" value={form.birth_date} onChange={set("birth_date")} />
+                </div>
+              )}
+              {["passport", "residence", "other"].includes(form.tej_id_type) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-scountry">{t("ei.country")}</Label>
+                  <Input id="p-scountry" maxLength={2} value={form.country} onChange={set("country")} placeholder="FR" />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="p-activity">{t("tej.activity")}</Label>
+                <Input id="p-activity" value={form.activity} onChange={set("activity")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-tejop">{t("tej.operationCode")}</Label>
+                <Input id="p-tejop" value={form.tej_operation_code} onChange={set("tej_operation_code")} placeholder={t("tej.operationCodeHint")} />
+              </div>
+              <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
+                <input type="checkbox" checked={form.is_resident} onChange={(e) => setForm((f) => ({ ...f, is_resident: e.target.checked }))} />
+                {t("tej.resident")}
+              </label>
+              <p className="col-span-2 text-xs text-text-3">{t("tej.supplierHint")}</p>
+            </fieldset>
+          )}
           {kind === "customers" && (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
@@ -260,6 +321,34 @@ export default function PartnersPage({
               <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
                 <input type="checkbox" checked={form.credit_hold} onChange={(e) => setForm((f) => ({ ...f, credit_hold: e.target.checked }))} />
                 {t("cc.hold")}
+              </label>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-vatregime">{t("tva.regime")}</Label>
+                <Select id="p-vatregime" value={form.vat_regime} onChange={set("vat_regime")}>
+                  {["normal", "suspension", "exempt"].map((r) => <option key={r} value={r}>{t(`tva.regime.${r}`)}</option>)}
+                </Select>
+              </div>
+              {form.vat_regime !== "normal" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="p-vatdoc">{t(form.vat_regime === "suspension" ? "tva.visa" : "tva.attestation")}</Label>
+                  <Input id="p-vatdoc" value={form.vat_document_number} onChange={set("vat_document_number")} />
+                </div>
+              ) : <div />}
+              {form.vat_regime !== "normal" && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="p-vatdate">{t("tva.docDate")}</Label>
+                    <Input id="p-vatdate" type="date" value={form.vat_document_date} onChange={set("vat_document_date")} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="p-vatvalid">{t("tva.docValid")}</Label>
+                    <Input id="p-vatvalid" type="date" value={form.vat_document_valid_until} onChange={set("vat_document_valid_until")} />
+                  </div>
+                </>
+              )}
+              <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
+                <input type="checkbox" checked={form.is_public_body} onChange={(e) => setForm((f) => ({ ...f, is_public_body: e.target.checked }))} />
+                {t("tva.publicBody")}
               </label>
             </div>
           )}

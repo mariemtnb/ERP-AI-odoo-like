@@ -19,6 +19,7 @@ class BankAccount extends Model
         'bank_id', 'label', 'branch', 'rib', 'iban', 'account_number', 'currency',
         'gl_account_id', 'opening_balance', 'opening_date', 'current_balance',
         'last_reconciled_at', 'is_default', 'is_active',
+        'statement_mapping', 'print_layouts', 'transfer_format',
     ];
 
     protected $attributes = [
@@ -30,6 +31,7 @@ class BankAccount extends Model
     protected function casts(): array
     {
         return [
+            'statement_mapping' => 'array', 'print_layouts' => 'array', 'transfer_format' => 'array',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
             'opening_date' => 'date:Y-m-d',

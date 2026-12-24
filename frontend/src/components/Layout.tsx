@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  BarChart3, BookOpen, Boxes, Building2, CalendarClock, ClipboardList, Coffee, Coins, Contact, Factory, FileText, FolderKanban, Landmark,
+  BarChart3, BookOpen, Boxes, ClipboardCheck, FileArchive, FileCheck2, Building2, CalendarClock, ClipboardList, Coffee, Coins, Contact, Factory, FileText, FolderKanban, Landmark,
   LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
-  FileSpreadsheet, Percent, ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, ShoppingBag,
+  FileSpreadsheet, Gavel, Percent, ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, Ship, ShoppingBag,
   ShoppingCart, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet,
 } from "lucide-react";
 import { useTheme, THEME_ORDER } from "@/lib/theme";
@@ -48,6 +48,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/products", label: "nav.products", icon: Package, feature: "inventory" },
       { to: "/inventory", label: "nav.inventory", icon: Boxes, feature: "inventory" },
       { to: "/lots", label: "nav.lots", icon: CalendarClock, roles: ["admin", "manager"], feature: "lots" },
+      { to: "/stock-counts", label: "nav.stockCounts", icon: ClipboardCheck, roles: ["admin", "manager"], feature: "inventory" },
       { to: "/manufacturing", label: "nav.manufacturing", icon: Factory, roles: ["admin", "manager"], feature: "manufacturing" },
     ],
   },
@@ -56,6 +57,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/suppliers", label: "nav.suppliers", icon: Truck, feature: "purchasing" },
       { to: "/purchases", label: "nav.purchases", icon: ShoppingBag, feature: "purchasing" },
+      { to: "/import-files", label: "nav.imports", icon: Ship, roles: ["admin", "manager"], feature: "vendor_bills" },
       { to: "/vendor-bills", label: "nav.vendorBills", icon: ReceiptText, roles: ["admin", "manager"], feature: "vendor_bills" },
       { to: "/reordering", label: "nav.reordering", icon: RefreshCw, roles: ["admin", "manager"], feature: "reordering" },
       { to: "/rfqs", label: "nav.rfqs", icon: ClipboardList, roles: ["admin", "manager"], feature: "rfq" },
@@ -67,6 +69,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/customers", label: "nav.customers", icon: UserSquare2, feature: "sales" },
       { to: "/sales", label: "nav.sales", icon: ShoppingCart, feature: "sales" },
       { to: "/pos", label: "nav.pos", icon: Store, feature: "pos" },
+      { to: "/pos-register", label: "nav.posRegister", icon: ReceiptText, feature: "pos" },
       { to: "/pricelists", label: "nav.pricelists", icon: Tag, roles: ["admin", "manager"], feature: "pricelists" },
       { to: "/subscriptions", label: "nav.subscriptions", icon: Repeat, roles: ["admin", "manager"], feature: "subscriptions" },
       { to: "/returns", label: "nav.returns", icon: Undo2, roles: ["admin", "manager"], feature: "returns" },
@@ -88,6 +91,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/owner", label: "nav.profit", icon: TrendingUp, roles: ["admin", "manager"] },
       { to: "/accounting", label: "nav.accounting", icon: BookOpen, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/statements", label: "nav.statements", icon: Scale, roles: ["admin", "manager"], feature: "accounting" },
+      { to: "/year-end", label: "nav.yearEnd", icon: FileArchive, roles: ["admin", "manager"], feature: "accounting" },
       { to: "/assets", label: "nav.assets", icon: Building2, roles: ["admin", "manager"], feature: "assets" },
     ],
   },
@@ -96,6 +100,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/payroll", label: "nav.payroll", icon: Wallet, roles: ["admin", "manager"], feature: "payroll" },
       { to: "/hr", label: "nav.hr", icon: UserCog, roles: ["admin", "manager"], feature: "hr" },
+      { to: "/labour-law", label: "nav.labourLaw", icon: Gavel, roles: ["admin", "manager"], feature: "payroll" },
     ],
   },
   {
@@ -119,6 +124,8 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/corporate-tax", label: "nav.corporateTax", icon: Landmark, roles: ["admin", "manager"], feature: "reports" },
       { to: "/payroll-declarations", label: "nav.payrollDeclarations", icon: FileSpreadsheet, roles: ["admin", "manager"], feature: "reports" },
       { to: "/withholdings", label: "nav.withholdings", icon: Percent, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/tej", label: "nav.tej", icon: FileCheck2, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/cash-payments", label: "nav.cash", icon: Coins, roles: ["admin", "manager"], feature: "reports" },
       { to: "/einvoices", label: "nav.einvoices", icon: ReceiptText, roles: ["admin", "manager"], feature: "reports" },
       { to: "/report-builder", label: "nav.reportBuilder", icon: BarChart3, roles: ["admin", "manager"], feature: "bi" },
       { to: "/assistant", label: "nav.assistant", icon: Sparkles, live: true, feature: "ai" },

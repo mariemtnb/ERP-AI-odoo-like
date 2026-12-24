@@ -39,11 +39,17 @@ class Payment extends Model
         'installment_id', 'reference_type', 'reference_id', 'is_advance',
         'journal_entry_id', 'reference', 'notes', 'created_by',
         'withholding_code', 'withholding_rate', 'withholding_amount', 'withholding_entry_id', 'certificate_number',
+        'tej_declaration_id', 'tej_number', 'tej_cancelled', 'vat_withholding_amount', 'vat_withholding_entry_id',
+        'payer_name', 'payer_identity', 'identity_override',
+        'foreign_amount', 'exchange_rate', 'exchange_difference', 'exchange_entry_id',
     ];
 
     protected $attributes = [
         'reference_type' => '', 'is_advance' => false, 'reference' => '', 'notes' => '',
         'withholding_rate' => 0, 'withholding_amount' => 0, 'certificate_number' => '',
+        'tej_number' => '', 'tej_cancelled' => false, 'vat_withholding_amount' => 0,
+        'payer_name' => '', 'payer_identity' => '', 'identity_override' => false,
+        'foreign_amount' => 0, 'exchange_rate' => 0, 'exchange_difference' => 0,
     ];
 
     protected function casts(): array
@@ -51,8 +57,12 @@ class Payment extends Model
         return [
             'payment_date' => 'date:Y-m-d',
             'is_advance' => 'boolean',
+            'tej_cancelled' => 'boolean',
+            'identity_override' => 'boolean',
             'withholding_rate' => 'decimal:2',
             'withholding_amount' => \App\Support\Money::CAST,
+            'vat_withholding_amount' => \App\Support\Money::CAST,
+            'foreign_amount' => 'float', 'exchange_rate' => 'float', 'exchange_difference' => 'float',
         ];
     }
 
@@ -64,6 +74,12 @@ class Payment extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    /** The TEJ file that last carried this payment's certificate. */
+    public function tejDeclaration(): BelongsTo
+    {
+        return $this->belongsTo(TejDeclaration::class);
     }
 
     public function bankAccount(): BelongsTo
@@ -115,8 +131,18 @@ class Payment extends Model
             'withholding_code' => $this->withholding_code,
             'withholding_rate' => (string) $this->withholding_rate,
             'withholding_amount' => (string) $this->withholding_amount,
-            'gross_amount' => number_format((float) $this->amount + (float) $this->withholding_amount, \App\Support\Money::SCALE, '.', ''),
+            'vat_withholding_amount' => $this->vat_withholding_amount,
+            'payer_name' => $this->payer_name,
+            'payer_identity' => $this->payer_identity,
+            'identity_override' => (bool) $this->identity_override,
+            'gross_amount' => number_format((float) $this->amount + (float) $this->withholding_amount + (float) $this->vat_withholding_amount, \App\Support\Money::SCALE, '.', ''),
             'certificate_number' => $this->certificate_number,
+            'foreign_amount' => $this->foreign_amount,
+            'exchange_rate' => $this->exchange_rate,
+            'exchange_difference' => $this->exchange_difference,
+            'tej_declaration_id' => $this->tej_declaration_id,
+            'tej_number' => $this->tej_number,
+            'tej_cancelled' => $this->tej_cancelled,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

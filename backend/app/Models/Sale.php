@@ -19,14 +19,15 @@ class Sale extends Model
 
     protected $fillable = [
         'number', 'portal_token', 'customer_id', 'status', 'sale_date',
-        'total_amount', 'stamp_duty', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason',
+        'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason',
     ];
 
-    protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0];
+    protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0,
+        'vat_regime' => 'normal', 'vat_document_number' => '', 'suspended_vat' => 0];
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'emailed_at' => 'datetime'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'emailed_at' => 'datetime'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */
@@ -89,6 +90,12 @@ class Sale extends Model
             'stamp_duty' => $this->stamp_duty,
             'vat_total' => number_format($this->lines->sum(fn ($l) => $l->vatAmount()), 2, '.', ''),
             'net_total' => number_format($this->lines->sum(fn ($l) => $l->netAmount()), 2, '.', ''),
+            'ht_total' => number_format($this->lines->sum(fn ($l) => $l->htAmount()), Money::SCALE, '.', ''),
+            'fodec_total' => number_format($this->lines->sum(fn ($l) => $l->fodecAmount()), Money::SCALE, '.', ''),
+            'duty_total' => number_format($this->lines->sum(fn ($l) => $l->dutyAmount()), Money::SCALE, '.', ''),
+            'vat_regime' => $this->vat_regime,
+            'vat_document_number' => $this->vat_document_number,
+            'suspended_vat' => $this->suspended_vat,
             'portal_token' => $this->portal_token,
             'emailed_at' => $this->emailed_at?->toISOString(),
             'created_by_email' => $this->creator?->email,

@@ -16,6 +16,7 @@ import {
 } from "@/api/corporateTax";
 import { listBankAccounts } from "@/api/tunisia";
 import { formatTnd } from "@/lib/tnLabels";
+import { Link } from "react-router-dom";
 import { useI18n } from "@/lib/i18n";
 
 const TONE: Record<string, string> = { draft: "sky", locked: "amber", filed: "violet", paid: "green", pending: "sky" };
@@ -169,6 +170,12 @@ function AnnualReturn({ year, ret, preview, onChanged, onError }: {
         </div>
       )}
 
+      {d && (d.cash_payments?.count ?? 0) > 0 && (
+        <p className="text-sm text-amber-500">
+          {t("cit.cashNote").replace("{n}", String(d.cash_payments!.count)).replace("{amount}", formatTnd(d.cash_payments!.amount)).replace("{fine}", formatTnd(d.cash_payments!.fine))}{" "}
+          <Link to="/cash-payments" className="underline">{t("nav.cash")}</Link>
+        </p>
+      )}
       {ret?.status === "draft" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <AdjEditor title={t("cit.addBacks")} hint={t("cit.addBacksHint")} rows={addBacks} onChange={setAddBacks} />

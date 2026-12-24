@@ -46,6 +46,12 @@ export interface ExpenseClaim {
 
 export interface LeaveBalance {
   year: number;
+  as_of: string;
+  since: string;
+  months: number;
+  rate: number;
+  opening: number;
+  accrued: number;
   allowance: number;
   used: number;
   remaining: number;

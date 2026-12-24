@@ -17,6 +17,7 @@ import { partnersApi } from "@/api/partners";
 import { documentsApi } from "@/api/documents";
 import { listProducts } from "@/api/catalog";
 import { PayBillDialog } from "@/features/withholding/PaymentWithWithholdingDialog";
+import { PayForeignBillDialog } from "@/features/imports/PayForeignBillDialog";
 import { useI18n } from "@/lib/i18n";
 
 const STATUS_TONE: Record<string, string> = { matched: "green", approved: "sky", exception: "amber", paid: "neutral" };
@@ -58,7 +59,10 @@ export default function VendorBillsPage() {
                 </Td>
                 <Td>{b.supplier_name}</Td>
                 <Td>{b.purchase_order_number ?? "—"}</Td>
-                <Td className="text-right">{Number(b.total_amount).toFixed(3)}</Td>
+                <Td className="text-right">
+                  {b.currency_code && <span className="me-2 text-xs text-text-3">{b.foreign_total} {b.currency_code}</span>}
+                  {Number(b.total_amount).toFixed(3)}
+                </Td>
                 <Td><Badge tone={STATUS_TONE[b.status] ?? "neutral"}>{b.status}</Badge></Td>
               </tr>
             ))}
@@ -145,7 +149,14 @@ function DetailDialog({ id, onClose, onChanged }: { id: number; onClose: () => v
               <Button onClick={() => setPaying(true)}>{t("wh.payBill")}</Button>
             </div>
           )}
-          {paying && (
+          {paying && b.currency_code && (
+            <PayForeignBillDialog
+              bill={b}
+              onClose={() => setPaying(false)}
+              onPaid={() => { qc.invalidateQueries({ queryKey: ["vendor-bill", id] }); onChanged(); }}
+            />
+          )}
+          {paying && !b.currency_code && (
             <PayBillDialog
               bill={b}
               onClose={() => setPaying(false)}

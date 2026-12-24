@@ -33,6 +33,12 @@ export interface VendorBill {
   total_amount: string;
   status: "matched" | "exception" | "approved" | "paid";
   approved_by_email: string | null;
+  import_file_id: number | null;
+  /** Empty for a bill in dinars. */
+  currency_code: string;
+  exchange_rate: number;
+  foreign_total: number;
+  foreign_remaining?: number;
   lines?: VendorBillLine[];
   match?: MatchLine[];
 }

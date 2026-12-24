@@ -321,7 +321,13 @@ class CollectionService
      * Write off an irrecoverable amount: Dr 654 / Cr 416, and release the
      * matching share of the provision (Dr 491 / Cr 7817).
      */
-    public static function writeOff(Customer $c, float $amount, User $user): Customer
+    /**
+     * Write a doubtful debt off. With `$vatJustification` (judgment, PV de
+     * carence…), the TVA contained in the debt is recovered: the loss is booked
+     * HT and the TVA goes back to TVA déductible, for the next declaration
+     * (régularisation). The TVA share is that of the customer's unpaid invoices.
+     */
+    public static function writeOff(Customer $c, float $amount, User $user, ?string $vatJustification = null): Customer
     {
         if (! $c->is_doubtful) {
             throw new InvalidTransition('Classify the customer as doubtful before writing off.');
@@ -332,11 +338,29 @@ class CollectionService
             throw new InvalidTransition('Nothing to write off.');
         }
 
-        return DB::transaction(function () use ($c, $user, $amount) {
-            AccountingService::post(lines: [
-                ['account' => AccountMap::code('bad_debt_expense'), 'debit' => $amount, 'label' => "Créance irrécouvrable {$c->name}"],
-                ['account' => AccountMap::code('doubtful_receivable'), 'credit' => $amount, 'label' => "Créance irrécouvrable {$c->name}"],
-            ], user: $user, memo: "Passage en perte — {$c->name}", referenceType: 'customer', referenceId: $c->id, journalCode: Journal::MISC);
+        $vat = 0.0;
+        if ($vatJustification !== null && trim($vatJustification) !== '') {
+            TaxDeclarationService::assertOpen(now()->toDateString(), 'a TVA regularisation');
+            $vat = self::r($amount * self::vatShare($c));
+        }
+
+        return DB::transaction(function () use ($c, $user, $amount, $vat, $vatJustification) {
+            $label = "Créance irrécouvrable {$c->name}";
+            $lines = [
+                ['account' => AccountMap::code('bad_debt_expense'), 'debit' => self::r($amount - $vat), 'label' => $label],
+                ['account' => AccountMap::code('doubtful_receivable'), 'credit' => $amount, 'label' => $label],
+            ];
+            if ($vat > 0) {
+                $lines[] = ['account' => AccountMap::code('vat_deductible'), 'debit' => $vat, 'label' => "Régularisation TVA — {$label}"];
+            }
+            $entry = AccountingService::post(lines: $lines, user: $user, memo: "Passage en perte — {$c->name}", referenceType: 'customer', referenceId: $c->id, journalCode: Journal::MISC);
+            if ($vat > 0) {
+                DB::table('vat_adjustments')->insert([
+                    'adjustment_date' => now()->toDateString(), 'customer_id' => $c->id, 'reason' => 'bad_debt',
+                    'justification' => mb_substr(trim($vatJustification), 0, 255), 'base_ttc' => $amount, 'vat_amount' => $vat,
+                    'journal_entry_id' => $entry->id, 'created_by' => $user->id, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
             $release = self::r(min((float) $c->provision_amount, $amount));
             if ($release > 0) {
                 self::postProvision($c, -$release, $user);
@@ -348,6 +372,16 @@ class CollectionService
 
             return $c->refresh();
         });
+    }
+
+    /** Share of TVA in the customer's unpaid invoices (TVA / TTC). */
+    public static function vatShare(Customer $c): float
+    {
+        $open = collect(CustomerCreditService::openItems($c))->where('type', 'invoice')->pluck('id');
+        $sales = \App\Models\Sale::with('lines')->whereIn('id', $open)->get();
+        $gross = (float) $sales->sum(fn ($s) => $s->lines->sum(fn ($l) => $l->subtotal()));
+
+        return $gross > 0 ? (float) $sales->sum(fn ($s) => $s->lines->sum(fn ($l) => $l->vatAmount())) / $gross : 0.0;
     }
 
     // ======================================================== bounced cheques
@@ -363,7 +397,7 @@ class CollectionService
         $added = 0;
         while ($added < $days) {
             $d->addDay();
-            if (! $d->isWeekend()) {
+            if (HolidayService::isBusinessDay($d)) {
                 $added++;
             }
         }

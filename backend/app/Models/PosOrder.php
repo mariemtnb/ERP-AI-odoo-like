@@ -20,6 +20,7 @@ class PosOrder extends Model
     protected $fillable = [
         'number', 'session_id', 'customer_id', 'status',
         'total_amount', 'paid_amount', 'change_due', 'created_by',
+        'payer_name', 'payer_identity', 'identity_override', 'refund_of_id', 'refund_reason',
     ];
 
     protected $attributes = ['status' => self::STATUS_PAID, 'total_amount' => 0];
@@ -30,6 +31,7 @@ class PosOrder extends Model
             'total_amount' => Money::CAST,
             'paid_amount' => Money::CAST,
             'change_due' => Money::CAST,
+            'identity_override' => 'boolean',
             'created_at' => 'datetime',
         ];
     }
@@ -54,6 +56,18 @@ class PosOrder extends Model
         return $this->hasMany(PosPayment::class);
     }
 
+    /** Its original ticket in the register journal. */
+    public function ticket(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PosTicket::class)->where('kind', PosTicket::NORMAL);
+    }
+
+    /** The sale this order gives back (its amounts are then negative). */
+    public function refundOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'refund_of_id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -68,9 +82,13 @@ class PosOrder extends Model
             'customer' => $this->customer_id,
             'customer_name' => $this->customer?->name,
             'status' => $this->status,
+            'refund_of' => $this->refund_of_id,
+            'refund_reason' => $this->refund_reason,
             'total_amount' => $this->total_amount,
             'paid_amount' => $this->paid_amount,
             'change_due' => $this->change_due,
+            'payer_name' => $this->payer_name,
+            'payer_identity' => $this->payer_identity,
             'created_by_email' => $this->creator?->email,
             'lines' => $this->lines->map(fn ($l) => $l->toApi())->values()->all(),
             'payments' => $this->payments->map(fn ($p) => [

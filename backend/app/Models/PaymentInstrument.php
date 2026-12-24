@@ -62,7 +62,7 @@ class PaymentInstrument extends Model
         'followup_status', 'cnp_expected_at', 'cnp_received_at', 'complaint_filed_at', 'regularisation_deadline', 'followup_notes',
         'deposited_at', 'cleared_at', 'bounced_at', 'bounce_reason', 'bank_fees',
         'discounted_at', 'discount_interest', 'discount_commission', 'discount_commission_vat',
-        'notes', 'created_by',
+        'notes', 'created_by', 'remittance_id',
     ];
 
     protected $attributes = [

@@ -18,7 +18,7 @@ class Payslip extends Model
         'payroll_run_id', 'employee_id', 'base_salary', 'earnings_total',
         'deductions_total', 'advance_recovered', 'gross_pay',
         'cnss_employee', 'cnss_employer', 'taxable_base', 'irpp', 'css',
-        'net_pay', 'status', 'notes',
+        'net_pay', 'status', 'notes', 'leave_accrued', 'leave_taken', 'leave_balance',
     ];
 
     protected $attributes = [
@@ -63,6 +63,9 @@ class Payslip extends Model
             'net_pay' => (string) $this->net_pay,
             'status' => $this->status,
             'notes' => $this->notes,
+            'leave_accrued' => (float) $this->leave_accrued,
+            'leave_taken' => (float) $this->leave_taken,
+            'leave_balance' => (float) $this->leave_balance,
         ];
         if ($withLines) {
             $data['lines'] = $this->lines->map(fn (PayslipLine $l) => $l->toApi())->values()->all();

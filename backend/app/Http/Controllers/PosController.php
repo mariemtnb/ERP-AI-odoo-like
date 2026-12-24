@@ -62,14 +62,28 @@ class PosController extends Controller
             'lines.*.unit_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'lines.*.discount_pct' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'lines.*.tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
-            'payments' => ['required', 'array', 'min:1'],
+            'mode' => ['sometimes', 'in:sale,training,proforma'],
+            'payments' => ['required_unless:mode,proforma', 'array', 'min:1'],
             'payments.*.method' => ['required', 'string', 'in:cash,card,cheque'],
             'payments.*.amount' => ['required', 'numeric', 'min:0'],
+            'payer_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'payer_identity' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'identity_override' => ['sometimes', 'boolean'],
         ]);
 
         $session = PosService::openSessionFor($request->user());
         if (! $session) {
             return response()->json(['detail' => 'Open a till before ringing up a sale.'], 409);
+        }
+
+        if (($mode = $data['mode'] ?? 'sale') !== 'sale') {
+            try {
+                $ticket = PosService::simulate($session, $mode, $data['lines'], $data['payments'] ?? [], $data['customer'] ?? null, $request->user());
+            } catch (InvalidTransition $e) {
+                return response()->json(['detail' => $e->getMessage()], 409);
+            }
+
+            return response()->json(['ticket' => $ticket->toApi()], 201);
         }
 
         try {
@@ -79,12 +93,14 @@ class PosController extends Controller
                 $data['payments'],
                 $data['customer'] ?? null,
                 $request->user(),
+                ['name' => $data['payer_name'] ?? null, 'identity' => $data['payer_identity'] ?? null,
+                    'override' => (bool) ($data['identity_override'] ?? false)],
             );
         } catch (InvalidTransition|InsufficientStock $e) {
             return response()->json(['detail' => $e->getMessage()], 409);
         }
 
-        return response()->json($order->toApi(), 201);
+        return response()->json($order->toApi() + ['ticket' => $order->ticket?->toApi()], 201);
     }
 
     public function index(Request $request)

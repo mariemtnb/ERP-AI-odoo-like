@@ -60,7 +60,7 @@ abstract class PartnerController extends Controller
 
     private static function clean(array $data): array
     {
-        foreach (['email', 'phone', 'address', 'notes', 'tax_id'] as $field) {
+        foreach (['email', 'phone', 'address', 'notes', 'tax_id', 'tej_id_number', 'activity', 'vat_document_number'] as $field) {
             if (array_key_exists($field, $data) && is_null($data[$field])) {
                 $data[$field] = '';
             }

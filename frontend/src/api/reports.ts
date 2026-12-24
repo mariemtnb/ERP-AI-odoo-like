@@ -116,6 +116,7 @@ export interface VatReturn {
   output_vat: number;
   output_by_rate: VatRateRow[];
   bills: VatBlock;
+  imports: { count: number; base: number; vat: number };
   purchases_gross: number;
   purchases_net: number;
   input_vat: number;

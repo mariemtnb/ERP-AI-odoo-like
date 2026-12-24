@@ -66,13 +66,28 @@ class PayrollController extends Controller
             'marital_status' => ['sometimes', 'integer', 'between:1,4'],
             'address' => ['sometimes', 'nullable', 'string', 'max:120'],
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+            'leave_opening_balance' => ['sometimes', 'numeric', 'min:-365', 'max:365'],
+            'leave_opening_date' => ['sometimes', 'nullable', 'date'],
+            'salary_grid_id' => ['sometimes', 'nullable', 'integer', 'exists:salary_grids,id'],
         ]);
         foreach (['last_name', 'job_title', 'department', 'phone', 'email', 'rib'] as $f) {
             $data[$f] = $data[$f] ?? '';
         }
         $data['code'] = \App\Services\DocumentService::nextNumber('EMP', Employee::class);
+        $gridId = $data['salary_grid_id'] ?? null;
+        unset($data['salary_grid_id']);
 
-        return response()->json(Employee::create(self::blankNulls($data))->toApi(), 201);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($data, $gridId, $request) {
+            $employee = Employee::create(self::blankNulls($data));
+            // Hired on a grid cell: the base salary is the grid's.
+            if ($gridId) {
+                $employee = \App\Services\SalaryGridService::assign(
+                    $employee, \App\Models\SalaryGrid::findOrFail($gridId),
+                    $data['hire_date'] ?? now()->toDateString(), 'hire', $request->user());
+            }
+
+            return response()->json($employee->load('salaryGrid')->toApi(), 201);
+        });
     }
 
     public function updateEmployee(Request $request, Employee $employee)
@@ -97,6 +112,8 @@ class PayrollController extends Controller
             'marital_status' => ['sometimes', 'integer', 'between:1,4'],
             'address' => ['sometimes', 'nullable', 'string', 'max:120'],
             'is_active' => ['sometimes', 'boolean'],
+            'leave_opening_balance' => ['sometimes', 'numeric', 'min:-365', 'max:365'],
+            'leave_opening_date' => ['sometimes', 'nullable', 'date'],
         ]);
         $employee->update(self::blankNulls($data));
 
@@ -126,6 +143,13 @@ class PayrollController extends Controller
             'irpp_brackets' => ['sometimes', 'array', 'min:1'],
             'irpp_brackets.*.upto' => ['present', 'nullable', 'numeric', 'min:0'],
             'irpp_brackets.*.rate' => ['required', 'numeric', 'min:0', 'max:1'],
+            'leave_days_per_month' => ['sometimes', 'numeric', 'min:0', 'max:5'],
+            'leave_count_saturday' => ['sometimes', 'boolean'],
+            'weekly_hours' => ['sometimes', 'numeric', 'min:1', 'max:60'],
+            'overtime_rates' => ['sometimes', 'array', 'min:1', 'max:12'],
+            'overtime_rates.*.code' => ['required', 'string', 'max:20', 'distinct'],
+            'overtime_rates.*.label' => ['required', 'string', 'max:80'],
+            'overtime_rates.*.rate' => ['required', 'numeric', 'min:0', 'max:300'],
         ]);
 
         $settings = \App\Models\PayrollSetting::current();
@@ -219,6 +243,8 @@ class PayrollController extends Controller
 
     public function showRun(PayrollRun $run)
     {
+        PayrollService::refreshLeave($run);
+
         return response()->json(
             $run->load(['payslips.employee', 'payslips.lines'])->toApi(withPayslips: true)
         );

@@ -10,6 +10,7 @@ use App\Models\Installment;
 use App\Models\Journal;
 use App\Models\Payment;
 use App\Models\PaymentInstrument;
+use App\Models\PayrollRun;
 use App\Models\ReconciliationMatch;
 use App\Models\User;
 use App\Support\AccountMap;
@@ -45,89 +46,9 @@ class ReconciliationService
      */
     public static function parseCsv(string $contents): array
     {
-        $contents = preg_replace('/^\xEF\xBB\xBF/', '', $contents);
-        $lines = preg_split('/\r\n|\r|\n/', trim($contents)) ?: [];
-        if (count($lines) < 2) {
-            throw new InvalidTransition('The file has no data rows.');
-        }
+        $grid = StatementFileService::csvGrid($contents);
 
-        $delimiter = substr_count($lines[0], ';') > substr_count($lines[0], ',') ? ';' : ',';
-        $header = array_map(
-            fn ($h) => strtolower(trim($h, " \t\"'")),
-            str_getcsv($lines[0], $delimiter, '"', '\\')
-        );
-
-        // Column aliases — FR and EN headers, since statements come in both.
-        $find = function (array $names) use ($header) {
-            foreach ($names as $name) {
-                $index = array_search($name, $header, true);
-                if ($index !== false) {
-                    return $index;
-                }
-            }
-
-            return null;
-        };
-
-        $cols = [
-            'date' => $find(['date', 'date operation', "date d'operation", 'operation_date', 'date_operation']),
-            'value_date' => $find(['date valeur', 'value date', 'value_date', 'date_valeur']),
-            'label' => $find(['libelle', 'libellé', 'label', 'description', 'designation']),
-            'reference' => $find(['reference', 'référence', 'ref', 'piece', 'numero']),
-            'amount' => $find(['montant', 'amount', 'mouvement']),
-            'debit' => $find(['debit', 'débit']),
-            'credit' => $find(['credit', 'crédit']),
-            'balance' => $find(['solde', 'balance', 'running_balance']),
-        ];
-
-        if ($cols['date'] === null) {
-            throw new InvalidTransition('No date column found. Expected one of: date, date operation, operation_date.');
-        }
-        if ($cols['amount'] === null && $cols['debit'] === null && $cols['credit'] === null) {
-            throw new InvalidTransition('No amount column found. Expected "montant"/"amount", or "debit" and "credit".');
-        }
-
-        $rows = [];
-        foreach (array_slice($lines, 1) as $line) {
-            if (trim($line) === '') {
-                continue;
-            }
-            $cells = str_getcsv($line, $delimiter, '"', '\\');
-            $get = fn (?int $i) => $i !== null && isset($cells[$i]) ? trim($cells[$i]) : '';
-
-            $date = self::parseDate($get($cols['date']));
-            if (! $date) {
-                continue;   // skip totals/footer rows rather than failing the import
-            }
-
-            if ($cols['amount'] !== null && $get($cols['amount']) !== '') {
-                $amount = self::parseAmount($get($cols['amount']));
-            } else {
-                $debit = self::parseAmount($get($cols['debit']));
-                $credit = self::parseAmount($get($cols['credit']));
-                $amount = $credit - abs($debit);
-            }
-            if (abs($amount) < self::EPSILON) {
-                continue;
-            }
-
-            $rows[] = [
-                'operation_date' => $date,
-                'value_date' => self::parseDate($get($cols['value_date'])),
-                'label' => mb_substr($get($cols['label']), 0, 255),
-                'reference' => mb_substr($get($cols['reference']), 0, 80),
-                'amount' => $amount,
-                'running_balance' => $cols['balance'] !== null && $get($cols['balance']) !== ''
-                    ? self::parseAmount($get($cols['balance']))
-                    : null,
-            ];
-        }
-
-        if (! $rows) {
-            throw new InvalidTransition('No usable rows found in the file.');
-        }
-
-        return $rows;
+        return StatementFileService::parse($grid, StatementFileService::guess($grid))['rows'];
     }
 
     /**
@@ -138,14 +59,14 @@ class ReconciliationService
      * attempted defensively. Anything unparseable yields null, which the
      * caller treats as "not a data row" (totals and footer lines).
      */
-    private static function parseDate(string $value): ?string
+    public static function parseDate(string $value, ?array $formats = null): ?string
     {
         $value = trim($value);
         if ($value === '') {
             return null;
         }
 
-        foreach (['d/m/Y', 'd-m-Y', 'd.m.Y', 'Y-m-d', 'Y/m/d', 'd/m/y'] as $format) {
+        foreach ($formats ?? ['d/m/Y', 'd-m-Y', 'd.m.Y', 'Y-m-d', 'Y/m/d', 'd/m/y'] as $format) {
             try {
                 $date = Carbon::createFromFormat($format, $value);
             } catch (\Throwable) {
@@ -158,6 +79,11 @@ class ReconciliationService
             }
         }
 
+        // The user said how dates are written: do not guess another reading.
+        if ($formats || ! preg_match('/\d{4}/', $value)) {
+            return null;
+        }
+
         try {
             return Carbon::parse($value)->toDateString();
         } catch (\Throwable) {
@@ -166,7 +92,7 @@ class ReconciliationService
     }
 
     /** "1 234,500" / "1,234.500" / "(120,00)" → float. */
-    private static function parseAmount(string $value): float
+    public static function parseAmount(string $value): float
     {
         $value = trim($value);
         if ($value === '') {
@@ -305,6 +231,9 @@ class ReconciliationService
                 'label' => "{$payment->number} — " . ($payment->customer?->name ?? $payment->supplier?->name ?? $payment->method),
                 'amount' => (string) $payment->amount,
                 'date' => $payment->payment_date?->format('Y-m-d'),
+                'bank_account_id' => $payment->bank_account_id,
+                'method' => $payment->method,
+                'instrument_id' => $payment->instrument_id,
                 'score' => $score(
                     (float) $payment->amount,
                     $payment->payment_date?->toDateString(),
@@ -332,6 +261,7 @@ class ReconciliationService
                 'label' => "{$instrument->number} ({$instrument->kind} {$instrument->instrument_reference}) — {$instrument->counterpartyLabel()}",
                 'amount' => (string) $instrument->amount,
                 'date' => $instrument->due_date?->format('Y-m-d'),
+                'bank_account_id' => $instrument->bank_account_id,
                 'score' => $score(
                     (float) $instrument->amount,
                     ($instrument->deposited_at ?? $instrument->due_date)?->toDateString(),
@@ -363,9 +293,63 @@ class ReconciliationService
             ];
         }
 
+        // Salaries leave the account as one transfer order.
+        if (! $isCredit) {
+            $runs = PayrollRun::where('status', PayrollRun::STATUS_PAID)
+                ->whereBetween('paid_at', [$from, $to.' 23:59:59'])
+                ->whereNotIn('id', self::matchedIds(ReconciliationMatch::TYPE_PAYROLL))
+                ->limit(20)
+                ->get();
+            foreach ($runs as $run) {
+                $candidates[] = [
+                    'type' => ReconciliationMatch::TYPE_PAYROLL,
+                    'id' => $run->id,
+                    'label' => trim("{$run->number} — {$run->label}", ' —'),
+                    'amount' => (string) $run->net_total,
+                    'date' => $run->paid_at?->format('Y-m-d'),
+                    'score' => $score((float) $run->net_total, $run->paid_at?->toDateString(), $run->number),
+                ];
+            }
+        }
+
         usort($candidates, fn ($a, $b) => $b['score'] <=> $a['score']);
 
         return array_slice(array_filter($candidates, fn ($c) => $c['score'] > 0), 0, $limit);
+    }
+
+    /**
+     * Lines with one clear explanation, for the user to confirm in one go:
+     * the exact amount, close in time, on this account, and no rival. An
+     * ambiguous line is left out rather than guessed.
+     *
+     * @return array<int, array{transaction: array, suggestion: array}>
+     */
+    public static function proposals(BankAccount $account, int $limit = 100): array
+    {
+        $lines = BankTransaction::with('bankAccount')
+            ->where('bank_account_id', $account->id)
+            ->where('status', BankTransaction::STATUS_UNMATCHED)
+            ->orderBy('operation_date')->orderBy('id')
+            ->limit($limit)->get();
+
+        $best = [];
+        $claims = [];
+        foreach ($lines as $tx) {
+            $exact = array_values(array_filter(self::suggestions($tx, 50), fn ($c) => abs((float) $c['amount'] - abs((float) $tx->amount)) < self::EPSILON
+                && ($c['method'] ?? '') !== 'cash'
+                // Paid by cheque or traite: the instrument itself is the bank line.
+                && empty($c['instrument_id'])
+                && in_array($c['bank_account_id'] ?? null, [null, $account->id], true)));
+            if (! $exact || $exact[0]['score'] < 70 || (isset($exact[1]) && $exact[0]['score'] - $exact[1]['score'] < 10)) {
+                continue;
+            }
+            $best[] = ['transaction' => $tx->toApi(), 'suggestion' => $exact[0]];
+            $key = $exact[0]['type'].$exact[0]['id'];
+            $claims[$key] = ($claims[$key] ?? 0) + 1;
+        }
+
+        // Two bank lines explained by the same payment: neither is certain.
+        return array_values(array_filter($best, fn ($p) => $claims[$p['suggestion']['type'].$p['suggestion']['id']] === 1));
     }
 
     /** @return array<int,int> ids already fully matched, to keep them out of suggestions */

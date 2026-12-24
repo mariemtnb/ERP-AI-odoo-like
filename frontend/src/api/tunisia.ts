@@ -111,45 +111,6 @@ export async function createBankTransaction(input: Record<string, unknown>) {
   return data;
 }
 
-/** CSV upload — the backend parses it. */
-export async function importStatementFile(bankAccountId: number, file: File) {
-  const form = new FormData();
-  form.append("bank_account_id", String(bankAccountId));
-  form.append("file", file);
-  const { data } = await api.post<{ imported: number; skipped: number; batch: string }>(
-    "/bank-transactions/import",
-    form,
-    { headers: { "Content-Type": "multipart/form-data" } }
-  );
-  return data;
-}
-
-/**
- * XLSX is parsed in the browser and sent as rows, so the backend needs no
- * spreadsheet dependency.
- */
-export async function importStatementRows(
-  bankAccountId: number,
-  rows: Record<string, unknown>[]
-) {
-  const { data } = await api.post<{ imported: number; skipped: number; batch: string }>(
-    "/bank-transactions/import",
-    { bank_account_id: bankAccountId, rows }
-  );
-  return data;
-}
-
-export async function previewStatementFile(file: File) {
-  const form = new FormData();
-  form.append("file", file);
-  const { data } = await api.post<{ count: number; rows: Record<string, unknown>[] }>(
-    "/bank-transactions/preview",
-    form,
-    { headers: { "Content-Type": "multipart/form-data" } }
-  );
-  return data;
-}
-
 /* ─────────────── reconciliation ─────────────── */
 
 export async function getMatchSuggestions(transactionId: number) {

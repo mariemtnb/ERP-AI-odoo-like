@@ -20,10 +20,12 @@ import LocalizationPage from "@/features/settings/LocalizationPage";
 import ReconciliationPage from "@/features/treasury/ReconciliationPage";
 import OwnerProfitPage from "@/features/owner/OwnerProfitPage";
 import PayrollPage from "@/features/payroll/PayrollPage";
+import LabourLawPage from "@/features/hr/LabourLawPage";
 import InventoryPage from "@/features/inventory/InventoryPage";
 import AssistantPage from "@/features/assistant/AssistantPage";
 import CrmPage from "@/features/crm/CrmPage";
 import PosPage from "@/features/pos/PosPage";
+import PosRegisterPage from "@/features/pos/PosRegisterPage";
 import ReturnsPage from "@/features/returns/ReturnsPage";
 import LotsPage from "@/features/lots/LotsPage";
 import ReorderPage from "@/features/reorder/ReorderPage";
@@ -47,6 +49,7 @@ import ProductsPage from "@/features/products/ProductsPage";
 import UsersPage from "@/features/users/UsersPage";
 import RolesPage from "@/features/roles/RolesPage";
 import PricelistsPage from "@/features/pricelists/PricelistsPage";
+import ImportsPage from "@/features/imports/ImportsPage";
 import VendorBillsPage from "@/features/vendorbills/VendorBillsPage";
 import VatReturnPage from "@/features/reports/VatReturnPage";
 import WithholdingPage from "@/features/withholding/WithholdingPage";
@@ -57,7 +60,11 @@ import PayrollDeclarationsPage from "@/features/payrolldecl/PayrollDeclarationsP
 import CollectionsPage from "@/features/collections/CollectionsPage";
 import LoansPage from "@/features/loans/LoansPage";
 import StatementsPage from "@/features/statements/StatementsPage";
+import YearEndPage from "@/features/statements/YearEndPage";
 import EInvoicesPage from "@/features/einvoices/EInvoicesPage";
+import TejPage from "@/features/tej/TejPage";
+import CashPaymentsPage from "@/features/cash/CashPaymentsPage";
+import StockCountPage from "@/features/inventory/StockCountPage";
 import PortalSalePage from "@/features/portal/PortalSalePage";
 import PortalPayPage from "@/features/portal/PortalPayPage";
 
@@ -109,7 +116,11 @@ export default function App() {
                   <Route path="collections" element={<CollectionsPage />} />
                   <Route path="loans" element={<LoansPage />} />
                   <Route path="statements" element={<StatementsPage />} />
+                  <Route path="year-end" element={<YearEndPage />} />
                   <Route path="einvoices" element={<EInvoicesPage />} />
+                  <Route path="tej" element={<TejPage />} />
+                  <Route path="pos-register" element={<PosRegisterPage />} />
+                  <Route path="cash-payments" element={<CashPaymentsPage />} />
                   <Route path="report-builder" element={<BiPage />} />
                   <Route path="accounting" element={<AccountingPage />} />
                   <Route path="instruments" element={<InstrumentsPage />} />
@@ -120,10 +131,12 @@ export default function App() {
                   <Route path="subscriptions" element={<SubscriptionsPage />} />
                   <Route path="marketing" element={<MarketingPage />} />
                   <Route path="payroll" element={<PayrollPage />} />
+                  <Route path="labour-law" element={<LabourLawPage />} />
                   <Route path="hr" element={<HrPage />} />
                   <Route path="assets" element={<AssetsPage />} />
                   <Route path="returns" element={<ReturnsPage />} />
                   <Route path="lots" element={<LotsPage />} />
+                  <Route path="stock-counts" element={<StockCountPage />} />
                   <Route path="reordering" element={<ReorderPage />} />
                   <Route path="rfqs" element={<RfqPage />} />
                 </Route>
@@ -142,6 +155,7 @@ export default function App() {
                   element={<DocumentsPage kind="purchases" title="Purchases" />}
                 />
                 <Route element={<ProtectedRoute roles={["admin", "manager"]} />}>
+                  <Route path="import-files" element={<ImportsPage />} />
                   <Route path="vendor-bills" element={<VendorBillsPage />} />
                 </Route>
                 <Route

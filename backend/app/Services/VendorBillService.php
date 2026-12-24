@@ -106,7 +106,9 @@ class VendorBillService
             $receivedQty = $poLine ? (float) $poLine->received_qty : 0.0;
 
             $flags = [];
-            if (! $poLine) {
+            if ($bill->import_file_id) {
+                // Checked by its import file: the foreign price replaces the order's estimate.
+            } elseif (! $poLine) {
                 $flags[] = 'not_on_po';
             } else {
                 if ((float) $line->quantity > $receivedQty + self::TOL) {
@@ -119,7 +121,7 @@ class VendorBillService
 
             $report[] = [
                 'product' => $line->product_id,
-                'product_name' => $line->product?->name,
+                'product_name' => $line->product?->name ?? $line->description,
                 'billed_qty' => (float) $line->quantity,
                 'billed_price' => (float) $line->unit_price,
                 'ordered_qty' => $orderedQty,

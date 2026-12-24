@@ -9,6 +9,7 @@ use App\Models\EmployeeAdvance;
 use App\Models\Journal;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\PayrollSetting;
 use App\Models\PayslipLine;
 use App\Models\User;
 use App\Services\TunisianPayrollTax;
@@ -201,6 +202,47 @@ class PayrollService
         });
     }
 
+    /**
+     * Overtime on a payslip: hours × hourly rate × (1 + rate %). The hourly
+     * rate is the base salary over the monthly hours of the weekly regime
+     * (48 h → 208 h a month). The rate comes from the payroll settings.
+     */
+    public static function addOvertime(Payslip $payslip, float $hours, string $rateCode): Payslip
+    {
+        if ($payslip->run->status !== PayrollRun::STATUS_DRAFT) {
+            throw new InvalidTransition('Lines can only be changed while the run is a draft.');
+        }
+        if ($hours <= 0) {
+            throw new InvalidTransition('Overtime hours must be greater than zero.');
+        }
+        $settings = PayrollSetting::current();
+        $rate = collect($settings->overtimeRates())->firstWhere('code', $rateCode);
+        if (! $rate) {
+            throw new InvalidTransition("Unknown overtime rate: {$rateCode}.");
+        }
+        $hourly = (float) $payslip->base_salary / $settings->monthlyHours();
+        $amount = round($hours * $hourly * (1 + (float) $rate['rate'] / 100), 3);
+        if ($amount <= 0) {
+            throw new InvalidTransition('The payslip has no base salary to compute overtime from.');
+        }
+
+        return DB::transaction(function () use ($payslip, $hours, $rate, $amount) {
+            PayslipLine::create([
+                'payslip_id' => $payslip->id,
+                'type' => PayslipLine::EARNING,
+                'label' => $rate['label'].' — '.rtrim(rtrim(number_format($hours, 2, ',', ''), '0'), ',').' h',
+                'amount' => $amount,
+                'kind' => 'overtime',
+                'hours' => $hours,
+                'rate_percent' => (float) $rate['rate'],
+            ]);
+            self::recomputePayslip($payslip);
+            self::recomputeRun($payslip->run);
+
+            return $payslip->refresh();
+        });
+    }
+
     public static function removeLine(PayslipLine $line): Payslip
     {
         $payslip = $line->payslip;
@@ -364,7 +406,7 @@ class PayrollService
 
     public static function recomputePayslip(Payslip $slip): Payslip
     {
-        $slip->load('lines', 'employee');
+        $slip->load('lines', 'employee', 'run');
         $earnings = round((float) $slip->lines->where('type', PayslipLine::EARNING)->sum('amount'), 3);
         // Deduction lines split: those recovering an advance vs the rest.
         $advanceRecovered = round((float) $slip->lines
@@ -399,9 +441,31 @@ class PayrollService
             'irpp' => $tax['irpp'],
             'css' => $tax['css'],
             'net_pay' => $net,
-        ]);
+        ] + self::leaveSnapshot($slip));
 
         return $slip->refresh();
+    }
+
+    /** Bring a draft run's leave balances up to date (leave approved since it was opened). */
+    public static function refreshLeave(PayrollRun $run): void
+    {
+        if ($run->status !== PayrollRun::STATUS_DRAFT) {
+            return;
+        }
+        foreach ($run->payslips()->with('employee', 'run')->get() as $slip) {
+            $slip->update(self::leaveSnapshot($slip));
+        }
+    }
+
+    /** Leave balance at the end of the payslip's month, printed on the payslip. */
+    private static function leaveSnapshot(Payslip $slip): array
+    {
+        if (! $slip->employee || ! $slip->run) {
+            return [];
+        }
+        $bal = HrService::leaveBalance($slip->employee, Carbon::parse($slip->run->period_month)->endOfMonth()->toDateString());
+
+        return ['leave_accrued' => $bal['allowance'], 'leave_taken' => $bal['used'], 'leave_balance' => $bal['remaining']];
     }
 
     public static function recomputeRun(PayrollRun $run): PayrollRun

@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, HandCoins, Plus, UserPlus, Wallet } from "lucide-react";
+import { CalendarPlus, FileText, HandCoins, Plus, UserPlus, Wallet } from "lucide-react";
 import {
   addPayslipLine, approveRun, cancelAdvance, createEmployee, updateEmployee, createRun, getRun,
   listAdvances, listEmployees, listRuns, payAdvance, payRun, requestAdvance,
   type EmployeeAdvance,
 } from "@/api/payroll";
+import { addOvertime, assignGrid, downloadAttestation, getPayrollSettings, listGrids, salaryHistory } from "@/api/labourLaw";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -18,6 +19,7 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import { SalaryTransferPanel } from "./SalaryTransferPanel";
 
 const STATUS_TONE: Record<string, string> = {
   pending: "employee", paid: "sky", recovered: "green", cancelled: "employee",
@@ -52,7 +54,7 @@ export default function PayrollPage() {
 
 /* ─────────────── employees ─────────────── */
 
-const emptyEmp = { first_name: "", last_name: "", job_title: "", base_salary: "", head_of_family: false, dependent_children: "", phone: "", rib: "", cin: "", id_type: "2", cnss_number: "", marital_status: "1", address: "" };
+const emptyEmp = { first_name: "", last_name: "", job_title: "", base_salary: "", head_of_family: false, dependent_children: "", phone: "", rib: "", cin: "", id_type: "2", cnss_number: "", marital_status: "1", address: "", hire_date: "", salary_grid_id: "", leave_opening_balance: "", leave_opening_date: "" };
 
 function EmployeesTab() {
   const { t } = useI18n();
@@ -61,18 +63,30 @@ function EmployeesTab() {
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyEmp);
   const [error, setError] = useState("");
+  const [origGrid, setOrigGrid] = useState("");
+  const [attMsg, setAttMsg] = useState("");
 
   const { data, isLoading } = useQuery({ queryKey: ["employees"], queryFn: () => listEmployees() });
+  const grids = useQuery({ queryKey: ["salary-grids"], queryFn: listGrids });
+  const history = useQuery({ queryKey: ["salary-history", editId], queryFn: () => salaryHistory(editId!), enabled: editId !== null && open });
 
   const create = useMutation({
-    mutationFn: () => {
-      const body = {
-        ...form,
+    mutationFn: async () => {
+      const { salary_grid_id, ...rest } = form;
+      const body: Record<string, unknown> = {
+        ...rest,
         base_salary: Number(form.base_salary),
         dependent_children: Number(form.dependent_children || 0),
         marital_status: Number(form.marital_status || 1),
+        hire_date: form.hire_date || null,
+        leave_opening_balance: Number(form.leave_opening_balance || 0),
+        leave_opening_date: form.leave_opening_date || null,
       };
-      return editId ? updateEmployee(editId, body) : createEmployee(body);
+      if (!editId) return createEmployee({ ...body, salary_grid_id: salary_grid_id ? Number(salary_grid_id) : null });
+      const saved = await updateEmployee(editId, body);
+      // A new grid cell sets the base salary and starts the échelon count.
+      if (salary_grid_id && salary_grid_id !== origGrid) await assignGrid(editId, Number(salary_grid_id));
+      return saved;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
@@ -92,7 +106,7 @@ function EmployeesTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => { setError(""); setEditId(null); setForm(emptyEmp); setOpen(true); }}>
+        <Button onClick={() => { setError(""); setAttMsg(""); setEditId(null); setOrigGrid(""); setForm(emptyEmp); setOpen(true); }}>
           <UserPlus className="h-4 w-4" /> {t("pay.newEmployee")}
         </Button>
       </div>
@@ -109,8 +123,10 @@ function EmployeesTab() {
           <TBody>
             {rows.map((e) => (
               <tr key={e.id} className="cursor-pointer" onClick={() => {
-                setError(""); setEditId(e.id);
+                setError(""); setAttMsg(""); setEditId(e.id); setOrigGrid(e.salary_grid_id ? String(e.salary_grid_id) : "");
                 setForm({
+                  hire_date: e.hire_date ?? "", salary_grid_id: e.salary_grid_id ? String(e.salary_grid_id) : "",
+                  leave_opening_balance: String(e.leave_opening_balance ?? ""), leave_opening_date: e.leave_opening_date ?? "",
                   first_name: e.first_name, last_name: e.last_name, job_title: e.job_title, base_salary: e.base_salary,
                   head_of_family: e.head_of_family, dependent_children: String(e.dependent_children ?? ""), phone: e.phone, rib: e.rib,
                   cin: e.cin ?? "", id_type: e.id_type ?? "2", cnss_number: e.cnss_number ?? "", marital_status: String(e.marital_status ?? 1), address: e.address ?? "",
@@ -142,8 +158,21 @@ function EmployeesTab() {
               <Input id="e-ln" value={form.last_name} onChange={set("last_name")} /></div>
             <div className="space-y-1.5"><Label htmlFor="e-job">{t("pay.jobTitle")}</Label>
               <Input id="e-job" value={form.job_title} onChange={set("job_title")} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-hire">{t("ll.hireDate")}</Label>
+              <Input id="e-hire" type="date" value={form.hire_date} onChange={set("hire_date")} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-grid">{t("ll.grid")}</Label>
+              <Select id="e-grid" value={form.salary_grid_id} onChange={(ev) => {
+                const g = (grids.data ?? []).find((x) => String(x.id) === ev.target.value);
+                setForm((f) => ({ ...f, salary_grid_id: ev.target.value, base_salary: g ? g.base_salary : f.base_salary }));
+              }}>
+                <option value="">{t("ll.noGrid")}</option>
+                {(grids.data ?? []).filter((g) => g.is_active || String(g.id) === form.salary_grid_id).map((g) => (
+                  <option key={g.id} value={g.id}>{g.label} · {formatTnd(g.base_salary)}</option>
+                ))}
+              </Select></div>
             <div className="space-y-1.5"><Label htmlFor="e-sal">{t("pay.baseSalary")}</Label>
-              <Input id="e-sal" type="number" step="0.001" min="0" value={form.base_salary} onChange={set("base_salary")} required /></div>
+              <Input id="e-sal" type="number" step="0.001" min="0" value={form.base_salary} onChange={set("base_salary")} required
+                readOnly={!!form.salary_grid_id} /></div>
             <div className="space-y-1.5"><Label htmlFor="e-kids">{t("pay.dependentChildren")}</Label>
               <Input id="e-kids" type="number" min="0" max="20" value={form.dependent_children} onChange={set("dependent_children")} /></div>
             <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
@@ -170,7 +199,35 @@ function EmployeesTab() {
               </Select></div>
             <div className="col-span-2 space-y-1.5"><Label htmlFor="e-addr">{t("field.address")}</Label>
               <Input id="e-addr" value={form.address} onChange={set("address")} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-lob">{t("ll.openingLeave")}</Label>
+              <Input id="e-lob" type="number" step="0.5" value={form.leave_opening_balance} onChange={set("leave_opening_balance")} /></div>
+            <div className="space-y-1.5"><Label htmlFor="e-lod">{t("ll.openingLeaveDate")}</Label>
+              <Input id="e-lod" type="date" value={form.leave_opening_date} onChange={set("leave_opening_date")} /></div>
+            <p className="col-span-2 text-xs text-text-3">{t("ll.openingLeaveHint")}</p>
           </div>
+          {editId && (history.data ?? []).length > 0 && (
+            <div className="space-y-1 text-xs text-text-2">
+              <p className="font-medium">{t("ll.salaryHistory")}</p>
+              {history.data!.map((h) => (
+                <p key={h.id}>{h.effective_date} · {t(`ll.reason.${h.reason}`)} · {formatTnd(h.old_salary)} → <strong>{formatTnd(h.new_salary)}</strong>{h.new_grid ? ` (${h.new_grid})` : ""}</p>
+              ))}
+            </div>
+          )}
+          {editId && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={async () => {
+                const e = rows.find((r) => r.id === editId)!;
+                const code = await downloadAttestation(e, "travail");
+                setAttMsg(code === "no_hire_date" ? t("ll.noHireDate") : code ? t("ll.attestationError") : "");
+              }}><FileText className="h-3.5 w-3.5" /> {t("ll.workAttestation")}</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={async () => {
+                const e = rows.find((r) => r.id === editId)!;
+                const code = await downloadAttestation(e, "salaire", { months: 3 });
+                setAttMsg(code === "no_payslip" ? t("ll.noPayslip") : code === "no_hire_date" ? t("ll.noHireDate") : code ? t("ll.attestationError") : "");
+              }}><FileText className="h-3.5 w-3.5" /> {t("ll.salaryAttestation")}</Button>
+              {attMsg && <span className="text-xs text-danger">{attMsg}</span>}
+            </div>
+          )}
           {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={create.isPending}>
             {create.isPending ? t("common.saving") : editId ? t("common.save") : t("pay.addEmployee")}
@@ -362,7 +419,9 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
   const qc = useQueryClient();
   const [error, setError] = useState("");
   const [lineFor, setLineFor] = useState<number | null>(null);
-  const [line, setLine] = useState({ type: "earning", label: "", amount: "", is_bonus: true });
+  const [line, setLine] = useState({ type: "earning", label: "", amount: "", is_bonus: true, hours: "", rate: "" });
+  const settings = useQuery({ queryKey: ["payroll-settings"], queryFn: getPayrollSettings, enabled: id !== null });
+  const rates = settings.data?.overtime_rates ?? [];
 
   const { data: run } = useQuery({
     queryKey: ["payroll-run", id],
@@ -387,11 +446,13 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("pay.couldNotPay")),
   });
   const addLine = useMutation({
-    mutationFn: () => addPayslipLine(lineFor!, {
-      type: line.type, label: line.label, amount: Number(line.amount),
-      is_bonus: line.type === "earning" && line.is_bonus,
-    }),
-    onSuccess: () => { invalidate(); setLineFor(null); setLine({ type: "earning", label: "", amount: "", is_bonus: true }); },
+    mutationFn: () => line.type === "overtime"
+      ? addOvertime(lineFor!, Number(line.hours), line.rate || rates[0]?.code)
+      : addPayslipLine(lineFor!, {
+        type: line.type, label: line.label, amount: Number(line.amount),
+        is_bonus: line.type === "earning" && line.is_bonus,
+      }),
+    onSuccess: () => { invalidate(); setLineFor(null); setLine({ type: "earning", label: "", amount: "", is_bonus: true, hours: "", rate: "" }); },
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("pay.addLineError")),
   });
 
@@ -416,7 +477,7 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
               <Th>{t("pay.employee")}</Th><Th className="text-right">{t("pay.base")}</Th><Th className="text-right">{t("pay.bonus")}</Th>
               <Th className="text-right">{t("pay.cnss")}</Th><Th className="text-right">{t("pay.irpp")}</Th>
               <Th className="text-right">{t("pay.deductions")}</Th><Th className="text-right">{t("pay.advance")}</Th>
-              <Th className="text-right">{t("pay.net")}</Th>{draft && <Th />}
+              <Th className="text-right">{t("pay.net")}</Th><Th className="text-right" title={t("ll.leaveBalanceHint")}>{t("ll.leaveBalance")}</Th>{draft && <Th />}
             </tr>
           </THead>
           <TBody>
@@ -430,6 +491,7 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
                 <Td className="text-right">{Number(p.deductions_total) > 0 ? formatTnd(p.deductions_total) : "—"}</Td>
                 <Td className="text-right">{Number(p.advance_recovered) > 0 ? formatTnd(p.advance_recovered) : "—"}</Td>
                 <Td className="text-right font-medium">{formatTnd(p.net_pay)}</Td>
+                <Td className="text-right text-text-2">{p.leave_balance ?? 0} {t("hr.dayUnit")}</Td>
                 {draft && (
                   <Td className="text-right">
                     <Button size="sm" variant="ghost" onClick={() => { setError(""); setLineFor(p.id); }}>
@@ -457,6 +519,8 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
           )}
         </div>
 
+        {!draft && <SalaryTransferPanel key={run.id} runId={run.id} period={run.period_month} />}
+
         {/* add-line inline form */}
         {lineFor !== null && (
           <div className="space-y-3 rounded-md bg-surface-2 p-3">
@@ -465,14 +529,30 @@ function RunDetail({ id, onClose }: { id: number | null; onClose: () => void }) 
                 <Select id="l-type" value={line.type} onChange={(e) => setLine((l) => ({ ...l, type: e.target.value }))}>
                   <option value="earning">{t("pay.bonusEarning")}</option>
                   <option value="deduction">{t("pay.deduction")}</option>
+                  <option value="overtime">{t("ll.overtime")}</option>
                 </Select></div>
-              <div className="space-y-1.5"><Label htmlFor="l-label">{t("pay.label")}</Label>
-                <Input id="l-label" value={line.label} onChange={(e) => setLine((l) => ({ ...l, label: e.target.value }))} placeholder={t("pay.linePlaceholder")} /></div>
-              <div className="space-y-1.5"><Label htmlFor="l-amt">{t("subs.amount")}</Label>
-                <Input id="l-amt" type="number" step="0.001" min="0" value={line.amount} onChange={(e) => setLine((l) => ({ ...l, amount: e.target.value }))} /></div>
+              {line.type === "overtime" ? (
+                <>
+                  <div className="space-y-1.5"><Label htmlFor="l-rate">{t("ll.ratePct")}</Label>
+                    <Select id="l-rate" value={line.rate || rates[0]?.code || ""} onChange={(e) => setLine((l) => ({ ...l, rate: e.target.value }))}>
+                      {rates.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+                    </Select></div>
+                  <div className="space-y-1.5"><Label htmlFor="l-hours">{t("ll.hours")}</Label>
+                    <Input id="l-hours" type="number" step="0.25" min="0" value={line.hours} onChange={(e) => setLine((l) => ({ ...l, hours: e.target.value }))} /></div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1.5"><Label htmlFor="l-label">{t("pay.label")}</Label>
+                    <Input id="l-label" value={line.label} onChange={(e) => setLine((l) => ({ ...l, label: e.target.value }))} placeholder={t("pay.linePlaceholder")} /></div>
+                  <div className="space-y-1.5"><Label htmlFor="l-amt">{t("subs.amount")}</Label>
+                    <Input id="l-amt" type="number" step="0.001" min="0" value={line.amount} onChange={(e) => setLine((l) => ({ ...l, amount: e.target.value }))} /></div>
+                </>
+              )}
             </div>
+            {line.type === "overtime" && <p className="text-xs text-text-3">{t("ll.overtimeLineHint").replace("{h}", String(Math.round((settings.data?.weekly_hours ?? 48) * 52 / 12 * 100) / 100))}</p>}
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => addLine.mutate()} disabled={!line.label || !line.amount || addLine.isPending}>{t("common.add")}</Button>
+              <Button size="sm" onClick={() => addLine.mutate()}
+                disabled={(line.type === "overtime" ? !line.hours : !line.label || !line.amount) || addLine.isPending}>{t("common.add")}</Button>
               <Button size="sm" variant="ghost" onClick={() => setLineFor(null)}>{t("common.cancel")}</Button>
             </div>
           </div>

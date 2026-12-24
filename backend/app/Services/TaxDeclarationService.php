@@ -96,12 +96,18 @@ class TaxDeclarationService
         $carried = VatService::creditBefore($from);
         $turnover = VatService::mergeRates([[$v['sales']['by_rate'], 1], [$v['pos']['by_rate'], 1]]);
         $collected = $r($v['sales']['vat'] + $v['pos']['vat']);                   // (I)
-        $deductible = $r($v['bills']['vat'] + $v['credit_notes']['vat']);         // (II)
+        // (II): purchases, credit notes, TVA withheld by public customers, TVA recovered on bad debts.
+        $deductible = $r($v['bills']['vat'] + $v['imports']['vat'] + $v['credit_notes']['vat'] + $v['vat_withheld'] + $v['vat_adjustments']);
         $balance = $r($collected - $deductible - $carried);
         $vat = [
             'turnover_by_rate' => $turnover,                       // 1 — CA soumis HT, par taux
             'purchases_by_rate' => $v['bills']['by_rate'],         // 2 — autres achats locaux
             'credit_notes_vat' => $r($v['credit_notes']['vat']),   // 4 — déduction complémentaire (annulations)
+            'vat_withheld' => $v['vat_withheld'],                  // TVA retenue à la source par les organismes publics
+            'imports' => $v['imports'],                            // TVA paid at customs
+            'vat_adjustments' => $v['vat_adjustments'],            // régularisation sur créances irrécouvrables
+            'suspension' => $v['suspension'],                      // CA en suspension de TVA (art. 11)
+            'exempt' => $v['exempt'],                              // CA exonéré
             'collected' => $collected,
             'deductible' => $deductible,
             'credit_carried' => $carried,                          // crédit du mois précédent
@@ -115,12 +121,17 @@ class TaxDeclarationService
         $turnoverTtc = $r($v['sales']['gross'] + $v['pos']['gross'] - $v['credit_notes']['gross']);
         $turnoverHt = $r($turnoverTtc - ($v['sales']['vat'] + $v['pos']['vat'] - $v['credit_notes']['vat']));
 
-        // --- 4. Autres taxes sur le CA: FODEC (redevance professionnelle) --
-        $fodecRate = (float) $profile->fodec_rate;
-        $fodec = ['base' => $turnoverHt, 'rate' => $fodecRate, 'amount' => $fodecRate > 0 ? $r($turnoverHt * $fodecRate / 100) : 0.0];
+        // --- 4. Autres taxes sur le CA: FODEC, as invoiced on the products subject to it --
+        $fodec = [
+            'base' => $r($v['sales']['fodec']['base'] + $v['pos']['fodec']['base'] - $v['credit_notes']['fodec']['base']),
+            'rate' => (float) $profile->fodec_rate,
+            'amount' => $r($v['sales']['fodec']['amount'] + $v['pos']['fodec']['amount'] - $v['credit_notes']['fodec']['amount']),
+        ];
 
-        // --- 5. Droit de consommation: not tracked per product → manual ---
-        $consumption = $r($adjustments['consumption_duty'] ?? 0);
+        // --- 5. Droit de consommation: as invoiced per product, plus any amount typed in --
+        $dutyInvoiced = $r($v['sales']['duty']['amount'] + $v['pos']['duty']['amount'] - $v['credit_notes']['duty']['amount']);
+        $dutyManual = $r($adjustments['consumption_duty'] ?? 0);
+        $consumption = $r($dutyInvoiced + $dutyManual);
 
         // --- 6. Droit de timbre on invoices -------------------------------
         $stamped = Sale::where('status', Sale::STATUS_CONFIRMED)->whereBetween('sale_date', [$from, $to])
@@ -159,7 +170,8 @@ class TaxDeclarationService
             'withholding' => ['lines' => $rsLines, 'total' => $rsTotal, 'payroll' => $rsPayroll, 'suppliers' => $r($rsTotal - $rsPayroll)],
             'tfp' => $tfp,
             'foprolos' => $foprolos,
-            'consumption' => ['amount' => $consumption],
+            'consumption' => ['amount' => $consumption, 'invoiced' => $dutyInvoiced, 'manual' => $dutyManual,
+                'base' => $r($v['sales']['duty']['base'] + $v['pos']['duty']['base'] - $v['credit_notes']['duty']['base'])],
             'vat' => $vat,
             'other_turnover' => ['fodec' => $fodec],
             'stamp' => $stamp,
@@ -311,7 +323,11 @@ class TaxDeclarationService
                 'stamp_duty' => $amount('stamp'),
                 // TFP and FOPROLOS were accrued when payroll was approved.
                 'payroll_taxes_payable' => round($amount('tfp') + $amount('foprolos'), Money::SCALE),
-                'taxes_expense' => round($amount('consumption') + $amount('other_turnover') + $amount('tcl'), Money::SCALE),
+                // FODEC and droit de consommation invoiced to customers were collected on 4371 / 4372;
+                // a droit de consommation typed in by hand and the TCL are a cost.
+                'fodec_payable' => $amount('other_turnover'),
+                'consumption_duty_payable' => round((float) ($d->data['consumption']['invoiced'] ?? 0), Money::SCALE),
+                'taxes_expense' => round($amount('consumption') - (float) ($d->data['consumption']['invoiced'] ?? 0) + $amount('tcl'), Money::SCALE),
                 'tax_penalties' => round((float) ($d->data['penalties'] ?? 0), Money::SCALE),
             ];
 

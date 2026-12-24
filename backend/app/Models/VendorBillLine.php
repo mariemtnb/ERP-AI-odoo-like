@@ -13,9 +13,9 @@ class VendorBillLine extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['vendor_bill_id', 'product_id', 'quantity', 'unit_price', 'tax_rate'];
+    protected $fillable = ['vendor_bill_id', 'product_id', 'quantity', 'unit_price', 'tax_rate', 'description'];
 
-    protected $attributes = ['tax_rate' => 0];
+    protected $attributes = ['tax_rate' => 0, 'description' => ''];
 
     protected function casts(): array
     {
@@ -38,7 +38,7 @@ class VendorBillLine extends Model
         return [
             'id' => $this->id,
             'product' => $this->product_id,
-            'product_name' => $this->product?->name,
+            'product_name' => $this->product?->name ?? $this->description,
             'quantity' => $this->quantity,
             'unit_price' => $this->unit_price,
             'tax_rate' => $this->tax_rate,

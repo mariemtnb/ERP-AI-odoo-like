@@ -91,7 +91,7 @@ class LotTest extends TestCase
     public function test_receive_and_consume_over_http(): void
     {
         $this->actingAs($this->user, 'api')
-            ->postJson('/api/v1/lots', ['product' => $this->product->id, 'lot_number' => 'H1', 'expiry_date' => '2026-12-31', 'quantity' => 30])
+            ->postJson('/api/v1/lots', ['product' => $this->product->id, 'lot_number' => 'H1', 'expiry_date' => now()->addYear()->toDateString(), 'quantity' => 30])
             ->assertCreated()
             ->assertJsonPath('lot_number', 'H1')
             ->assertJsonPath('status', 'ok');

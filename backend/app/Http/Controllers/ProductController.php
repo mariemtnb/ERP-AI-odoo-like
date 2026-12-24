@@ -48,6 +48,8 @@ class ProductController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             // Empty: the company's default rate.
             'tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'fodec' => ['sometimes', 'boolean'],
+            'consumption_duty_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:300'],
         ];
     }
 
@@ -56,6 +58,9 @@ class ProductController extends Controller
         if (array_key_exists('category', $data)) {
             $data['category_id'] = $data['category'];
             unset($data['category']);
+        }
+        if (array_key_exists('consumption_duty_rate', $data)) {
+            $data['consumption_duty_rate'] = (float) ($data['consumption_duty_rate'] ?? 0);
         }
 
         return $data;

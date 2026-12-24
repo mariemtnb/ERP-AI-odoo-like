@@ -20,13 +20,16 @@ class VendorBill extends Model
     protected $fillable = [
         'number', 'supplier_id', 'purchase_order_id', 'bill_date', 'supplier_ref',
         'total_amount', 'status', 'approved_by', 'approved_at', 'created_by',
+        'import_file_id', 'currency_code', 'exchange_rate', 'foreign_total',
     ];
 
-    protected $attributes = ['supplier_ref' => '', 'total_amount' => 0, 'status' => self::STATUS_MATCHED];
+    protected $attributes = ['supplier_ref' => '', 'total_amount' => 0, 'status' => self::STATUS_MATCHED,
+        'currency_code' => '', 'exchange_rate' => 0, 'foreign_total' => 0];
 
     protected function casts(): array
     {
-        return ['bill_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'approved_at' => 'datetime'];
+        return ['bill_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'approved_at' => 'datetime',
+            'exchange_rate' => 'float', 'foreign_total' => 'float'];
     }
 
     public function supplier(): BelongsTo
@@ -47,6 +50,20 @@ class VendorBill extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** An import invoice, owed in its own currency. */
+    public function isForeign(): bool
+    {
+        return $this->currency_code !== '';
+    }
+
+    /** Foreign amount not paid yet. */
+    public function foreignRemaining(): float
+    {
+        $paid = (float) Payment::where('reference_type', 'vendor_bill')->where('reference_id', $this->id)->sum('foreign_amount');
+
+        return round($this->foreign_total - $paid, Money::SCALE);
     }
 
     public function recomputeTotal(): void
@@ -74,10 +91,15 @@ class VendorBill extends Model
             'supplier_ref' => $this->supplier_ref,
             'total_amount' => $this->total_amount,
             'status' => $this->status,
+            'import_file_id' => $this->import_file_id,
+            'currency_code' => $this->currency_code,
+            'exchange_rate' => $this->exchange_rate,
+            'foreign_total' => $this->foreign_total,
             'approved_by_email' => $this->approvedBy?->email ?? null,
             'created_at' => $this->created_at?->toISOString(),
         ];
         if ($withLines) {
+            $data['foreign_remaining'] = $this->isForeign() ? $this->foreignRemaining() : 0;
             $data['lines'] = $this->lines->map(fn (VendorBillLine $l) => $l->toApi())->values()->all();
         }
         if ($withMatch) {

@@ -7,10 +7,12 @@ use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Services\ReconciliationService;
+use App\Services\StatementFileService;
 use App\Support\DrfPagination;
 use App\Support\LegalValidation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Banks, company bank accounts, and statement lines. */
 class BankController extends Controller
@@ -238,6 +240,7 @@ class BankController extends Controller
             'rows' => ['sometimes', 'array'],
             'rows.*.operation_date' => ['required_with:rows', 'date'],
             'rows.*.amount' => ['required_with:rows', 'numeric'],
+            'save_mapping' => ['sometimes', 'boolean'],
         ]);
 
         $account = BankAccount::findOrFail($request->input('bank_account_id'));
@@ -246,13 +249,16 @@ class BankController extends Controller
             if ($request->hasFile('file')) {
                 $file = $request->file('file');
                 $extension = strtolower($file->getClientOriginalExtension());
-                if (! in_array($extension, ['csv', 'txt'], true)) {
-                    return response()->json([
-                        'detail' => 'Upload a CSV file, or parse the spreadsheet client-side and send "rows".',
-                    ], 422);
+                $grid = StatementFileService::grid($file->get(), $extension);
+                $mapping = $this->statementMapping($request, $grid)
+                    ?? StatementFileService::resolve($grid, $account->statement_mapping)[0];
+                $rows = StatementFileService::parse($grid, $mapping)['rows'];
+                $source = $extension === 'xlsx' ? 'xlsx' : 'csv';
+                if ($request->boolean('save_mapping')) {
+                    $account->update(['statement_mapping' => [
+                        'signature' => StatementFileService::signature($grid[$mapping['header_row']] ?? []),
+                    ] + $mapping]);
                 }
-                $rows = ReconciliationService::parseCsv($file->get());
-                $source = 'csv';
             } elseif ($request->filled('rows')) {
                 $rows = $request->input('rows');
                 $source = 'xlsx';
@@ -268,20 +274,65 @@ class BankController extends Controller
         return response()->json($result, 201);
     }
 
-    /** Preview a CSV without storing anything — lets the user check the parse. */
+    /** The mapping sent with the file (a JSON string, since the request is multipart). */
+    private function statementMapping(Request $request, array $grid): ?array
+    {
+        if (! $request->filled('mapping')) {
+            return null;
+        }
+        $rules = [
+            'header_row' => ['required', 'integer', 'min:0', 'max:'.max(0, count($grid) - 1)],
+            'date_format' => ['required', Rule::in(StatementFileService::DATE_FORMATS)],
+            'inverted' => ['required', 'boolean'],
+            'columns' => ['required', 'array:'.implode(',', StatementFileService::COLUMNS)],
+            'columns.*' => ['nullable', 'integer', 'between:0,59'],
+        ];
+
+        return validator((array) json_decode((string) $request->input('mapping'), true), $rules)->validate();
+    }
+
+    /** Preview a file without storing anything — lets the user check and correct the columns. */
     public function previewImport(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'max:5120']]);
+        $request->validate([
+            'file' => ['required', 'file', 'max:5120'],
+            'bank_account_id' => ['sometimes', 'nullable', 'integer', 'exists:bank_accounts,id'],
+        ]);
 
         try {
-            $rows = ReconciliationService::parseCsv($request->file('file')->get());
+            $file = $request->file('file');
+            $grid = StatementFileService::grid($file->get(), $file->getClientOriginalExtension());
+            if (! $grid) {
+                throw new InvalidTransition('The file has no data rows.');
+            }
         } catch (InvalidTransition $e) {
             return response()->json(['detail' => $e->getMessage()], 422);
         }
 
+        $account = BankAccount::find($request->input('bank_account_id'));
+        $saved = false;
+        $mapping = $this->statementMapping($request, $grid);
+        if (! $mapping) {
+            [$mapping, $saved] = StatementFileService::resolve($grid, $account?->statement_mapping);
+        }
+
+        // Columns not recognised is not a failure here: the user maps them.
+        $parsed = ['rows' => [], 'ignored' => 0];
+        $problem = null;
+        try {
+            $parsed = StatementFileService::parse($grid, $mapping);
+        } catch (InvalidTransition $e) {
+            $problem = $e->getMessage();
+        }
+
         return response()->json([
-            'count' => count($rows),
-            'rows' => array_slice($rows, 0, 20),
+            'count' => count($parsed['rows']),
+            'ignored' => $parsed['ignored'],
+            'rows' => array_slice($parsed['rows'], 0, 20),
+            'grid' => array_slice($grid, 0, 25),
+            'mapping' => $mapping,
+            'saved_mapping' => $saved,
+            'problem' => $problem,
         ]);
     }
 }

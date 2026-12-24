@@ -48,9 +48,9 @@ every point of its DoD is true.
 Notes / limits
 - The official PDF has no fillable fields: the ERP prints its own copy with the same sections and line numbers rather than writing on top of the DGI file.
 - Droit de consommation and pénalités are typed in (no per-product excise data yet; penalty estimation is item 4).
-- TVA retenue à la source suffered from public customers (25 %, form TVA section 3) is not separated yet from the IS retenue.
+- TVA retenue à la source suffered from public customers (25 %) is now its own line (item 15).
 - TVA is paid from 4367, but sales still post TVA inside revenue (item 9): until then 4367 shows the payments only.
-- [ ] Retenues and certificates exported in the format of the TEJ platform (tej.finances.gov.tn), if the company must file there.
+- [x] Retenues and certificates exported in the format of the TEJ platform (tej.finances.gov.tn) — done in item 12.
 
 ## 4. Scheduler worker and fiscal calendar  ✅ done
 - [x] A `scheduler` container (dev and prod compose files) runs `schedule:work`; `notifications:scan` runs hourly and also refreshes overdue installments.
@@ -151,4 +151,125 @@ Notes / limits
 - [x] API documentation: Scribe, at `/api/docs` with an OpenAPI 3 file (405 endpoints; input fields for 146). On in dev, `API_DOCS=true` in production.
 - [x] Product default TVA rate: each product can have its own rate (else the company's), used by sales, purchases, POS, reorders and RFQs. Reorder and RFQ purchase orders used to get 0 % TVA.
 - Also fixed: an API call without a token and without `Accept: application/json` answered 500 instead of 401.
-- Open: `composer audit` reports 96 advisories in 15 locked backend packages (present before this work); CI's audit step fails until they are updated.
+- Dependencies: the 96 advisories in locked backend packages were cleared (minor updates only), then league/commonmark 2.11.1 for an advisory published 2026-12-22. CI is green: audit, 463 backend tests, frontend tests and build.
+
+---
+
+# Second list (items 12 onward)
+
+Gaps found after items 1–11, compared with Tunisian law in 2026, Tunisian ERPs and Odoo.
+Same order rule and common DoD as above. Legal points come from Tunisian press, to confirm
+with a chartered accountant against the official texts.
+
+## 12. TEJ — retenue certificates on the DGI platform ✅
+Since 1 January 2026 retenue certificates must be issued on TEJ (tej.finances.gov.tn); fine 30 % of the tax withheld, at least 50 TND per certificate. Due by the end of the month after the payment.
+- [x] Monthly XML file in the DGI format (cahier des charges TEJ-CCT-RS V2.0, June 2024, downloaded from jibaya.tn), named `MATRICULE-YYYY-MM-ACTE.xml`, checked against the official schema TEJDeclarationRS_v1.0.xsd and its two code lists (copied unmodified into `backend/resources/tej`). One certificate per supplier payment with a retenue; operations split by TVA rate of the bill, amounts in millimes, adding up exactly.
+- [x] Per month: certificates with their state (to file / in a draft file / on TEJ / cancelled), missing data listed before the file can be built (company and supplier matricule fiscal, CIN + birth date, passport / carte de séjour + country, address, e-mail, phone, operation code).
+- [x] Suppliers carry how TEJ identifies them, residence, activity and an optional operation code; each retenue type carries its DGI operation code (purchases RS7_000001, honoraires RS2_000001/2, loyers RS1_000001/2).
+- [x] Filing recorded (date, reference); rectificative files (act 1) add late payments and send again or cancel filed certificates; drafts can be deleted, filed files are kept.
+- [x] The number TEJ gives a certificate can be recorded and is printed on the ERP's certificate.
+- [x] TEJ deadline in the fiscal calendar (done once nothing is left to file), alerts before and after it, fine at risk shown (30 %, minimum 50 TND per certificate).
+- [x] Closes the open point of item 3.
+- Notes / limits:
+  - The DGI's published TEJISOPaysDevises.xsd closes one enumeration twice (after IDR), so it is not valid XML; the files in the repo are unmodified and only that duplicate tag is removed in a temporary copy used for validation (`TejService::schemaPath`). If the DGI publishes a corrected file, replace the three files.
+  - The schema v1.0 covers rents, honoraires, purchases ≥ 1 000 TND, capital income, dividends, sales of property and non-residents — not salaries (they go in the déclaration de l'employeur, item 6). TEJ announced extra certificate types in September 2026; check jibaya.tn for a newer schema.
+  - Upload to TEJ is manual (TEJ publishes no API); the numbers TEJ gives certificates are typed back by hand.
+  - Personne morale / physique comes from the matricule fiscal category (M = PM). Purchases from companies taxed at 15 % / 10 % need RS7_000002 / RS7_000003 set on the supplier.
+  - Retenues on TVA by public bodies (RSTVA25) are item 15; foreign-currency payments (Devise) are not produced (payments are in TND).
+
+## 13. Annual stock count and livre d'inventaire ✅
+- [x] Count sessions per warehouse (all active products, or chosen categories), with one line per product and one per lot for products tracked by lot. Book quantities are captured at the start and the counted products are frozen in that warehouse: sales, receipts, transfers and manual movements of them are refused until the count is validated or cancelled. One open count per warehouse.
+- [x] Counted quantities typed in several passes, with a note per line; validation refuses uncounted products unless you confirm they are at zero.
+- [x] Validation posts each difference as a stock adjustment (reference INVT-YYYY-NNNN) and its value at average cost HT: surplus Dr Stock / Cr 603 Variation des stocks, shortage Dr 603 / Cr Stock (new account 603 and mapping `inventory_variation`). Lots take their counted quantity.
+- [x] Livre d'inventaire at a date (PDF, numbered pages "Page n / N"): physical counts of the year, stocks (quantity at the date rebuilt from later movements × average cost HT), fixed assets (gross, depreciation booked to the date, net), customer and supplier balances, balance of the accounts.
+- [x] Count sheet for the warehouse team (PDF), with an option to hide the book quantities (blind count) and signature lines.
+- Also fixed: stock movements were dated by the database clock (UTC) instead of the application clock; they now follow the app timezone.
+- Notes / limits:
+  - Stocks in the livre d'inventaire are valued at the current average cost, which equals the cost at the date only if nothing was received after it: print it at closing. Depreciation counts only what was booked to the ledger (item 9).
+  - The legal livre d'inventaire must also be kept unaltered (côté et paraphé, or an approved electronic process): the PDF is the content to print and keep, it is not a legal signature.
+  - A count of a warehouse with lots does not split the product difference between lots automatically: the product quantity and each lot quantity are counted separately.
+  - The demo customers show a credit total because of the demo cheques recorded without sales (see item 9).
+
+## 14. Year-end filings ✅
+- [x] État de résultat in the NCT model (modèle de référence, by nature), current and previous year, with the headings and codes of liasse form F6003; screen and PDF.
+- [x] Notes aux états financiers (PDF): accounting framework and policies (proposed text, editable per year), key events, events after closing, other information (typed per year); fixed assets and depreciation movements, provisions (opening / change / closing), loans and leasing by maturity (< 1 year, 1–5, > 5), off-balance-sheet commitments (traites discounted not yet due, future leasing rents) generated from the books.
+- [x] Liasse fiscale on TEJ, cas général, in the DGI format (cahier des charges "Liasse fiscale — cas général" and its schemas of November 2025, downloaded from jibaya.tn and copied unmodified into `backend/resources/liasse`): F6001 bilan actif (gross, depreciation, net, net N-1), F6002 passif (N, N-1), F6003 état de résultat (N, N-1), F6004 flux de trésorerie, modèle autorisé (N, N-1). Files named `F6001-MATRICULE-YEAR.xml`, zipped, nature (provisoire / définitive) and act (spontané / rectification / régularisation) chosen at download. Each file is checked against its schema; every total is computed from the schema's own asserts, so the arithmetic rules hold by construction.
+- [x] RNE pack: bilan, état de résultat, flux de trésorerie and notes as PDFs in one zip. Deadline in the fiscal calendar (31 July for a calendar year, seven months after closing); the liasse is filed with the IS return (already in the calendar).
+- [x] Settings: liasse amounts in millimes (default) or dinars.
+- Also fixed: the matricule fiscal parser only read the short form (without the code TVA); the full 13-character form "1234567A/B/M/000" is now accepted everywhere, and the liasse requires it (the DGI schema does).
+- Also updated (item 12): TEJ operation codes to the DGI's September 2026 list, which adds RS10 salaries, RS2_000005, RS3_000002, RS6_000004, RS7_000006/7. The declaration schema itself did not change.
+- Notes / limits:
+  - **F6005** (tableau de détermination du résultat fiscal) and **F6007** (faits marquants, meetings and resolutions) are not produced yet. F6005 has conditional rules (deficits, deferred depreciation, provisions capped at half the profit) that need their own work; item 5's IS return gives its main figures.
+  - The DGI schemas never state the unit of amounts (whole numbers): millimes by default, a setting — confirm with the accountant or on a provisional filing.
+  - The account → heading mapping follows the Tunisian chart by code prefix (`LiasseMapping`); accounts with no heading go to "other" lines and are listed on the screen.
+  - Passif line F60020040 is labelled "Sociétés du groupe et associés" twice in the DGI schema (040 and 042); staff balances (42x) go to 040, following the order of the asset side.
+  - Cash flow (modèle autorisé): dividends, capital raised and loans come from balance changes; what the ledger cannot split stays in "autres flux d'exploitation" (shown on the screen) so the statement always ties.
+  - The income statement modèle autorisé (by function) is not produced: the liasse uses the reference model, and allocating expenses to functions needs data the ERP does not keep.
+  - Salary retenue certificates (RS10) on TEJ are now possible but not generated yet.
+
+## 15. Special TVA cases ✅
+- [x] Sales in suspension of TVA (art. 11 — exporters, totally exporting companies): customer regime "suspension" with the stamped purchase order number, date and validity. On confirmation each line keeps its price before TVA, its rate goes to 0 and the rate it would have carried is kept; the TVA left uncharged is recorded and printed with the legal mention on the invoice ("Vente en suspension de TVA … bon de commande visé n° …, TVA suspendue …"). A missing or expired document refuses the sale. The declaration shows the turnover in suspension and the TVA suspended.
+- [x] Exempt customers under an attestation (number, date, validity): same mechanism, mention "Vente exonérée de TVA — attestation n° …", turnover exempt on the declaration. Alerts 30 days before a visa or attestation expires, and once expired.
+- [x] TVA withheld by public bodies: customer flag "organisme public"; on an incoming payment the TVA retenue is typed from their certificate or computed (25 % of the invoice's TVA, in proportion to the amount paid, from 1 000 TND TTC — both settings). Posted Dr TVA déductible / Cr customer, settles the invoice with the cash and any IS retenue, and is deducted on the monthly declaration (its own line, separate from the IS retenue — closes the open point of item 3).
+- [x] TVA on written-off debts: writing a doubtful debt off with a proof (judgment, PV de carence…) books the loss before tax and puts the TVA of the debt (share of TVA in the customer's unpaid invoices) back on TVA déductible; recorded in `vat_adjustments` and shown on the declaration as a régularisation. Without proof, the write-off is unchanged.
+- [x] FODEC and droit de consommation per product: product "soumis au FODEC" (company FODEC rate) and droit de consommation rate; sale, POS and credit-note lines keep both rates. Both are computed on the price before tax and are in the TVA base (TTC = HT + FODEC + DC + TVA). They are posted to 4371 FODEC and 4372 droit de consommation instead of revenue, shown on the invoice, sent in El Fatoora (TEIF taxes I-162 FODEC and I-161 droit de consommation at invoice level), declared from the invoices (a droit de consommation typed by hand is still added) and, when paid, cleared from 4371 / 4372 instead of being a cost.
+- Notes / limits:
+  - Web sources were thin on these points; the rules follow the Code de la TVA as generally applied (art. 11 suspension, 25 % TVA retenue from 1 000 TND by the State, local authorities and public establishments, FODEC 1 % on the price before tax, FODEC and DC inside the TVA base). Rates and thresholds are settings — confirm them, and the conditions for recovering TVA on bad debts, with the accountant.
+  - FODEC used to be computed on the whole turnover at the company rate and booked as a cost; now only products marked "soumis au FODEC" carry it. Mark the products concerned.
+  - TVA retenue is handled when we are paid by a public body, not when we withhold it ourselves (the company is not a public body).
+  - The suspension / exemption mention is on the PDF invoice; TEIF lines carry a 0 % rate but no free-text mention.
+  - POS tickets are always at the normal regime (walk-in customers).
+
+## 16. Cash payments over 5 000 TND ✅
+- [x] Supplier payments in cash from the limit (the payment itself, or the bill it settles reaches it) are listed with the fine of 20 %, at least 2 000 TND (settings); the corporate tax page shows their total and fine as a warning, to add back if the fine is not paid.
+- [x] Customer receipts and POS tickets kept in cash from the limit need the client identified: a customer with a tax identifier, or the payer's name and ID typed in (the POS asks for them only above the limit). A manager can record one without, knowingly; it is then listed with the 8 % penalty at risk. Cashiers cannot override.
+- [x] Yearly page "Espèces ≥ 5 000 TND": both lists with totals, fines and penalties, CSV export. Limit, rates and minimum are settings (Localisation).
+- Notes / limits:
+  - Per the press: the finance law 2026 removed the ban on cash payments of 5 000 TND or more (art. 45 LF 2019); expenses so paid are deductible against the 20 % fine (LF 2023), and a seller who does not identify a client paying in cash owes 8 %. To confirm with the accountant.
+  - The fine is an estimate shown for the return; it is not posted (it is paid separately).
+  - Splitting one operation into several cash payments under the limit is caught only when they settle the same supplier bill.
+## 17. Labour law in payroll and HR ✅
+- [x] Tunisian public holidays: the 8 national holidays repeat every year (17 December replaces 14 January since decree 2021-223); Islamic holidays are typed each year, with a reminder from December when next year's are missing. Used to count leave days, to move tax deadlines and the cheque follow-up count past holidays.
+- [x] Leave accrued each month (setting, default 1 working day per month worked, Code du travail), counted in jours ouvrables (Sundays and holidays excluded, Saturday a setting); opening balance per employee; balance at month end on each payslip.
+- [x] Overtime on the pay run: hours × base salary ÷ monthly hours of the weekly regime (48 h → 208 h) × (1 + rate); rates are settings (+25 %, +50 %, +75 %, holidays +100 %).
+- [x] Salary grids per convention collective (category × échelon, years before the next one): hiring on a cell sets the base salary; steps due are listed, notified and applied; salary history kept.
+- [x] Attestation de travail and attestation de salaire (last N approved payslips) as PDF.
+
+Notes:
+- Paid or unpaid holidays and overtime rates depend on the convention collective: defaults are editable, confirm them with your accountant.
+- Leave accrual is computed, not stored: sick or unpaid leave doesn't reduce it, and seniority extra days are not added.
+- Absences are not deducted from pay automatically.
+
+## 18. Imports and customs ✅
+- [x] Import file on a received purchase order: declaration number, date, office, customs value, duties, other taxes, TVA paid at customs (deductible, own line on the declaration and the VAT report) and income-tax advance (credited on the IS). Payment of customs clears account 4373.
+- [x] Frais d'approche (transport, transit, insurance, other) spread by value, weight or quantity, duties by value, into the average cost; the share of units already sold goes to cost of goods sold. Cost shown before validating. One supplier bill created per cost.
+- [x] Foreign-currency supplier bill at the customs exchange rate; paid in full or in parts at the bank's rate, the difference going to 655 (loss) or 756 (gain).
+
+Notes:
+- Amounts are typed from the customs declaration: no duty, TVA or advance rate is built in.
+- One import file per fully received order; a validated file cannot be reversed.
+- Customs are paid by the company itself, not advanced by the transitaire.
+- Foreign bills still unpaid at year end are not revalued at the closing rate.
+
+## 19. Banking tools
+- [x] Bank statement import (CSV, text or Excel .xlsx): columns recognised from their headers or chosen by hand, remembered per account; certain matches proposed on the reconciliation page and confirmed together.
+- [x] Bordereau de remise for cheques and traites (PDF); creating it deposits those still in hand.
+- [x] Printing cheques and traites on bank forms: positions in mm per account, test print, amount in words in French or Arabic.
+- [x] Salary transfer file described per bank account (separated or fixed-width), plus a transfer order PDF; refused while a RIB is missing or fails its control key.
+
+Notes: no Tunisian bank's file layout or form dimensions were found published, so the default file is a simple CSV and the print positions are starting values. Old .xls files must be saved as .xlsx. A bordereau cannot be cancelled once created.
+
+## 20. Approved cash register (only for on-site consumption businesses)
+Since 1 July 2026 cafés, restaurants and similar need a register approved through NACEF and connected to the Ministry of Finance platform.
+- [x] What homologation requires, what is done and the integration points: `docs/CAISSE-NACEF.md`. On-site consumption is a setting, off by default.
+- [x] Journal of tickets that cannot be changed (numbered, chained, control and export); sale, refund, training, pro-forma and copy tickets with the mandatory content
+- [x] Refunds as opposite tickets (stock, TVA, ledger, drawer); daily closing reports, automatic at 00:05; catalogue prices locked in on-site mode; breakdown log
+- [x] Fixed: closing a till counted the change handed back as cash still in the drawer
+- Not done, needs the user's publisher account on homologation.nacef.tn: S-MDF client, signature, QR code, sending. Approval itself is an official process. Until then the tickets say « ticket non fiscal ».
+
+## 21. Odoo features (optional, for later)
+- [ ] Inventory: partial deliveries with backorders, picking and delivery orders, barcodes, multi-step routes.
+- [ ] Accounting: budgets, deferred income and expenses, early loan repayment, multi-company consolidation.
+- [ ] Sales: online signing and acceptance of quotes.
+- [ ] Apps not present: recruitment, appraisals, fleet, planning, quality, maintenance, field service, rental, website and e-commerce, e-signature, surveys, events.
+

@@ -50,10 +50,15 @@ class TeifBuilder
     {
         $rate = (float) $l->tax_rate;
         $vat = $l->vatAmount();
+        // FODEC and droit de consommation sit between HT and the TVA base.
+        $f = method_exists($l, 'fodecAmount') ? (float) $l->fodec_rate : 0.0;
+        $d = method_exists($l, 'dutyAmount') ? (float) $l->duty_rate : 0.0;
+        $net = method_exists($l, 'htAmount') ? $l->htAmount() : round($l->subtotal() - $vat, Money::SCALE);
 
         return ['sku' => $l->product?->sku ?: (string) $l->product_id, 'name' => $l->product?->name ?? '', 'unit' => $l->product?->unit ?: 'unit',
             'qty' => (float) $l->quantity, 'rate' => $rate, 'discount' => $discount,
-            'unit_net' => (float) $l->unit_price / (1 + $rate / 100), 'vat' => $vat, 'net' => round($l->subtotal() - $vat, Money::SCALE)];
+            'unit_net' => (float) $l->unit_price / (1 + $rate / 100) / (1 + $f / 100 + $d / 100), 'vat' => $vat, 'net' => $net,
+            'fodec_rate' => $f, 'fodec' => $f > 0 ? $l->fodecAmount() : 0.0, 'duty_rate' => $d, 'duty' => $d > 0 ? $l->dutyAmount() : 0.0];
     }
 
     /** Matricule fiscal as TEIF wants it: no separators, upper case (1234567AAM000). */
@@ -116,28 +121,45 @@ class TeifBuilder
 
         $section = $this->el($body, 'LinSection');
         $byRate = [];
+        $other = ['fodec' => [], 'duty' => []];
         foreach ($d['lines'] as $i => $l) {
             $this->invoiceLine($section, $i + 1, $l);
             $key = self::rate($l['rate']);
             $byRate[$key] ??= ['base' => 0.0, 'vat' => 0.0];
-            $byRate[$key]['base'] += $l['net'];
+            $byRate[$key]['base'] += $l['net'] + $l['fodec'] + $l['duty'];   // the TVA base includes FODEC and DC
             $byRate[$key]['vat'] += $l['vat'];
+            foreach (['fodec', 'duty'] as $t) {
+                if ($l[$t] > 0) {
+                    $other[$t][(string) $l["{$t}_rate"]] ??= ['base' => 0.0, 'amount' => 0.0];
+                    $other[$t][(string) $l["{$t}_rate"]]['base'] += $l['net'];
+                    $other[$t][(string) $l["{$t}_rate"]]['amount'] += $l[$t];
+                }
+            }
         }
-        $net = array_sum(array_column($byRate, 'base'));
+        $net = array_sum(array_column($d['lines'], 'net'));
         $vat = array_sum(array_column($byRate, 'vat'));
-        $total = $net + $vat + $d['stamp'];
+        $others = array_sum(array_column($d['lines'], 'fodec')) + array_sum(array_column($d['lines'], 'duty'));
+        $total = $net + $others + $vat + $d['stamp'];
 
         $moa = $this->el($body, 'InvoiceMoa');
         $this->amount($this->el($moa, 'AmountDetails'), 'I-180', $total, mb_strtoupper(FrenchAmount::dinars($total)));
         $this->amount($this->el($moa, 'AmountDetails'), 'I-176', $net);
-        $this->amount($this->el($moa, 'AmountDetails'), 'I-182', $net);
-        $this->amount($this->el($moa, 'AmountDetails'), 'I-181', $vat);
+        $this->amount($this->el($moa, 'AmountDetails'), 'I-182', $net + $others);
+        $this->amount($this->el($moa, 'AmountDetails'), 'I-181', $vat + $others);
 
         $taxes = $this->el($body, 'InvoiceTax');
         if ($d['stamp'] > 0) {
             $det = $this->el($taxes, 'InvoiceTaxDetails');
             $this->tax($this->el($det, 'Tax'), 'I-1601', 'droit de timbre', '0');
             $this->amount($this->el($det, 'AmountDetails'), 'I-178', $d['stamp']);
+        }
+        foreach (['duty' => ['I-161', 'droit de consommation'], 'fodec' => ['I-162', 'FODEC']] as $t => [$code, $name]) {
+            foreach ($other[$t] as $rate => $row) {
+                $det = $this->el($taxes, 'InvoiceTaxDetails');
+                $this->tax($this->el($det, 'Tax'), $code, $name, self::rate((float) $rate));
+                $this->amount($this->el($det, 'AmountDetails'), 'I-177', $row['base']);
+                $this->amount($this->el($det, 'AmountDetails'), 'I-178', $row['amount']);
+            }
         }
         ksort($byRate, SORT_NUMERIC);
         foreach ($byRate as $rate => $row) {

@@ -98,14 +98,29 @@
     @empty
       <tr><td colspan="5" class="muted">&nbsp;&nbsp;Néant</td></tr>
     @endforelse
+    @if (($vat['suspension']['base'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;Chiffre d'affaires réalisé en suspension de TVA (art. 11) — TVA suspendue {{ $f($vat['suspension']['suspended_vat'] ?? 0) }}</td><td class="r">{{ $f($vat['suspension']['base']) }}</td><td></td><td></td><td></td></tr>
+    @endif
+    @if (($vat['exempt']['base'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;Chiffre d'affaires exonéré</td><td class="r">{{ $f($vat['exempt']['base']) }}</td><td></td><td></td><td></td></tr>
+    @endif
     <tr><td colspan="5"><strong>2 — Achats soumis à la TVA ouvrant droit à déduction (hors TVA) — autres achats locaux</strong></td></tr>
     @forelse ($vat['purchases_by_rate'] ?? [] as $row)
       <tr><td>&nbsp;&nbsp;Taux {{ $pct($row['rate']) }}</td><td class="r">{{ $f($row['base']) }}</td><td class="r">{{ $pct($row['rate']) }}</td><td></td><td class="r">{{ $f($row['vat']) }}</td></tr>
     @empty
       <tr><td colspan="5" class="muted">&nbsp;&nbsp;Néant</td></tr>
     @endforelse
+    @if (($vat['imports']['vat'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;Importations — TVA payée en douane</td><td class="r">{{ $f($vat['imports']['base']) }}</td><td></td><td></td><td class="r">{{ $f($vat['imports']['vat']) }}</td></tr>
+    @endif
     <tr><td colspan="5"><strong>4 — Régularisations</strong></td></tr>
     <tr><td>&nbsp;&nbsp;Déduction complémentaire — opérations de résiliation et d'annulation (avoirs)</td><td></td><td></td><td></td><td class="r">{{ $f($vat['credit_notes_vat'] ?? 0) }}</td></tr>
+    @if (($vat['vat_withheld'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;TVA retenue à la source par les organismes publics</td><td></td><td></td><td></td><td class="r">{{ $f($vat['vat_withheld']) }}</td></tr>
+    @endif
+    @if (($vat['vat_adjustments'] ?? 0) > 0)
+      <tr><td>&nbsp;&nbsp;Régularisation — TVA sur créances irrécouvrables</td><td></td><td></td><td></td><td class="r">{{ $f($vat['vat_adjustments']) }}</td></tr>
+    @endif
     <tr class="tot"><td colspan="3">Total</td><td class="r">{{ $f($vat['collected'] ?? 0) }}</td><td class="r">{{ $f($vat['deductible'] ?? 0) }}</td></tr>
   </table>
   <table class="grid" style="margin-top:4px">
@@ -126,7 +141,13 @@
   </table>
 
   <h2>Droit de consommation</h2>
-  <table class="grid"><tr><td>Droit de consommation dû (saisi manuellement)</td><td class="r" style="width:22%">{{ $f($data['consumption']['amount'] ?? 0) }}</td></tr></table>
+  <table class="grid">
+    <tr><td>Droit de consommation facturé (articles soumis) — base {{ $f($data['consumption']['base'] ?? 0) }}</td><td class="r" style="width:22%">{{ $f($data['consumption']['invoiced'] ?? 0) }}</td></tr>
+    @if (($data['consumption']['manual'] ?? 0) > 0)
+    <tr><td>Droit de consommation saisi manuellement</td><td class="r">{{ $f($data['consumption']['manual']) }}</td></tr>
+    @endif
+    <tr class="tot"><td>Droit de consommation dû</td><td class="r">{{ $f($data['consumption']['amount'] ?? 0) }}</td></tr>
+  </table>
 
   <h2>Droit de timbre</h2>
   <table class="grid">

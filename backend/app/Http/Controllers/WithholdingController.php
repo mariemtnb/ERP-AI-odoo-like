@@ -30,6 +30,7 @@ class WithholdingController extends Controller
             'threshold' => ['sometimes', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'declaration_line' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'tej_operation_code' => ['sometimes', 'nullable', 'string', 'regex:/^RS\d{1,2}_\d{6}$/'],
         ]);
 
         return response()->json(WithholdingRate::create($data)->toApi(), 201);
@@ -43,6 +44,7 @@ class WithholdingController extends Controller
             'threshold' => ['sometimes', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'declaration_line' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'tej_operation_code' => ['sometimes', 'nullable', 'string', 'regex:/^RS\d{1,2}_\d{6}$/'],
         ]));
 
         return response()->json($rate->toApi());

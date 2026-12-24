@@ -37,6 +37,9 @@ class NotificationScanner
         return [
             'fiscal_deadlines' => self::fiscalDeadlines(),
             'certificates' => self::certificatesExpiring(),
+            'customer_vat_documents' => self::customerVatDocuments(),
+            'salary_steps' => self::salaryStepsDue(),
+            'islamic_holidays' => self::islamicHolidaysMissing(),
             'reminders_due' => self::remindersDue(),
             'cheque_followups' => self::chequeFollowups(),
             'loan_installments' => self::loanInstallmentsDue(),
@@ -75,7 +78,11 @@ class NotificationScanner
                 'body' => $overdue
                     ? "Échue le {$r['due_date']}.".($penalty > 0 ? " Pénalités estimées à ce jour : {$penalty} TND." : '')
                     : "Plus que {$r['days_left']} jour(s).",
-                'link' => $r['obligation'] === 'monthly_declaration' ? '/declarations' : '/fiscal-calendar',
+                'link' => match ($r['obligation']) {
+                    'monthly_declaration' => '/declarations',
+                    'tej_certificates' => '/tej',
+                    default => '/fiscal-calendar',
+                },
                 'subject_type' => 'fiscal_obligation',
                 'subject_id' => null,
                 // One "due soon" and one "overdue" alert per deadline.
@@ -203,6 +210,71 @@ class NotificationScanner
         }
 
         return $created;
+    }
+
+    /** Suspension visas and exemption attestations of customers expiring within 30 days, or expired. */
+    private static function customerVatDocuments(): int
+    {
+        $created = 0;
+        $rows = \App\Models\Customer::whereIn('vat_regime', ['suspension', 'exempt'])->whereNotNull('vat_document_valid_until')
+            ->whereDate('vat_document_valid_until', '<=', now()->addDays(30)->toDateString())->get();
+        foreach ($rows as $c) {
+            $expired = $c->vat_document_valid_until->lt(now()->startOfDay());
+            $what = $c->vat_regime === 'suspension' ? 'Bon de commande visé (suspension de TVA)' : "Attestation d'exonération de TVA";
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'customer_vat_document.'.($expired ? 'expired' : 'expiring'),
+                'category' => 'tax',
+                'severity' => $expired ? Notification::CRITICAL : Notification::WARNING,
+                'title' => "{$what} de {$c->name} ".($expired ? 'expiré(e)' : 'expire le '.$c->vat_document_valid_until->format('Y-m-d')),
+                'body' => $expired ? 'Ses ventes seront refusées sans TVA tant que le document n\'est pas renouvelé.' : 'Demandez le nouveau document au client.',
+                'link' => '/customers',
+                'subject_type' => 'customer',
+                'subject_id' => $c->id,
+                'dedupe_key' => 'customer_vat_doc:'.($expired ? 'expired' : 'expiring').":{$c->id}:{$c->vat_document_valid_until->format('Y-m-d')}",
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** Employees whose next échelon of their salary grid is due. */
+    private static function salaryStepsDue(): int
+    {
+        $created = 0;
+        foreach (SalaryGridService::stepsDue() as $row) {
+            $created += NotificationService::notifyRoles(self::MANAGERS, [
+                'type' => 'salary_step.due',
+                'category' => 'hr',
+                'severity' => Notification::INFO,
+                'title' => "Avancement d'échelon dû : {$row['employee']['full_name']} (éch. {$row['to']['echelon']}, depuis le {$row['due_date']})",
+                'body' => 'Appliquez-le dans Paie › Grilles salariales.',
+                'link' => '/labour-law',
+                'subject_type' => 'employee',
+                'subject_id' => $row['employee']['id'],
+                'dedupe_key' => "salary_step:{$row['employee']['id']}:{$row['to']['id']}",
+            ]);
+        }
+
+        return $created;
+    }
+
+    /** From December, warn when next year's Islamic holidays are not typed in. */
+    private static function islamicHolidaysMissing(): int
+    {
+        $year = now()->month === 12 ? now()->year + 1 : now()->year;
+        if (! HolidayService::islamicMissing($year)) {
+            return 0;
+        }
+
+        return NotificationService::notifyRoles(self::MANAGERS, [
+            'type' => 'holidays.islamic_missing',
+            'category' => 'hr',
+            'severity' => Notification::WARNING,
+            'title' => "Jours fériés religieux {$year} non saisis",
+            'body' => "Saisissez les dates de l'Aïd el-Fitr, de l'Aïd el-Idha, du Ras el-Am el-Hijri et du Mouled : elles servent au décompte des congés et aux échéances fiscales.",
+            'link' => '/labour-law',
+            'dedupe_key' => "islamic_holidays:{$year}",
+        ]);
     }
 
     /** Cheques and traites due within the next few days and still open. */

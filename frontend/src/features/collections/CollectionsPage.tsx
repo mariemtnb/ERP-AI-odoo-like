@@ -66,6 +66,7 @@ function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const [error, setError] = useState("");
   const [pct, setPct] = useState("50");
   const [amount, setAmount] = useState("");
+  const [vatProof, setVatProof] = useState("");
   const [sending, setSending] = useState<Reminder | null>(null);
   const done = () => { setError(""); qc.invalidateQueries({ queryKey: ["customer-credit", id] }); qc.invalidateQueries({ queryKey: ["aging"] }); qc.invalidateQueries({ queryKey: ["dunning"] }); };
   const run = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onSuccess: done, onError: (e) => setError(errText(e, t("common.requestFailed"))) });
@@ -132,7 +133,8 @@ function CustomerDialog({ id, onClose }: { id: number; onClose: () => void }) {
                 <span className="text-text-3">{t("cc.provision")} {formatTnd(c.provision_amount)} · {t("cc.writtenOff")} {formatTnd(c.written_off_amount)}</span>
                 <Input className="w-28" type="number" step="0.001" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("decl.amount")} placeholder={t("decl.amount")} />
                 <Button size="sm" variant="outline" disabled={!amount} onClick={() => run.mutate(() => setProvision(c.customer_id, Number(amount)))}>{t("cc.setProvision")}</Button>
-                <Button size="sm" variant="outline" disabled={!amount} onClick={() => run.mutate(() => writeOff(c.customer_id, Number(amount)))}>{t("cc.writeOff")}</Button>
+                <Input className="w-56" value={vatProof} onChange={(e) => setVatProof(e.target.value)} aria-label={t("tva.vatProof")} placeholder={t("tva.vatProof")} title={t("tva.vatProofHint")} />
+                <Button size="sm" variant="outline" disabled={!amount} onClick={() => run.mutate(() => writeOff(c.customer_id, Number(amount), vatProof.trim() || undefined))}>{t("cc.writeOff")}</Button>
               </>
             )}
           </div>

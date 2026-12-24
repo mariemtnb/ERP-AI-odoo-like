@@ -14,7 +14,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Replace with the client of the ministry's module once it is obtained (docs/CAISSE-NACEF.md).
+        $this->app->bind(\App\Services\Pos\FiscalDataModule::class, \App\Services\Pos\NoFiscalDataModule::class);
     }
 
     /**

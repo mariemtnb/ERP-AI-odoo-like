@@ -10,11 +10,12 @@ use App\Support\Money;
 class CreditNoteLine extends Model
 {
     use HasInclusiveVat;
+    use \App\Models\Concerns\HasTurnoverTaxes;
 
     public $timestamps = false;
 
     protected $fillable = [
-        'credit_note_id', 'product_id', 'quantity', 'unit_price', 'tax_rate', 'line_total',
+        'credit_note_id', 'product_id', 'quantity', 'unit_price', 'tax_rate', 'line_total', 'fodec_rate', 'duty_rate',
     ];
 
     protected function casts(): array
@@ -23,6 +24,8 @@ class CreditNoteLine extends Model
             'quantity' => 'decimal:3',
             'unit_price' => Money::CAST,
             'tax_rate' => Money::CAST,
+            'fodec_rate' => 'decimal:2',
+            'duty_rate' => 'decimal:2',
             'line_total' => Money::CAST,
         ];
     }
@@ -47,6 +50,8 @@ class CreditNoteLine extends Model
             'quantity' => $this->quantity,
             'unit_price' => $this->unit_price,
             'tax_rate' => $this->tax_rate,
+            'fodec' => number_format($this->fodecAmount(), Money::SCALE, '.', ''),
+            'duty' => number_format($this->dutyAmount(), Money::SCALE, '.', ''),
             'line_total' => $this->line_total,
         ];
     }

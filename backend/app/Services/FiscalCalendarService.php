@@ -20,11 +20,11 @@ use Carbon\Carbon;
  */
 class FiscalCalendarService
 {
-    /** Weekend deadlines move to the next Monday. Public holidays are not known. */
+    /** Deadlines falling on a weekend or a public holiday move to the next business day. */
     public static function workingDay(Carbon $date): Carbon
     {
         $d = $date->copy();
-        while ($d->isWeekend()) {
+        while (! HolidayService::isBusinessDay($d)) {
             $d->addDay();
         }
 
@@ -132,6 +132,18 @@ class FiscalCalendarService
                         $row['done_at'] = ($d->paid_at ?? $d->filed_at)?->format('Y-m-d');
                         $row['reference'] = $d->receipt_number;
                     }
+                } elseif ($o->code === FiscalObligation::TEJ_CERTIFICATES) {
+                    // Due at the end of month M for the payments of month M−1.
+                    $period = $cursor->copy()->subMonthNoOverflow()->format('Y-m');
+                    $t = TejService::calendarStatus($period);
+                    $row['subject'] = $period;
+                    $row['amount'] = $t['pending'] ? $t['fine'] : null;
+                    $row['tej_pending'] = $t['pending'];
+                    if ($t['done']) {
+                        $row['done'] = true;
+                        $row['done_at'] = $t['filed_at'];
+                        $row['reference'] = $t['reference'];
+                    }
                 } elseif ($f = $filings[$o->id.'|'.$month] ?? null) {
                     $row['done'] = true;
                     $row['done_at'] = $f->done_at?->format('Y-m-d');
@@ -144,7 +156,11 @@ class FiscalCalendarService
                 $row['status'] = $row['done'] ? 'done'
                     : ($daysLeft < 0 ? 'overdue' : ($daysLeft <= $o->alert_days ? 'due_soon' : 'upcoming'));
                 $row['penalty'] = $row['status'] === 'overdue' && $row['amount']
-                    ? self::penalty((float) $row['amount'], $due) : null;
+                    ? ($o->code === FiscalObligation::TEJ_CERTIFICATES
+                        // Not a late-payment penalty: the fine for certificates not on TEJ (30 %, at least 50 TND each).
+                        ? ['days' => -$daysLeft, 'months' => 0, 'variable' => 0.0, 'fixed' => (float) $row['amount'], 'total' => (float) $row['amount']]
+                        : self::penalty((float) $row['amount'], $due))
+                    : null;
 
                 $out[] = $row;
             }
@@ -161,6 +177,9 @@ class FiscalCalendarService
     {
         if ($o->code === FiscalObligation::MONTHLY_DECLARATION) {
             throw new InvalidTransition('The monthly declaration is done from its own page (file or pay it there).');
+        }
+        if ($o->code === FiscalObligation::TEJ_CERTIFICATES) {
+            throw new InvalidTransition('TEJ certificates are done from the TEJ page (file the month there).');
         }
         if (! in_array((int) substr($dueMonth, 5, 2), array_map('intval', $o->months ?? []), true)) {
             throw new InvalidTransition("{$o->label} has no deadline in {$dueMonth}.");

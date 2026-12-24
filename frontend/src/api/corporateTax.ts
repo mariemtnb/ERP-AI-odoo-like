@@ -6,6 +6,7 @@ export interface CorporateTaxData {
   fiscal_year: number; from: string; to: string;
   total_income: number; total_expenses: number; accounting_result: number;
   add_backs: AdjustmentRow[]; deductions: AdjustmentRow[];
+  cash_payments?: { count: number; amount: number; fine: number };
   fiscal_result: number; taxable_result: number; rate: number; corporate_tax: number;
   turnover_ttc: number; minimum_tax: number; minimum_applies: boolean; tax_due: number;
   installments: { number: number; paid_at: string; amount: number }[];

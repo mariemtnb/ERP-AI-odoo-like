@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Employee;
 use App\Models\ExpenseClaim;
 use App\Models\LeaveRequest;
+use App\Models\PayrollSetting;
 use App\Models\User;
 use Carbon\Carbon;
 use App\Support\Money;
@@ -17,9 +18,6 @@ use App\Support\Money;
  */
 class HrService
 {
-    /** Default annual-leave allowance in days, per employee, per year. */
-    public const ANNUAL_ALLOWANCE = 30;
-
     // ---------- attendance ----------
 
     public static function clockIn(Employee $employee, ?string $date, ?string $time): AttendanceRecord
@@ -74,6 +72,14 @@ class HrService
             throw new InvalidTransition("Unknown leave type: {$type}.");
         }
         $days = self::inclusiveDays($start, $end);
+        // Paid annual leave counts jours ouvrables: no Sundays, no public
+        // holidays (and no Saturdays when the company says so).
+        if ($type === 'annual') {
+            $days = HolidayService::leaveDays($start, $end, PayrollSetting::current()->leave_count_saturday);
+            if ($days <= 0) {
+                throw new InvalidTransition('These dates contain no working day.');
+            }
+        }
 
         return LeaveRequest::create([
             'employee_id' => $employee->id,
@@ -99,21 +105,48 @@ class HrService
         return $request;
     }
 
-    /** Annual-leave balance for a year: allowance minus approved annual days. */
-    public static function leaveBalance(Employee $employee, ?int $year = null): array
+    /**
+     * Paid-leave balance at a date: the opening balance, plus the days earned
+     * for each full month worked since hiring (or since the opening balance),
+     * minus the approved annual leave taken since then.
+     *
+     * $asOf is a date, or a year (meaning its last day, or today if sooner).
+     */
+    public static function leaveBalance(Employee $employee, int|string|null $asOf = null): array
     {
-        $year ??= (int) now()->year;
+        $today = Carbon::parse(now()->toDateString());
+        if (is_int($asOf)) {
+            $end = Carbon::create($asOf, 12, 31);
+            $at = $end->lt($today) ? $end : $today;
+        } else {
+            $at = $asOf ? Carbon::parse($asOf) : $today;
+        }
+        $rate = (float) PayrollSetting::current()->leave_days_per_month;
+        $from = $employee->leave_opening_date
+            ?? $employee->hire_date
+            ?? Carbon::parse($employee->created_at ?? $at)->startOfDay();
+        $from = Carbon::parse($from);
+        $months = $at->lt($from) ? 0 : (int) floor($from->floatDiffInMonths($at->copy()->addDay()));
+        $opening = (float) $employee->leave_opening_balance;
+        $earned = round($months * $rate, 2);
         $used = (float) LeaveRequest::where('employee_id', $employee->id)
             ->where('type', 'annual')
             ->where('status', LeaveRequest::STATUS_APPROVED)
-            ->whereYear('start_date', $year)
+            ->whereDate('start_date', '>=', $from->toDateString())
+            ->whereDate('start_date', '<=', $at->toDateString())
             ->sum('days');
 
         return [
-            'year' => $year,
-            'allowance' => self::ANNUAL_ALLOWANCE,
+            'as_of' => $at->toDateString(),
+            'year' => (int) $at->year,
+            'since' => $from->toDateString(),
+            'months' => $months,
+            'rate' => $rate,
+            'opening' => $opening,
+            'accrued' => $earned,
+            'allowance' => round($opening + $earned, 2),
             'used' => $used,
-            'remaining' => round(self::ANNUAL_ALLOWANCE - $used, 1),
+            'remaining' => round($opening + $earned - $used, 2),
         ];
     }
 

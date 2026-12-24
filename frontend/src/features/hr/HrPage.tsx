@@ -75,7 +75,7 @@ function LeaveTab({ employee }: { employee: number }) {
     <>
       {bal && (
         <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
-          <Stat label={`${t("hr.annualAllowance")} ${bal.year}`} value={`${bal.allowance} ${t("hr.dayUnit")}`} />
+          <Stat label={`${t("hr.annualAllowance")} · ${bal.as_of}`} value={`${bal.allowance} ${t("hr.dayUnit")}`} />
           <Stat label={t("hr.used")} value={`${bal.used} ${t("hr.dayUnit")}`} />
           <Stat label={t("hr.remaining")} value={`${bal.remaining} ${t("hr.dayUnit")}`} accent />
         </div>

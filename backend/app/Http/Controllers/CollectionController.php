@@ -97,9 +97,15 @@ class CollectionController extends Controller
 
     public function writeOff(Request $request, Customer $customer)
     {
-        $data = $request->validate(['amount' => ['required', 'numeric', 'gt:0']]);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0'],
+            // Recover the TVA of the debt (régularisation): needs the document proving it is lost.
+            'recover_vat' => ['sometimes', 'boolean'],
+            'vat_justification' => ['required_if_accepted:recover_vat', 'nullable', 'string', 'max:255'],
+        ]);
 
-        return $this->run(fn () => CollectionService::writeOff($customer, (float) $data['amount'], $request->user())->toApi());
+        return $this->run(fn () => CollectionService::writeOff($customer, (float) $data['amount'], $request->user(),
+            ($data['recover_vat'] ?? false) ? (string) ($data['vat_justification'] ?? '') : null)->toApi());
     }
 
     // ---- bounced cheques

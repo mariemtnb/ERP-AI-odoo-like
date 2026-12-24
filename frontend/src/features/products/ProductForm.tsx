@@ -18,6 +18,8 @@ export interface ProductFormValues {
   min_stock_level: string;
   description: string;
   tax_rate: string;
+  fodec: boolean;
+  consumption_duty_rate: string;
 }
 
 export function ProductForm({
@@ -47,6 +49,8 @@ export function ProductForm({
     min_stock_level: initial?.min_stock_level ?? "0",
     description: initial?.description ?? "",
     tax_rate: initial?.tax_rate != null ? String(Number(initial.tax_rate)) : "",
+    fodec: !!initial?.fodec,
+    consumption_duty_rate: initial?.consumption_duty_rate != null && Number(initial.consumption_duty_rate) > 0 ? String(Number(initial.consumption_duty_rate)) : "",
   });
 
   const set = (k: keyof ProductFormValues) => (e: { target: { value: string } }) =>
@@ -132,6 +136,17 @@ export function ProductForm({
           <option value="">{t("products.taxRateDefault")}</option>
           {["19", "13", "7", "0"].map((r) => <option key={r} value={r}>{r} %</option>)}
         </Select>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <label className="mt-6 flex items-center gap-2 text-sm text-text-2">
+          <input type="checkbox" checked={values.fodec} onChange={(e) => setValues((v) => ({ ...v, fodec: e.target.checked }))} />
+          {t("tva.fodec")}
+        </label>
+        <div className="space-y-1.5">
+          <Label htmlFor="consumption_duty_rate">{t("tva.dutyRate")}</Label>
+          <Input id="consumption_duty_rate" type="number" step="0.01" min="0" value={values.consumption_duty_rate} onChange={set("consumption_duty_rate")} placeholder="0" />
+        </div>
+        <p className="col-span-2 text-xs text-text-3">{t("tva.productHint")}</p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="description">{t("field.description")}</Label>

@@ -32,6 +32,9 @@ export interface Product {
   is_low_stock: boolean;
   is_active: boolean;
   tax_rate?: string | null;
+  /** Subject to FODEC (company rate) and droit de consommation rate (%). */
+  fodec?: boolean;
+  consumption_duty_rate?: string | null;
 }
 
 export interface StockMovement {
@@ -67,6 +70,19 @@ export interface Partner {
   credit_hold?: boolean;
   payment_terms_days?: number | null;
   is_doubtful?: boolean;
+  /** Suppliers: how TEJ identifies them on retenue certificates. */
+  tej_id_type?: "mf" | "cin" | "passport" | "residence" | "other";
+  tej_id_number?: string;
+  birth_date?: string | null;
+  is_resident?: boolean;
+  activity?: string;
+  tej_operation_code?: string | null;
+  /** Customers: TVA regime and its document; public bodies withhold 25 % of the TVA. */
+  vat_regime?: "normal" | "suspension" | "exempt";
+  vat_document_number?: string;
+  vat_document_date?: string | null;
+  vat_document_valid_until?: string | null;
+  is_public_body?: boolean;
   created_at: string;
 }
 
@@ -234,6 +250,17 @@ export interface CompanyProfile {
   stamp_duty_enabled: boolean;
   stamp_duty_brackets: { from: number; amount: number }[];
   activity?: string;
+  liasse_amount_unit?: "millimes" | "dinars";
+  vat_withholding_rate?: string;
+  vat_withholding_threshold?: string;
+  pos_onsite?: boolean;
+  pos_onsite_category?: "first" | "company" | "person_real" | "person_other" | null;
+  pos_register_id?: string | null;
+  pos_imdf?: string | null;
+  cash_limit?: string;
+  cash_fine_rate?: string;
+  cash_fine_minimum?: string;
+  cash_identity_penalty_rate?: string;
   tfp_rate?: string;
   foprolos_rate?: string;
   tcl_rate?: string;

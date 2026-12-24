@@ -12,6 +12,10 @@
   $net = array_sum(array_column($byRate, 'base'));
   $vat = array_sum(array_column($byRate, 'vat'));
   $stamp = (float) ($sale->stamp_duty ?? 0);
+  $fodec = (float) $sale->lines->sum(fn ($l) => method_exists($l, 'fodecAmount') ? $l->fodecAmount() : 0);
+  $duty = (float) $sale->lines->sum(fn ($l) => method_exists($l, 'dutyAmount') ? $l->dutyAmount() : 0);
+  $ht = $net - $fodec - $duty;
+  $vatMention = ($sale instanceof \App\Models\Sale) ? \App\Services\SaleVatRegimeService::mention($sale) : null;
   $fmt = fn ($n) => number_format((float) $n, 3, ',', ' ');
 @endphp
 <!DOCTYPE html>
@@ -90,7 +94,13 @@
   </table>
 
   <table class="totals">
-    <tr><td>Total HT</td><td class="r">{{ $fmt($net) }}</td></tr>
+    <tr><td>Total HT</td><td class="r">{{ $fmt($ht) }}</td></tr>
+    @if ($fodec > 0)
+    <tr><td>FODEC</td><td class="r">{{ $fmt($fodec) }}</td></tr>
+    @endif
+    @if ($duty > 0)
+    <tr><td>Droit de consommation</td><td class="r">{{ $fmt($duty) }}</td></tr>
+    @endif
     <tr><td>Total TVA</td><td class="r">{{ $fmt($vat) }}</td></tr>
     <tr><td>Total TTC</td><td class="r">{{ $fmt($net + $vat) }}</td></tr>
     @if ($stamp > 0)
@@ -99,9 +109,13 @@
     <tr class="grand"><td>Net à payer (TND)</td><td class="r">{{ $fmt($sale->total_amount) }}</td></tr>
   </table>
 
+  @if ($vatMention)
+  <p style="margin-top:10px; font-weight:bold">{{ $vatMention }}</p>
+  @endif
+
   @if (count($byRate) > 0)
   <table class="vat">
-    <thead><tr><th>Taux TVA</th><th class="r">Base HT</th><th class="r">Montant TVA</th></tr></thead>
+    <thead><tr><th>Taux TVA</th><th class="r">Base imposable</th><th class="r">Montant TVA</th></tr></thead>
     <tbody>
       @foreach ($byRate as $rate => $row)
       <tr><td>{{ (float) $rate }} %</td><td class="r">{{ $fmt($row['base']) }}</td><td class="r">{{ $fmt($row['vat']) }}</td></tr>

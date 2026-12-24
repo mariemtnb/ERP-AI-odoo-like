@@ -37,6 +37,7 @@
       </td>
       <td class="rep" style="text-align:right">
         Certificat N° <strong>{{ $payment->certificate_number }}</strong><br>
+        @if($payment->tej_number)Élaboré sur TEJ — N° <strong>{{ $payment->tej_number }}</strong><br>@endif
         Date de paiement : {{ $payment->payment_date?->format('d/m/Y') }}<br>
         Paiement : {{ $payment->number }}
       </td>

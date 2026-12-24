@@ -128,8 +128,9 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
   const { t } = useI18n();
   const customers = useQuery({ queryKey: ["customers", "active"], queryFn: () => partnersApi("customers").list({ is_active: true, page_size: 200 }) });
   const [form, setForm] = useState({
-    customer_id: "", method: "bank_transfer", bank_account_id: "", amount: "", withholding_amount: "",
+    customer_id: "", method: "bank_transfer", bank_account_id: "", amount: "", withholding_amount: "", vat_withholding_amount: "",
     certificate_number: "", payment_date: new Date().toISOString().slice(0, 10),
+    payer_name: "", payer_identity: "", identity_override: false,
   });
   const [error, setError] = useState("");
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -142,6 +143,10 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
       customer_id: Number(form.customer_id),
       amount: Number(form.amount),
       withholding_amount: Number(form.withholding_amount),
+      vat_withholding_amount: Number(form.vat_withholding_amount) || 0,
+      payer_name: form.payer_name,
+      payer_identity: form.payer_identity,
+      identity_override: form.identity_override,
       certificate_number: form.certificate_number,
       payment_date: form.payment_date,
     }),
@@ -149,7 +154,7 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("common.requestFailed")),
   });
 
-  const gross = (Number(form.amount) || 0) + (Number(form.withholding_amount) || 0);
+  const gross = (Number(form.amount) || 0) + (Number(form.withholding_amount) || 0) + (Number(form.vat_withholding_amount) || 0);
 
   return (
     <Dialog open onClose={onClose} title={t("wh.recordSuffered")} className="max-w-lg">
@@ -171,6 +176,10 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
             <Input id="cw-wh" type="number" step="0.001" min="0" value={form.withholding_amount} onChange={set("withholding_amount")} required />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="cw-vatwh">{t("tva.withheldVat")}</Label>
+            <Input id="cw-vatwh" type="number" step="0.001" min="0" value={form.vat_withholding_amount} onChange={set("vat_withholding_amount")} placeholder="0" />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="cw-cert">{t("wh.customerCertificate")}</Label>
             <Input id="cw-cert" value={form.certificate_number} onChange={set("certificate_number")} />
           </div>
@@ -186,6 +195,22 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
             </Select>
           </div>
           {form.method === "bank_transfer" && <BankSelect value={form.bank_account_id} onChange={(v) => setForm((f) => ({ ...f, bank_account_id: v }))} />}
+          {form.method === "cash" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="cw-payer">{t("cash.payerName")}</Label>
+                <Input id="cw-payer" value={form.payer_name} onChange={set("payer_name")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cw-payerid">{t("cash.payerIdentity")}</Label>
+                <Input id="cw-payerid" value={form.payer_identity} onChange={set("payer_identity")} />
+              </div>
+              <label className="col-span-2 flex items-center gap-2 text-xs text-text-2">
+                <input type="checkbox" checked={form.identity_override} onChange={(e) => setForm((f) => ({ ...f, identity_override: e.target.checked }))} />
+                {t("cash.override")}
+              </label>
+            </>
+          )}
         </div>
         <Summary gross={gross} withholding={Number(form.withholding_amount) || 0} net={Number(form.amount) || 0} />
         {error && <p className="text-sm text-danger">{error}</p>}
@@ -197,7 +222,7 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
   );
 }
 
-function BankSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function BankSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useI18n();
   const accounts = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts() });
   return (

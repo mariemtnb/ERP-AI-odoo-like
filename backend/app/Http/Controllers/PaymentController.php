@@ -59,11 +59,21 @@ class PaymentController extends Controller
         $data = $request->validate([
             'direction' => ['required', Rule::in(Payment::DIRECTIONS)],
             'method' => ['required', Rule::in(Payment::METHODS)],
-            'amount' => ['required_without:gross_amount', 'nullable', 'numeric', 'gt:0'],
+            'amount' => ['required_without_all:gross_amount,foreign_amount', 'nullable', 'numeric', 'gt:0'],
             'gross_amount' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
             'withholding_code' => ['sometimes', 'nullable', 'string', 'exists:withholding_rates,code'],
             'withholding_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            // TVA withheld by a public customer: an amount read from their certificate, or computed (25 %).
+            'vat_withholding_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'apply_vat_withholding' => ['sometimes', 'boolean'],
+            // Cash from 5 000 TND: who paid (when the customer record has no tax identifier), or a knowing override.
+            'payer_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'payer_identity' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'identity_override' => ['sometimes', 'boolean'],
             'certificate_number' => ['sometimes', 'nullable', 'string', 'max:40'],
+            // Paying a bill in foreign currency: what was sent and the bank's rate of the day.
+            'foreign_amount' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
             'payment_date' => ['sometimes', 'nullable', 'date'],
             'customer_id' => ['sometimes', 'nullable', 'integer', 'exists:customers,id'],
             'supplier_id' => ['sometimes', 'nullable', 'integer', 'exists:suppliers,id'],

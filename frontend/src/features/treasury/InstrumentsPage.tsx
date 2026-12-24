@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, Banknote, Landmark, Paperclip, Plus, ReceiptText,
+  AlertTriangle, Banknote, Landmark, Paperclip, Plus, Printer, ReceiptText,
 } from "lucide-react";
 import {
   attachToInstrument, createInstrument, getInstrument, instrumentAction,
@@ -24,6 +24,8 @@ import {
 } from "@/lib/tnLabels";
 import type { InstrumentKind } from "@/types";
 import { useI18n } from "@/lib/i18n";
+import { printInstrument, type Lang } from "@/api/bankingTools";
+import { RemittanceDialog } from "./RemittanceDialog";
 
 const emptyForm = {
   kind: "cheque" as InstrumentKind,
@@ -48,6 +50,7 @@ export default function InstrumentsPage() {
   const [kind, setKind] = useState<InstrumentKind>("cheque");
   const [scope, setScope] = useState("outstanding");
   const [createOpen, setCreateOpen] = useState(false);
+  const [remitOpen, setRemitOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -136,15 +139,20 @@ export default function InstrumentsPage() {
             {kindLabel.local ? ` · ${kindLabel.local}` : ""} {t("inst.introSuffix")}
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setError("");
-            setForm({ ...emptyForm, kind });
-            setCreateOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" /> {t(`inst.new.${kind}`)}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRemitOpen(true)}>
+            <Landmark className="h-4 w-4" /> {t("bt.rem.button")}
+          </Button>
+          <Button
+            onClick={() => {
+              setError("");
+              setForm({ ...emptyForm, kind });
+              setCreateOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" /> {t(`inst.new.${kind}`)}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -233,6 +241,9 @@ export default function InstrumentsPage() {
           </TBody>
         </Table>
       )}
+
+      <RemittanceDialog key={kind} open={remitOpen} onClose={() => setRemitOpen(false)} kind={kind}
+        bankAccounts={bankAccounts ?? []} onChanged={invalidate} />
 
       {/* ── create ── */}
       <Dialog
@@ -414,6 +425,12 @@ function InstrumentDetail({
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("inst.stepNotAllowed")),
   });
 
+  const print = useMutation({
+    mutationFn: (lang: Lang) => printInstrument(instrument!, lang),
+    onSuccess: () => setError(""),
+    onError: (e: any) => setError(e?.message ?? t("bt.downloadError")),
+  });
+
   const attach = useMutation({
     mutationFn: (file: File) => attachToInstrument(id!, file),
     onSuccess: onChanged,
@@ -440,6 +457,8 @@ function InstrumentDetail({
   const canDiscount = incoming && s === "received" && instrument.kind === "traite";
   const canSettle = s === "bounced";
   const canCancel = ["draft", "received", "issued"].includes(s);
+  // A customer writes their own cheque; a traite is filled in by either side.
+  const canPrint = (!incoming || instrument.kind === "traite") && !["cancelled", "bounced"].includes(s);
 
   return (
     <Dialog
@@ -621,6 +640,11 @@ function InstrumentDetail({
                 {t("common.cancel")}
               </Button>
             )}
+            {canPrint && (["fr", "ar"] as const).map((lang) => (
+              <Button key={lang} size="sm" variant="secondary" disabled={print.isPending} onClick={() => print.mutate(lang)}>
+                <Printer className="h-4 w-4" /> {t(`bt.print.${lang}`)}
+              </Button>
+            ))}
             <label className="ml-auto inline-flex cursor-pointer items-center gap-1 text-sm text-text-2">
               <Paperclip className="h-4 w-4" />
               {t("inst.attachScan")}

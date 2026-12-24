@@ -76,18 +76,32 @@ class EmployerDeclarationService
     }
 
     /**
-     * Matricule fiscal "1234567/A/M/000" → [7 digits, clé, catégorie, établissement].
+     * Matricule fiscal → [7 digits, clé, catégorie, établissement].
+     *
+     * Accepts the full form "1234567A/B/M/000" (with the code TVA) and the
+     * short form "1234567/A/M/000" written without it.
      *
      * @return array{0: string, 1: string, 2: string, 3: string}|null
      */
     public static function parseTaxId(?string $s): ?array
     {
         $flat = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $s));
-        if (! preg_match('/^(\d{7})([A-Z])([A-Z])(\d{3})$/', $flat, $m)) {
+        if (! preg_match('/^(\d{7})([A-Z])[A-Z]?([A-Z])(\d{3})$/', $flat, $m)) {
             return null;
         }
 
         return [$m[1], $m[2], $m[3], $m[4]];
+    }
+
+    /**
+     * The 13-character matricule (MAT-CLE-TVA-CAT-ETB) the DGI's files require,
+     * or null when a part is missing (often the code TVA).
+     */
+    public static function fullTaxId(?string $s): ?string
+    {
+        $flat = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $s));
+
+        return preg_match('/^\d{7}[ABCDEFGHJKLMNPQRSTVWXYZ][ABDNP][CMNP]\d{3}$/', $flat) ? $flat : null;
     }
 
     private static function companyId(): string

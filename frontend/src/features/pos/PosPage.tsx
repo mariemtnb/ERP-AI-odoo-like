@@ -9,8 +9,12 @@ import {
   closeSession as apiClose,
   getCurrentSession,
   openSession as apiOpen,
+  type PosMode,
   type PosSession,
 } from "@/api/pos";
+import { printTicket, type PosTicket } from "@/api/posRegister";
+import { getCompanyProfile } from "@/api/tunisia";
+import { Segmented } from "@/components/ui/segmented";
 import { useI18n } from "@/lib/i18n";
 import type { Product } from "@/types";
 
@@ -89,7 +93,13 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
   const [search, setSearch] = useState("");
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [method, setMethod] = useState<Method>("cash");
+  const [mode, setMode] = useState<PosMode>("sale");
+  const [ticket, setTicket] = useState<PosTicket | null>(null);
   const [tendered, setTendered] = useState("");
+  const [payerName, setPayerName] = useState("");
+  const [payerId, setPayerId] = useState("");
+  const profile = useQuery({ queryKey: ["company-profile"], queryFn: getCompanyProfile, staleTime: 300_000 });
+  const cashLimit = Number(profile.data?.cash_limit ?? 5000);
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
@@ -118,25 +128,39 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
   const charge = useMutation({
     mutationFn: () =>
       apiCheckout({
+        mode,
         lines: basket.map((l) => ({
           product: l.product.id,
           quantity: l.quantity,
           unit_price: Number(l.product.sale_price),
         })),
         payments: [{ method, amount: method === "cash" ? Number(tendered) || total : total }],
+        ...(needsPayer ? { payer_name: payerName, payer_identity: payerId } : {}),
       }),
     onSuccess: (order) => {
-      setFlash(`${order.number} ${t("pos.chargedChange")} ${money(Number(order.change_due))} TND`);
+      setFlash(order.number ? `${order.number} ${t("pos.chargedChange")} ${money(Number(order.change_due))} TND` : `${t("pos.issued")} ${order.ticket.number}`);
+      setTicket(order.ticket);
+      setMode("sale");
       setBasket([]);
       setTendered("");
+      setPayerName("");
+      setPayerId("");
       setError(null);
       onChanged();
     },
     onError: (e: any) => setError(e?.response?.data?.detail ?? t("pos.checkoutFailed")),
   });
 
+  const print = useMutation({
+    mutationFn: printTicket,
+    onSuccess: () => setTicket(null), // the original prints once
+    onError: (e: any) => setError(e?.message ?? t("reg.error")),
+  });
+
+  // Cash kept from the legal limit needs the payer identified (CIN, passport).
+  const needsPayer = mode === "sale" && method === "cash" && total + 0.0005 >= cashLimit;
   const canCharge =
-    basket.length > 0 && (method !== "cash" || (Number(tendered) || 0) + 0.001 >= total) && !charge.isPending;
+    basket.length > 0 && (mode === "proforma" || method !== "cash" || (Number(tendered) || 0) + 0.001 >= total) && (!needsPayer || payerId.trim() !== "") && !charge.isPending;
 
   return (
     <div>
@@ -156,9 +180,18 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
             padding: "10px 14px",
             marginBottom: 14,
             fontSize: 14,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
           }}
         >
-          {flash}
+          <span>{flash}</span>
+          {ticket && (
+            <Button size="sm" variant="outline" loading={print.isPending} onClick={() => print.mutate(ticket)}>
+              {t("pos.printTicket")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -195,6 +228,9 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
         {/* basket */}
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 16 }}>
           <h3 style={{ margin: "0 0 10px", font: "600 15px var(--font-sans)", color: "var(--text-strong)" }}>{t("pos.basket")}</h3>
+          <Segmented<PosMode> id="pos-mode" value={mode} onChange={setMode}
+            options={(["sale", "training", "proforma"] as PosMode[]).map((m) => ({ value: m, label: t(`pos.mode.${m}`) }))} />
+          {mode !== "sale" && <p style={{ color: "var(--amber-400)", fontSize: 12, margin: "8px 0 0" }}>{t(`pos.modeHint.${mode}`)}</p>}
           {basket.length === 0 && <p style={{ color: "var(--text-muted)", fontSize: 13 }}>{t("pos.tapToAdd")}</p>}
           {basket.map((l) => (
             <div key={l.product.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0" }}>
@@ -220,7 +256,7 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
             <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(total)} TND</span>
           </div>
 
-          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+          {mode !== "proforma" && <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             {(["cash", "card", "cheque"] as Method[]).map((m) => (
               <button
                 key={m}
@@ -240,9 +276,9 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
                 {t(`pos.${m}`)}
               </button>
             ))}
-          </div>
+          </div>}
 
-          {method === "cash" && (
+          {mode !== "proforma" && method === "cash" && (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <span style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("pos.cashTendered")}</span>
               <input
@@ -256,16 +292,25 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
               />
             </div>
           )}
-          {method === "cash" && Number(tendered) > 0 && (
+          {mode !== "proforma" && method === "cash" && Number(tendered) > 0 && (
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, color: "var(--text-strong)", marginBottom: 10 }}>
               <span>{t("pos.change")}</span>
               <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(change)} TND</span>
             </div>
           )}
 
+          {needsPayer && (
+            <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
+              <span style={{ fontSize: 12, color: "var(--amber-400)" }}>{t("cash.posHint")}</span>
+              <input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={t("cash.payerName")} aria-label={t("cash.payerName")}
+                style={{ background: "var(--surface-hover)", border: "1px solid var(--border)", borderRadius: 8, padding: "7px 8px" }} />
+              <input value={payerId} onChange={(e) => setPayerId(e.target.value)} placeholder={t("cash.payerIdentity")} aria-label={t("cash.payerIdentity")}
+                style={{ background: "var(--surface-hover)", border: "1px solid var(--border)", borderRadius: 8, padding: "7px 8px" }} />
+            </div>
+          )}
           {error && <p style={{ color: "var(--rose-400)", fontSize: 13, marginBottom: 8 }}>{error}</p>}
           <Button style={{ width: "100%" }} disabled={!canCharge} loading={charge.isPending} onClick={() => charge.mutate()}>
-            {t("pos.charge")} {money(total)} TND
+            {mode === "sale" ? t("pos.charge") : t("pos.issue")} {money(total)} TND
           </Button>
         </div>
       </div>

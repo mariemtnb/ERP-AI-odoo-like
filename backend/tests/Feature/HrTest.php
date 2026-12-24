@@ -50,19 +50,34 @@ class HrTest extends TestCase
         HrService::clockOut($this->employee, '2026-08-20', '16:00:00');
     }
 
-    public function test_leave_request_counts_inclusive_days_and_balance_updates(): void
+    public function test_annual_leave_counts_working_days_and_balance_accrues_monthly(): void
     {
-        $req = HrService::requestLeave($this->employee, 'annual', '2026-08-10', '2026-08-14', 'family');
-        $this->assertEquals('5.0', $req->days); // inclusive
+        // Mon 10 → Sat 15 Aug 2026: Thursday 13 is Fête de la femme, Saturday counts (jours ouvrables).
+        $req = HrService::requestLeave($this->employee, 'annual', '2026-08-10', '2026-08-16', 'family');
+        $this->assertEquals('5.0', $req->days);
 
-        $before = HrService::leaveBalance($this->employee, 2026);
-        $this->assertEquals(30, $before['allowance']);
+        // Hired 1 Jan 2025: 20 full months by 31 Aug 2026, at 1 day a month.
+        $before = HrService::leaveBalance($this->employee, '2026-08-31');
+        $this->assertEquals(20, $before['months']);
+        $this->assertEquals(20.0, $before['allowance']);
         $this->assertEquals(0.0, $before['used']); // pending doesn't count
 
         HrService::decideLeave($req, true, $this->manager);
-        $after = HrService::leaveBalance($this->employee, 2026);
+        $after = HrService::leaveBalance($this->employee, '2026-08-31');
         $this->assertEquals(5.0, $after['used']);
-        $this->assertEquals(25.0, $after['remaining']);
+        $this->assertEquals(15.0, $after['remaining']);
+
+        // Opening balance carried in from before the ERP.
+        $this->employee->update(['leave_opening_balance' => 3.5, 'leave_opening_date' => '2026-06-01']);
+        $b = HrService::leaveBalance($this->employee, '2026-08-31');
+        $this->assertEquals(3, $b['months']);
+        $this->assertEquals(1.5, $b['remaining']); // 3,5 + 3 − 5
+    }
+
+    public function test_annual_leave_on_holidays_only_is_refused(): void
+    {
+        $this->expectException(InvalidTransition::class);
+        HrService::requestLeave($this->employee, 'annual', '2026-05-01', '2026-05-01', '');
     }
 
     public function test_cannot_decide_a_non_pending_leave(): void

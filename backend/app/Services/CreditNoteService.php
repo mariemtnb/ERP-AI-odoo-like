@@ -87,9 +87,12 @@ class CreditNoteService
             ]);
 
             // A credit note reverses VAT at the rate the goods were sold at.
+            // FODEC and droit de consommation too.
             $saleRates = [];
+            $saleTaxes = [];
             foreach ($sale->lines as $sl) {
                 $saleRates[$sl->product_id] ??= (float) $sl->tax_rate;
+                $saleTaxes[$sl->product_id] ??= [(float) $sl->fodec_rate, (float) $sl->duty_rate];
             }
 
             foreach ($lines as $line) {
@@ -102,6 +105,8 @@ class CreditNoteService
                     'unit_price' => $line['unit_price'],
                     'tax_rate' => $saleRates[(int) $line['product']] ?? \App\Models\CompanyProfile::defaultVatRate(),
                     'line_total' => $lineTotal,
+                    'fodec_rate' => $saleTaxes[(int) $line['product']][0] ?? 0,
+                    'duty_rate' => $saleTaxes[(int) $line['product']][1] ?? 0,
                 ]);
 
                 if ($restock) {
@@ -137,13 +142,15 @@ class CreditNoteService
         }
 
         $vat = round((float) $note->lines->sum(fn ($l) => $l->vatAmount()), Money::SCALE);
+        [$fodec, $duty] = AccountingService::turnoverTaxes($note->lines);
         $lines = [
-            ['account' => \App\Support\AccountMap::code('revenue'), 'debit' => round($revenue - $vat, Money::SCALE), 'label' => "Return {$note->number}"],
+            ['account' => \App\Support\AccountMap::code('revenue'), 'debit' => round($revenue - $vat - $fodec - $duty, Money::SCALE), 'label' => "Return {$note->number}"],
             ['account' => \App\Support\AccountMap::code('receivable'), 'credit' => $revenue, 'label' => "Return {$note->number}"],
         ];
         if ($vat > 0) {
             $lines[] = ['account' => \App\Support\AccountMap::code('vat_collected'), 'debit' => $vat, 'label' => "TVA {$note->number}"];
         }
+        array_push($lines, ...AccountingService::turnoverTaxLines($fodec, $duty, 'debit', $note->number));
 
         if ($restock) {
             $cost = 0.0;

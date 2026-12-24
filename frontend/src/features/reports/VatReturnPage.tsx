@@ -84,6 +84,9 @@ export default function VatReturnPage() {
                 <SourceRow label={t("vat.src.creditNotes")} block={v.credit_notes} negative />
                 <TotalRow label={t("vat.output")} value={v.output_vat} />
                 <SourceRow label={t("vat.src.bills")} block={v.bills} />
+                {v.imports.count > 0 && (
+                  <SourceRow label={t("vat.src.imports")} block={{ count: v.imports.count, gross: v.imports.base + v.imports.vat, vat: v.imports.vat, by_rate: [] }} />
+                )}
                 <TotalRow label={t("vat.input")} value={v.input_vat} />
                 <TotalRow label={t("vat.beforeCredit")} value={v.vat_before_credit} top />
                 <TotalRow

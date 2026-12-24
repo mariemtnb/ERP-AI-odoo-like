@@ -57,11 +57,12 @@ class CorporateTaxService
             ->sum(DB::raw('journal_entry_lines.debit - journal_entry_lines.credit'));
     }
 
-    /** Retenues à la source suffered (customers withheld on our invoices) in a period. */
+    /** Retenues à la source suffered in a period: withheld by customers, or advanced at customs on imports. */
     public static function withholdingsSuffered(string $from, string $to): float
     {
         return self::r((float) Payment::where('direction', Payment::DIRECTION_IN)
-            ->whereBetween('payment_date', [$from, $to])->sum('withholding_amount'));
+            ->whereBetween('payment_date', [$from, $to])->sum('withholding_amount')
+            + ImportFileService::incomeTaxAdvances($from, $to));
     }
 
     public static function compute(int $year, array $adjustments = []): array
@@ -110,6 +111,12 @@ class CorporateTaxService
             'total_expenses' => (float) $is['total_expenses'],
             'accounting_result' => $accounting,
             'add_backs' => $addBacks,
+            // Expenses paid in cash from the limit: deductible only once the 20 % fine is paid. Shown, not added.
+            'cash_payments' => (function () use ($year) {
+                $l = CashPaymentService::listing($year);
+
+                return ['count' => count($l['suppliers']), 'amount' => $l['suppliers_total'], 'fine' => $l['fines_total']];
+            })(),
             'deductions' => $deductions,
             'fiscal_result' => $fiscalResult,
             'taxable_result' => $taxable,

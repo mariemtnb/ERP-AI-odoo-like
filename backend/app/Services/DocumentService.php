@@ -32,6 +32,9 @@ class DocumentService
         'ND' => 'debit_note',
         'LOAN' => 'loan',
         'LSG' => 'leasing',
+        'INVT' => 'inventory_count',
+        'IMP' => 'import_file',
+        'REM' => 'bank_remittance',
     ];
 
     /**
@@ -224,6 +227,9 @@ class DocumentService
                     referenceId: $sale->id,
                 );
             }
+            // Suspension / exemption of TVA, from the customer's visa or attestation.
+            $sale->load('lines', 'customer');
+            SaleVatRegimeService::apply($sale);
             // Timbre fiscal: fixed when the sale becomes an invoice, added on top of the lines.
             $sale->load('lines', 'customer');
             $sale->stamp_duty = TaxStampService::forSale($sale);

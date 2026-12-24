@@ -12,6 +12,7 @@ class FiscalObligation extends Model
     use Auditable;
 
     public const MONTHLY_DECLARATION = 'monthly_declaration';
+    public const TEJ_CERTIFICATES = 'tej_certificates';
 
     protected $fillable = ['code', 'label', 'months', 'day', 'alert_days', 'is_active'];
 

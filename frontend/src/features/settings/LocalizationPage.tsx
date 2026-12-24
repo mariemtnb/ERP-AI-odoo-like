@@ -187,6 +187,20 @@ function ProfileTab() {
             hint={t("loc.graceHint")}
           />
           <Field id="activity" label={t("loc.activity")} value={form.activity} onChange={set("activity")} />
+          <Field id="vat_withholding_rate" label={t("tva.whRate")} type="number" value={form.vat_withholding_rate} onChange={set("vat_withholding_rate")} hint={t("tva.whRateHint")} />
+          <Field id="vat_withholding_threshold" label={t("tva.whThreshold")} type="number" value={form.vat_withholding_threshold} onChange={set("vat_withholding_threshold")} />
+          <Field id="cash_limit" label={t("cash.limit")} type="number" value={form.cash_limit} onChange={set("cash_limit")} hint={t("cash.limitHint")} />
+          <Field id="cash_fine_rate" label={t("cash.fineRate")} type="number" value={form.cash_fine_rate} onChange={set("cash_fine_rate")} />
+          <Field id="cash_fine_minimum" label={t("cash.fineMinimum")} type="number" value={form.cash_fine_minimum} onChange={set("cash_fine_minimum")} />
+          <Field id="cash_identity_penalty_rate" label={t("cash.penaltyRate")} type="number" value={form.cash_identity_penalty_rate} onChange={set("cash_identity_penalty_rate")} />
+          <div className="space-y-1.5">
+            <Label htmlFor="liasse_amount_unit">{t("ye.unit")}</Label>
+            <Select id="liasse_amount_unit" value={form.liasse_amount_unit ?? "millimes"} onChange={set("liasse_amount_unit")}>
+              <option value="millimes">{t("ye.unit.millimes")}</option>
+              <option value="dinars">{t("ye.unit.dinars")}</option>
+            </Select>
+            <p className="text-xs text-text-3">{t("ye.unitHint")}</p>
+          </div>
           <Field id="tfp_rate" label={t("loc.tfpRate")} type="number" value={form.tfp_rate} onChange={set("tfp_rate")} hint={t("loc.tfpHint")} />
           <Field id="foprolos_rate" label={t("loc.foprolosRate")} type="number" value={form.foprolos_rate} onChange={set("foprolos_rate")} />
           <Field id="tcl_rate" label={t("loc.tclRate")} type="number" value={form.tcl_rate} onChange={set("tcl_rate")} />
@@ -532,7 +546,7 @@ function WithholdingRatesTab() {
       <p className="text-sm text-text-3">{t("loc.whSub")}</p>
       <Table>
         <THead>
-          <tr><Th>{t("loc.whCode")}</Th><Th>{t("loc.whLabel")}</Th><Th>{t("wh.rate")}</Th><Th>{t("loc.whThreshold")}</Th><Th>{t("loc.whActive")}</Th><Th /></tr>
+          <tr><Th>{t("loc.whCode")}</Th><Th>{t("loc.whLabel")}</Th><Th>{t("wh.rate")}</Th><Th>{t("loc.whThreshold")}</Th><Th>{t("tej.operationCode")}</Th><Th>{t("loc.whActive")}</Th><Th /></tr>
         </THead>
         <TBody>
           {(q.data ?? []).map((r) => (
@@ -541,6 +555,8 @@ function WithholdingRatesTab() {
               <Td><Input className="min-w-[18rem]" aria-label={t("loc.whLabel")} value={val(r, "label")} onChange={(e) => setDraft(r.id, "label", e.target.value)} /></Td>
               <Td><Input className="w-24" aria-label={t("wh.rate")} type="number" step="0.01" min="0" value={val(r, "rate")} onChange={(e) => setDraft(r.id, "rate", e.target.value)} /></Td>
               <Td><Input className="w-32" aria-label={t("loc.whThreshold")} type="number" step="0.001" min="0" value={val(r, "threshold")} onChange={(e) => setDraft(r.id, "threshold", e.target.value)} /></Td>
+              <Td><Input className="w-32 font-mono text-xs" aria-label={t("tej.operationCode")} placeholder="RS7_000001" value={val(r, "tej_operation_code") ?? ""}
+                onChange={(e) => setDraft(r.id, "tej_operation_code", e.target.value.trim().toUpperCase() || null)} /></Td>
               <Td><input type="checkbox" aria-label={t("loc.whActive")} checked={!!val(r, "is_active")} onChange={(e) => setDraft(r.id, "is_active", e.target.checked)} /></Td>
               <Td>
                 {drafts[r.id] && (
@@ -556,6 +572,7 @@ function WithholdingRatesTab() {
             <Td><Input className="min-w-[18rem]" aria-label={t("loc.whLabel")} value={adding.label} onChange={(e) => setAdding((a) => ({ ...a, label: e.target.value }))} /></Td>
             <Td><Input className="w-24" aria-label={t("wh.rate")} type="number" step="0.01" min="0" value={adding.rate} onChange={(e) => setAdding((a) => ({ ...a, rate: e.target.value }))} /></Td>
             <Td><Input className="w-32" aria-label={t("loc.whThreshold")} type="number" step="0.001" min="0" value={adding.threshold} onChange={(e) => setAdding((a) => ({ ...a, threshold: e.target.value }))} /></Td>
+            <Td />
             <Td />
             <Td>
               <Button size="sm" variant="outline" disabled={!adding.code || !adding.label || adding.rate === "" || add.isPending} onClick={() => add.mutate()}>

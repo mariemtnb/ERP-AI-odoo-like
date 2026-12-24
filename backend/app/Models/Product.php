@@ -14,7 +14,7 @@ class Product extends Model
 
     protected $fillable = [
         'sku', 'name', 'category_id', 'description', 'cost_price', 'avg_cost',
-        'sale_price', 'unit', 'min_stock_level', 'is_active', 'tax_rate',
+        'sale_price', 'unit', 'min_stock_level', 'is_active', 'tax_rate', 'fodec', 'consumption_duty_rate',
     ];
 
     protected $attributes = [
@@ -33,6 +33,8 @@ class Product extends Model
             'avg_cost' => 'decimal:4',
             'sale_price' => Money::CAST,
             'tax_rate' => 'decimal:2',
+            'fodec' => 'boolean',
+            'consumption_duty_rate' => 'decimal:2',
             'quantity_in_stock' => 'decimal:3',
             'min_stock_level' => 'decimal:3',
         ];
@@ -55,6 +57,17 @@ class Product extends Model
 
     /** Matches the DRF ProductSerializer payload exactly. */
     /** TVA rate for a new line of this product: its own, or the company's default. */
+    /** [FODEC rate, droit de consommation rate] for a product's sale lines. */
+    public static function turnoverTaxRatesFor(?int $productId): array
+    {
+        $p = $productId ? static::query()->whereKey($productId)->first(['id', 'fodec', 'consumption_duty_rate']) : null;
+        if (! $p) {
+            return [0.0, 0.0];
+        }
+
+        return [$p->fodec ? (float) CompanyProfile::current()->fodec_rate : 0.0, (float) $p->consumption_duty_rate];
+    }
+
     public static function vatRateFor(?int $productId): float
     {
         $rate = $productId ? static::query()->whereKey($productId)->value('tax_rate') : null;
@@ -79,6 +92,8 @@ class Product extends Model
             'is_low_stock' => $this->isLowStock(),
             'is_active' => $this->is_active,
             'tax_rate' => $this->tax_rate,
+            'fodec' => (bool) $this->fodec,
+            'consumption_duty_rate' => $this->consumption_duty_rate,
         ];
     }
 }

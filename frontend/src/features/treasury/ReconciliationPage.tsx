@@ -19,6 +19,7 @@ import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BANK_TX_STATUS, STATUS_TONE, formatTnd, frLabel, label } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import { ProposalsPanel } from "./ProposalsPanel";
 
 export default function ReconciliationPage() {
   const { t } = useI18n();
@@ -57,6 +58,7 @@ export default function ReconciliationPage() {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["bank-transactions"] });
     qc.invalidateQueries({ queryKey: ["reconciliation-report"] });
+    qc.invalidateQueries({ queryKey: ["match-proposals"] });
     qc.invalidateQueries({ queryKey: ["instruments"] });
     qc.invalidateQueries({ queryKey: ["treasury"] });
   };
@@ -96,6 +98,8 @@ export default function ReconciliationPage() {
           />
         </div>
       )}
+
+      {accountId && <ProposalsPanel key={accountId} accountId={Number(accountId)} onChanged={invalidate} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-64 space-y-1.5">

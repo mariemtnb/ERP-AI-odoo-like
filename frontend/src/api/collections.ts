@@ -27,7 +27,8 @@ export const sendReminder = async (id: number, channels: string[]) => (await api
 export const chargeInterest = async (planId: number) => (await api.post(`/collections/plans/${planId}/interest`)).data;
 export const markDoubtful = async (id: number, provision_percent: number) => (await api.post(`/collections/customers/${id}/doubtful`, { provision_percent })).data;
 export const setProvision = async (id: number, amount: number) => (await api.post(`/collections/customers/${id}/provision`, { amount })).data;
-export const writeOff = async (id: number, amount: number) => (await api.post(`/collections/customers/${id}/write-off`, { amount })).data;
+export const writeOff = async (id: number, amount: number, vatJustification?: string) =>
+  (await api.post(`/collections/customers/${id}/write-off`, vatJustification ? { amount, recover_vat: true, vat_justification: vatJustification } : { amount })).data;
 export const getBounced = async () => (await api.get<{ results: any[] }>("/collections/bounced")).data.results;
 export const followup = async (id: number, step: string, date: string, notes = "") =>
   (await api.post(`/collections/instruments/${id}/followup`, { step, date, notes })).data;

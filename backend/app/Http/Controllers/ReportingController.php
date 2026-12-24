@@ -205,8 +205,9 @@ class ReportingController extends Controller
             'output_by_rate' => $p['output_by_rate'],
             // Input side.
             'bills' => $p['bills'],
-            'purchases_gross' => $p['bills']['gross'],
-            'purchases_net' => round($p['bills']['gross'] - $p['input_vat'], Money::SCALE),
+            'imports' => $p['imports'],
+            'purchases_gross' => round($p['bills']['gross'] + $p['imports']['base'] + $p['imports']['vat'], Money::SCALE),
+            'purchases_net' => round($p['bills']['gross'] - $p['bills']['vat'] + $p['imports']['base'], Money::SCALE),
             'input_vat' => $p['input_vat'],
             'input_by_rate' => $p['bills']['by_rate'],
             // For information only — not deducted.

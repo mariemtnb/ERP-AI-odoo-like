@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\InsufficientStock;
+use App\Exceptions\StockFrozen;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -28,13 +29,18 @@ class StockService
         string $referenceType = 'manual',
         ?int $referenceId = null,
         ?int $warehouseId = null,
+        bool $fromCount = false,
     ): StockMovement {
         return DB::transaction(function () use (
             $productId, $movementType, $quantity, $user, $reason,
-            $referenceType, $referenceId, $warehouseId
+            $referenceType, $referenceId, $warehouseId, $fromCount
         ) {
             $warehouseId ??= Warehouse::defaultWarehouse()->id;
             $product = Product::lockForUpdate()->findOrFail($productId);
+            // A product being counted cannot move in that warehouse (only the count itself adjusts it).
+            if (! $fromCount && ($count = InventoryCountService::frozenBy($productId, $warehouseId))) {
+                throw new StockFrozen($product, $count);
+            }
             $stock = WarehouseStock::lockForUpdate()->firstOrCreate(
                 ['warehouse_id' => $warehouseId, 'product_id' => $productId],
                 ['quantity' => 0],
@@ -57,7 +63,7 @@ class StockService
                 throw new InsufficientStock($product, abs($delta));
             }
 
-            $movement = StockMovement::create([
+            $movement = StockMovement::forceCreate([
                 'product_id' => $product->id,
                 'warehouse_id' => $warehouseId,
                 'movement_type' => $movementType,
@@ -66,6 +72,8 @@ class StockService
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
                 'created_by' => $user->id,
+                // The application clock, not the database default, so dates follow the app timezone.
+                'created_at' => now(),
             ]);
 
             $stock->quantity = $newWarehouseQty;
