@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# Official schemas are kept byte for byte as published.
+*.xsd -text
+
 *.blade.php diff=html
 *.css diff=css
 *.html diff=html
