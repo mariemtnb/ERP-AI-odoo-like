@@ -31,56 +31,56 @@
   <table class="top">
     <tr>
       <td class="rep">
-        RÉPUBLIQUE TUNISIENNE<br>
-        MINISTÈRE DES FINANCES<br>
-        Direction Générale des Impôts
+        @t('RÉPUBLIQUE TUNISIENNE')<br>
+        @t('MINISTÈRE DES FINANCES')<br>
+        @t('Direction Générale des Impôts')
       </td>
       <td class="rep" style="text-align:right">
-        Certificat N° <strong>{{ $payment->certificate_number }}</strong><br>
-        @if($payment->tej_number)Élaboré sur TEJ — N° <strong>{{ $payment->tej_number }}</strong><br>@endif
-        Date de paiement : {{ $payment->payment_date?->format('d/m/Y') }}<br>
-        Paiement : {{ $payment->number }}
+        @t('Certificat N°') <strong>{{ $payment->certificate_number }}</strong><br>
+        @if($payment->tej_number)@t('Élaboré sur TEJ') — @t('N°') <strong>{{ $payment->tej_number }}</strong><br>@endif
+        @t('Date de paiement') : {{ $payment->payment_date?->format('d/m/Y') }}<br>
+        @t('Paiement') : {{ $payment->number }}
       </td>
     </tr>
   </table>
 
-  <h1>Certificat de retenue d'impôt<br>sur le revenu ou d'impôt sur les sociétés</h1>
-  <div class="sub">Retenue à la source — Code de l'IRPP et de l'IS</div>
+  <h1>@tb('Certificat de retenue d\'impôt')<br>@t('sur le revenu ou d\'impôt sur les sociétés')</h1>
+  <div class="sub">@t('Retenue à la source') — @t('Code de l\'IRPP et de l\'IS')</div>
 
   <div class="box">
-    <div class="box-title">A — Personne ou organisme payeur</div>
+    <div class="box-title">A — @t('Personne ou organisme payeur')</div>
     <div class="box-body">
       <table class="kv">
-        <tr><td class="k">Matricule fiscal</td><td><strong>{{ $company->fullTaxId() ?: '—' }}</strong></td></tr>
-        <tr><td class="k">Dénomination</td><td>{{ $company->legal_name ?: $company->trade_name }}</td></tr>
-        <tr><td class="k">Adresse</td><td>{{ trim(($company->address ?? '').' '.($company->postal_code ?? '').' '.($company->city ?? '')) ?: '—' }}</td></tr>
+        <tr><td class="k">@t('Matricule fiscal')</td><td><strong>{{ $company->fullTaxId() ?: '—' }}</strong></td></tr>
+        <tr><td class="k">@t('Dénomination')</td><td>{{ $company->legal_name ?: $company->trade_name }}</td></tr>
+        <tr><td class="k">@t('Adresse')</td><td>{{ trim(($company->address ?? '').' '.($company->postal_code ?? '').' '.($company->city ?? '')) ?: '—' }}</td></tr>
       </table>
     </div>
   </div>
 
   <div class="box">
-    <div class="box-title">B — Retenues effectuées</div>
+    <div class="box-title">B — @t('Retenues effectuées')</div>
     <div class="box-body">
       <table class="amounts">
         <thead>
           <tr>
-            <th style="text-align:left">Nature du revenu / de l'opération</th>
-            <th class="r">Taux</th>
-            <th class="r">Montant brut (TND)</th>
-            <th class="r">Retenue (TND)</th>
-            <th class="r">Montant net servi (TND)</th>
+            <th style="text-align:left">@tb('Nature du revenu / de l\'opération')</th>
+            <th class="r">@tb('Taux')</th>
+            <th class="r">@tb('Montant brut (TND)')</th>
+            <th class="r">@tb('Retenue (TND)')</th>
+            <th class="r">@tb('Montant net servi (TND)')</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>{{ $rateLabel }}</td>
+            <td>@t($rateLabel)</td>
             <td class="r">{{ rtrim(rtrim(number_format((float) $payment->withholding_rate, 2, ',', ' '), '0'), ',') }} %</td>
             <td class="r">{{ number_format($gross, 3, ',', ' ') }}</td>
             <td class="r">{{ number_format((float) $payment->withholding_amount, 3, ',', ' ') }}</td>
             <td class="r">{{ number_format((float) $payment->amount, 3, ',', ' ') }}</td>
           </tr>
           <tr class="total">
-            <td colspan="2">Total</td>
+            <td colspan="2">@t('Total')</td>
             <td class="r">{{ number_format($gross, 3, ',', ' ') }}</td>
             <td class="r">{{ number_format((float) $payment->withholding_amount, 3, ',', ' ') }}</td>
             <td class="r">{{ number_format((float) $payment->amount, 3, ',', ' ') }}</td>
@@ -91,28 +91,27 @@
   </div>
 
   <div class="box">
-    <div class="box-title">C — Bénéficiaire</div>
+    <div class="box-title">C — @t('Bénéficiaire')</div>
     <div class="box-body">
       <table class="kv">
-        <tr><td class="k">Matricule fiscal / CIN</td><td><strong>{{ $payment->supplier?->tax_id ?: '—' }}</strong></td></tr>
-        <tr><td class="k">Nom, prénom ou raison sociale</td><td>{{ $payment->supplier?->name ?? '—' }}</td></tr>
-        <tr><td class="k">Adresse</td><td>{{ $payment->supplier?->address ?: '—' }}</td></tr>
+        <tr><td class="k">@t('Matricule fiscal / CIN')</td><td><strong>{{ $payment->supplier?->tax_id ?: '—' }}</strong></td></tr>
+        <tr><td class="k">@t('Nom, prénom ou raison sociale')</td><td>{{ $payment->supplier?->name ?? '—' }}</td></tr>
+        <tr><td class="k">@t('Adresse')</td><td>{{ $payment->supplier?->address ?: '—' }}</td></tr>
       </table>
     </div>
   </div>
 
   <p class="decl">
-    Je soussigné, certifie exacts les renseignements figurant sur le présent certificat
-    et m'expose aux sanctions prévues par la loi pour toute inexactitude.
+    @t('Je soussigné, certifie exacts les renseignements figurant sur le présent certificat et m\'expose aux sanctions prévues par la loi pour toute inexactitude').
   </p>
 
   <table class="sign">
     <tr>
-      <td>Fait à {{ $company->city ?: '................' }}, le {{ $payment->payment_date?->format('d/m/Y') }}</td>
-      <td style="text-align:right"><div class="stamp">Signature et cachet du payeur</div></td>
+      <td>@t('Fait à {a}, le {b}', $company->city ?: '................', $payment->payment_date?->format('d/m/Y'))</td>
+      <td style="text-align:right"><div class="stamp">@t('Signature et cachet du payeur')<br><br><br><br></div></td>
     </tr>
   </table>
 
-  <p class="foot">Généré par Intelligent ERP — {{ $payment->certificate_number }}</p>
+  <p class="foot">@t('Généré par Intelligent ERP') — {{ $payment->certificate_number }}</p>
 </body>
 </html>

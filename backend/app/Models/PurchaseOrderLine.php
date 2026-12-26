@@ -10,13 +10,13 @@ class PurchaseOrderLine extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['purchase_order_id', 'product_id', 'quantity', 'received_qty', 'closed_qty', 'unit_price', 'tax_rate'];
+    protected $fillable = ['purchase_order_id', 'product_id', 'quantity', 'received_qty', 'closed_qty', 'returned_qty', 'unit_price', 'tax_rate'];
 
-    protected $attributes = ['received_qty' => 0, 'closed_qty' => 0, 'tax_rate' => 0];
+    protected $attributes = ['received_qty' => 0, 'closed_qty' => 0, 'returned_qty' => 0, 'tax_rate' => 0];
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'received_qty' => 'decimal:3', 'closed_qty' => 'decimal:3', 'unit_price' => Money::CAST, 'tax_rate' => Money::CAST];
+        return ['quantity' => 'decimal:3', 'received_qty' => 'decimal:3', 'closed_qty' => 'decimal:3', 'returned_qty' => 'decimal:3', 'unit_price' => Money::CAST, 'tax_rate' => Money::CAST];
     }
 
     public function product(): BelongsTo
@@ -54,6 +54,7 @@ class PurchaseOrderLine extends Model
             'quantity' => $this->quantity,
             'received_qty' => $this->received_qty,
             'closed_qty' => $this->closed_qty,
+            'returnable' => round((float) $this->received_qty - (float) $this->returned_qty, 3),
             'remaining' => number_format($this->remaining(), 3, '.', ''),
             'unit_price' => $this->unit_price,
             'tax_rate' => $this->tax_rate,

@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface Campaign {
@@ -15,8 +15,7 @@ export interface Campaign {
 }
 
 export async function listCampaigns() {
-  const { data } = await api.get<Paginated<Campaign>>("/campaigns/", { params: { page_size: 100 } });
-  return data.results;
+  return (await getAll<Paginated<Campaign>>("/campaigns/")).results;
 }
 export async function getCampaign(id: number) {
   const { data } = await api.get<Campaign & { audience_size: number; recipients: { customer_name: string | null; contact: string; status: string }[] }>(`/campaigns/${id}/`);

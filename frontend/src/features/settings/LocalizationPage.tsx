@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
-import { FISCAL_REGIME } from "@/lib/tnLabels";
+import { FISCAL_REGIME, label } from "@/lib/tnLabels";
 import type { CompanyProfile } from "@/types";
 import { useI18n } from "@/lib/i18n";
 import { createWithholdingRate, listWithholdingRates, updateWithholdingRate, type WithholdingRate } from "@/api/withholding";
@@ -149,8 +149,8 @@ function ProfileTab() {
           <div className="space-y-1.5">
             <Label htmlFor="fiscal_regime">{t("loc.regime")}</Label>
             <Select id="fiscal_regime" value={form.fiscal_regime ?? "reel"} onChange={set("fiscal_regime")}>
-              {Object.entries(FISCAL_REGIME).map(([key, l]) => (
-                <option key={key} value={key}>{l.en} · {l.fr}</option>
+              {Object.entries(FISCAL_REGIME).map(([key]) => (
+                <option key={key} value={key}>{label(FISCAL_REGIME, key)}</option>
               ))}
             </Select>
           </div>
@@ -451,7 +451,7 @@ function MappingsTab() {
 }
 
 function JournalsTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, isLoading } = useQuery({ queryKey: ["journals"], queryFn: listJournals });
 
   if (isLoading) return <TableSkeleton rows={6} />;
@@ -466,7 +466,7 @@ function JournalsTab() {
           <tr>
             <Th>{t("adm.code")}</Th>
             <Th>{t("loc.journal")}</Th>
-            <Th>{t("loc.libelle")}</Th>
+            <Th>{lang === "fr" ? null : t("loc.libelle")}</Th>
             <Th>{t("adm.type")}</Th>
           </tr>
         </THead>
@@ -474,10 +474,10 @@ function JournalsTab() {
           {(data ?? []).map((j) => (
             <tr key={j.id}>
               <Td className="font-mono font-medium">{j.code}</Td>
-              <Td>{j.name}</Td>
-              <Td className="text-text-3">{j.name_fr}</Td>
+              <Td>{lang === "fr" ? j.name_fr : j.name}</Td>
+              <Td className="text-text-3">{lang === "fr" ? "" : j.name_fr}</Td>
               <Td>
-                <Badge tone="employee">{j.type.replace(/_/g, " ")}</Badge>
+                <Badge tone="employee">{t(`jrn.${j.type}`)}</Badge>
               </Td>
             </tr>
           ))}

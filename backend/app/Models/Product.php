@@ -15,6 +15,7 @@ class Product extends Model
     protected $fillable = [
         'sku', 'barcode', 'name', 'category_id', 'description', 'cost_price', 'avg_cost',
         'sale_price', 'unit', 'min_stock_level', 'is_active', 'tax_rate', 'fodec', 'consumption_duty_rate',
+        'specs', 'extra_cost', 'image_path',
     ];
 
     protected $attributes = [
@@ -29,6 +30,8 @@ class Product extends Model
     {
         return [
             'is_active' => 'boolean',
+            'specs' => 'json:unicode',
+            'extra_cost' => Money::CAST,
             'cost_price' => Money::CAST,
             'avg_cost' => 'decimal:4',
             'sale_price' => Money::CAST,
@@ -48,6 +51,11 @@ class Product extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function warehouseStocks(): HasMany
+    {
+        return $this->hasMany(WarehouseStock::class);
     }
 
     public function isLowStock(): bool
@@ -95,6 +103,14 @@ class Product extends Model
             'tax_rate' => $this->tax_rate,
             'fodec' => (bool) $this->fodec,
             'consumption_duty_rate' => $this->consumption_duty_rate,
-        ];
+            'specs' => (object) ($this->specs ?? []),
+            'extra_cost' => $this->extra_cost ?? '0.000',
+            'avg_cost' => $this->avg_cost,
+            // Changes with each upload, so a new picture is never hidden by an old cached one.
+            'image' => $this->image_path ? basename($this->image_path, '.jpg') : null,
+        ] + ($this->relationLoaded('warehouseStocks') ? [
+            'warehouses' => $this->warehouseStocks->filter(fn ($s) => (float) $s->quantity != 0.0)
+                ->map(fn ($s) => ['id' => $s->warehouse_id, 'name' => $s->warehouse?->name, 'quantity' => $s->quantity])->values()->all(),
+        ] : []);
     }
 }

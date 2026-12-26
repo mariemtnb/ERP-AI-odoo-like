@@ -7,5 +7,5 @@
   .sec td { background: #e5e7eb; font-weight: bold; } .tot td { font-weight: bold; background: #f9fafb; } .ind td:first-child { padding-left: 14px; }
   .muted { color: #6b7280; } .head td { border: none; padding: 0; }
 </style>
-<table class="head"><tr><td><strong>{{ $company->legal_name ?: $company->trade_name }}</strong><br>MF : {{ $company->fullTaxId() }}</td>
-  <td class="r muted">Édité le {{ now()->format('d/m/Y') }} — Intelligent ERP</td></tr></table>
+<table class="head"><tr><td><strong>{{ $company->legal_name ?: $company->trade_name }}</strong><br>@t('MF') : {{ $company->fullTaxId() }}</td>
+  <td class="r muted">@t('Édité le {a}', now()->format('d/m/Y')) — @t('Intelligent ERP')</td></tr></table>

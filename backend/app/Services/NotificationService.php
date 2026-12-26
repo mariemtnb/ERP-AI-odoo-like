@@ -68,7 +68,7 @@ class NotificationService
     }
 
     /** @return Collection<int, User> */
-    private static function usersWithRoles(array $roleKeys): Collection
+    public static function usersWithRoles(array $roleKeys): Collection
     {
         return User::whereIn('role', $roleKeys)->where('is_active', true)->get();
     }

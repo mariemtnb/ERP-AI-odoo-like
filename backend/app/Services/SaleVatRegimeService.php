@@ -6,6 +6,7 @@ use App\Exceptions\InvalidTransition;
 use App\Models\Customer;
 use App\Models\Sale;
 use App\Support\Money;
+use App\Support\PrintLang;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -74,9 +75,9 @@ class SaleVatRegimeService
     public static function mention(Sale $sale): ?string
     {
         return match ($sale->vat_regime) {
-            'suspension' => "Vente en suspension de TVA (art. 11 du Code de la TVA) — bon de commande visé n° {$sale->vat_document_number}. TVA suspendue : "
-                .number_format((float) $sale->suspended_vat, Money::SCALE, ',', ' ').' TND.',
-            'exempt' => "Vente exonérée de TVA — attestation d'exonération n° {$sale->vat_document_number}.",
+            'suspension' => PrintLang::text('Vente en suspension de TVA (art. 11 du Code de la TVA) — bon de commande visé n° {a}. TVA suspendue : {b} TND.',
+                $sale->vat_document_number, number_format((float) $sale->suspended_vat, Money::SCALE, ',', ' ')),
+            'exempt' => PrintLang::text("Vente exonérée de TVA — attestation d'exonération n° {a}.", $sale->vat_document_number),
             default => null,
         };
     }

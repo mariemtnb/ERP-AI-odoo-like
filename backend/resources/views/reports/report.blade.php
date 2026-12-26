@@ -1,3 +1,8 @@
+@php
+  $day = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—';
+  $titles = ['Sales report' => 'Rapport des ventes', 'Purchases report' => 'Rapport des achats', 'Stock report' => 'État du stock'];
+  $statuses = ['draft' => 'Brouillon', 'confirmed' => 'Confirmé', 'partial' => 'Partiel', 'received' => 'Reçu', 'cancelled' => 'Annulé'];
+@endphp
 <!DOCTYPE html>
 <html>
 <head>
@@ -17,16 +22,16 @@
   </style>
 </head>
 <body>
-  <h1><span class="brand">Intelligent ERP</span> — {{ $title }}</h1>
+  <h1>@tb($titles[$title] ?? $title)</h1>
   <p class="sub">
-    @isset($date_from) Period: {{ $date_from }} → {{ $date_to }} · @endisset
-    Generated on {{ now()->format('Y-m-d H:i') }}
+    @isset($date_from) @t('Du {a} au {b}', $day($date_from), $day($date_to)) · @endisset
+    @t('Édité le {a}', now('Africa/Tunis')->format('d/m/Y H:i'))
   </p>
 
   @if (!empty($rows) && isset($rows[0]['sku']))
   <table>
     <thead>
-      <tr><th>SKU</th><th>Product</th><th>Category</th><th class="r">Quantity</th><th class="r">Min level</th><th class="r">Stock value</th></tr>
+      <tr><th>@tb('Référence')</th><th>@tb('Produit')</th><th>@tb('Catégorie')</th><th class="r">@tb('Quantité')</th><th class="r">@tb('Minimum')</th><th class="r">@tb('Valeur du stock')</th></tr>
     </thead>
     <tbody>
       @foreach ($rows as $r)
@@ -34,32 +39,32 @@
         <td>{{ $r['sku'] }}</td>
         <td @if($r['low']) class="low" @endif>{{ $r['name'] }}</td>
         <td>{{ $r['category'] }}</td>
-        <td class="r @if($r['low']) low @endif">{{ $r['quantity'] }}</td>
-        <td class="r">{{ $r['min_level'] }}</td>
-        <td class="r">{{ number_format($r['value'], 3) }}</td>
+        <td class="r @if($r['low']) low @endif">{{ rtrim(rtrim(number_format((float) $r['quantity'], 3, ',', ' '), '0'), ',') }}</td>
+        <td class="r">{{ rtrim(rtrim(number_format((float) $r['min_level'], 3, ',', ' '), '0'), ',') }}</td>
+        <td class="r">{{ number_format($r['value'], 3, ',', ' ') }}</td>
       </tr>
       @endforeach
     </tbody>
   </table>
-  <p class="totals">{{ $count }} products · Total stock value: <strong>{{ number_format($total, 3) }}</strong></p>
+  <p class="totals">{{ $count }} @t('produits') · @t('Valeur totale du stock') : <strong>{{ number_format($total, 3, ',', ' ') }}</strong></p>
   @else
   <table>
     <thead>
-      <tr><th>Number</th><th>Date</th><th>Partner</th><th>Status</th><th class="r">Total</th></tr>
+      <tr><th>@tb('Numéro')</th><th>@tb('Date')</th><th>@tb('Tiers')</th><th>@tb('État')</th><th class="r">@tb('Total')</th></tr>
     </thead>
     <tbody>
       @foreach ($rows as $r)
       <tr @if($r['status'] === 'cancelled') class="cancelled" @endif>
         <td>{{ $r['number'] }}</td>
-        <td>{{ $r['date'] }}</td>
+        <td>{{ $day($r['date']) }}</td>
         <td>{{ $r['customer'] }}</td>
-        <td>{{ $r['status'] }}</td>
-        <td class="r">{{ number_format($r['total'], 3) }}</td>
+        <td>@t($statuses[$r['status']] ?? $r['status'])</td>
+        <td class="r">{{ number_format($r['total'], 3, ',', ' ') }}</td>
       </tr>
       @endforeach
     </tbody>
   </table>
-  <p class="totals">{{ $count }} documents · Total: <strong>{{ number_format($total, 3) }}</strong></p>
+  <p class="totals">{{ $count }} @t('documents') · @t('Total') : <strong>{{ number_format($total, 3, ',', ' ') }}</strong></p>
   @endif
 </body>
 </html>

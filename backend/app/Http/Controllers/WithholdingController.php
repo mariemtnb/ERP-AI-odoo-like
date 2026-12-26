@@ -6,7 +6,7 @@ use App\Models\CompanyProfile;
 use App\Models\Payment;
 use App\Models\WithholdingRate;
 use App\Services\WithholdingService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

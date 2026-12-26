@@ -86,7 +86,7 @@ export async function uploadDeclarationReceipt(id: number, file: File) {
   return data;
 }
 
-async function download(url: string, filename: string) {
+export async function download(url: string, filename: string) {
   const { data } = await api.get(url, { responseType: "blob" });
   const href = URL.createObjectURL(data);
   const a = document.createElement("a");
@@ -96,4 +96,6 @@ async function download(url: string, filename: string) {
   URL.revokeObjectURL(href);
 }
 export const downloadDeclarationPdf = (d: Declaration) => download(`/tax-declarations/${d.id}/pdf`, `declaration-mensuelle-${d.period}.pdf`);
+/** The ministry's own form, in Arabic, filled in. */
+export const downloadOfficialDeclaration = (d: Declaration) => download(`/tax-declarations/${d.id}/official`, `declaration-mensuelle-${d.period}-officielle.pdf`);
 export const downloadDeclarationReceipt = (d: Declaration) => download(`/tax-declarations/${d.id}/receipt`, `quittance-${d.period}`);

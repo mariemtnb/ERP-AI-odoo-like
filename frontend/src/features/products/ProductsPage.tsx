@@ -1,272 +1,112 @@
+import { RemarkButton } from "@/features/remarks/RemarkButton";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Barcode, Package, Pencil, Plus, Trash2 } from "lucide-react";
-import {
-  createCategory,
-  createProduct,
-  deactivateProduct,
-  deleteCategory,
-  listCategories,
-  listProducts,
-  updateProduct,
-} from "@/api/catalog";
+import { Barcode, Copy, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { createProduct, deactivateProduct, deleteProductImage, listProducts, pricingRates, updateProduct, uploadProductImage } from "@/api/catalog";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { FilterBar, Pager } from "@/components/ui/filter-bar";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
+import { apiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
+import { formatTnd } from "@/lib/tnLabels";
 import type { Product } from "@/types";
+import { CategoriesManager } from "./CategoriesManager";
 import { LabelsDialog } from "./LabelsDialog";
 import { ProductForm, type ProductFormValues } from "./ProductForm";
+import { ProductThumb, type PictureChange } from "./ProductImage";
+import { specText } from "./specs";
+import { useProductFilter } from "./useProductFilter";
 
-function apiError(err: any): string {
-  const data = err?.response?.data;
-  if (!data) return "Request failed.";
-  if (typeof data === "string") return data;
-  return Object.entries(data)
-    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`)
-    .join(" — ");
-}
+type DialogState = { mode: "new" } | { mode: "edit" | "copy"; product: Product } | null;
 
 export default function ProductsPage() {
   const { user } = useAuth();
   const { t } = useI18n();
   const canWrite = user!.role !== "employee";
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
+  const filter = useProductFilter();
   const [labels, setLabels] = useState(false);
-  const [dialog, setDialog] = useState<"create" | Product | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
   const [error, setError] = useState("");
+  const { data, isLoading } = useQuery({ queryKey: ["products", "list", filter.params], queryFn: () => listProducts(filter.params), placeholderData: (p) => p });
+  const filtered = Object.values(filter.bar.value).some(Boolean);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["products", search],
-    queryFn: () => listProducts(search ? { search } : {}),
-  });
+  // Ready before the form opens, so the price is worked out at once.
+  useQuery({ queryKey: ["pricing-rates"], queryFn: pricingRates, staleTime: 300_000 });
 
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: ["products"] });
-    qc.invalidateQueries({ queryKey: ["categories"] });
-  };
+  const invalidate = () => { for (const k of ["products", "categories"]) qc.invalidateQueries({ queryKey: [k] }); };
+  const open = (d: DialogState) => { setError(""); setDialog(d); };
 
-  const saveMutation = useMutation({
-    mutationFn: async (values: ProductFormValues) =>
-      dialog === "create"
-        ? createProduct({ ...values, tax_rate: values.tax_rate === "" ? null : values.tax_rate } as Partial<Product>)
-        : updateProduct((dialog as Product).id, { ...values, tax_rate: values.tax_rate === "" ? null : values.tax_rate } as Partial<Product>),
-    onSuccess: () => {
-      invalidate();
-      setDialog(null);
-      setError("");
+  const save = useMutation({
+    mutationFn: async ({ values, picture }: { values: ProductFormValues; picture: PictureChange }) => {
+      const body = { ...values, tax_rate: values.tax_rate === "" ? null : values.tax_rate } as Partial<Product>;
+      const saved = dialog?.mode === "edit" ? await updateProduct(dialog.product.id, body) : await createProduct(body);
+      // From here the product exists: a second attempt must change it, not create it again.
+      if (dialog?.mode !== "edit") setDialog({ mode: "edit", product: saved });
+      if (picture) await uploadProductImage(saved.id, picture.file, picture.thumb);
+      else if (picture === null) await deleteProductImage(saved.id);
     },
-    onError: (err) => setError(apiError(err)),
+    onSuccess: () => { invalidate(); setDialog(null); setError(""); },
+    onError: (e) => { invalidate(); setError(apiError(e, t("pay.couldNotSave"))); },
   });
-
-  const deactivateMutation = useMutation({
-    mutationFn: deactivateProduct,
-    onSuccess: invalidate,
-  });
+  const deactivate = useMutation({ mutationFn: deactivateProduct, onSuccess: invalidate });
+  const rows = data?.results ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div />
-        {canWrite && (
-          <Button onClick={() => { setError(""); setDialog("create"); }}>
-            <Plus className="h-4 w-4" /> {t("products.new")}
-          </Button>
-        )}
-      </div>
-
-      <div className="flex gap-3">
-        <Input
-          placeholder={t("products.search")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
-        />
+    <div>
+      <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
         <CategoriesManager canWrite={canWrite} />
         {canWrite && <Button variant="outline" onClick={() => setLabels(true)}><Barcode className="h-4 w-4" /> {t("bc.labels")}</Button>}
+        {canWrite && <Button onClick={() => open({ mode: "new" })}><Plus className="h-4 w-4" /> {t("products.new")}</Button>}
       </div>
+      <FilterBar {...filter.bar} count={data?.count} defs={[...filter.defs,
+        { key: "is_active", type: "select", label: t("common.status"), options: [{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }] }]} />
       {labels && <LabelsDialog onClose={() => setLabels(false)} />}
 
-      {isLoading ? (
-        <TableSkeleton rows={5} />
-      ) : data!.results.length === 0 ? (
-        <EmptyState
-          icon={Package}
-          title={search ? t("products.emptySearch") : t("products.empty")}
-          hint={search ? t("products.searchHint") : t("products.emptyHint")}
-          action={
-            canWrite && !search ? (
-              <Button onClick={() => { setError(""); setDialog("create"); }}>
-                <Plus className="h-4 w-4" /> {t("products.new")}
-              </Button>
-            ) : undefined
-          }
-        />
+      {isLoading ? <TableSkeleton rows={5} /> : rows.length === 0 ? (
+        <EmptyState icon={Package} title={t(filtered ? "products.emptySearch" : "products.empty")} hint={t(filtered ? "products.searchHint" : "products.emptyHint")}
+          action={canWrite && !filtered ? <Button onClick={() => open({ mode: "new" })}><Plus className="h-4 w-4" /> {t("products.new")}</Button> : undefined} />
       ) : (
-        <Table>
+        <Table filter={false}>
           <THead>
-            <tr>
-              <Th>{t("products.sku")}</Th>
-              <Th>{t("field.name")}</Th>
-              <Th>{t("products.category")}</Th>
-              <Th className="text-right">{t("products.stock")}</Th>
-              <Th className="text-right">{t("products.salePrice")}</Th>
-              <Th>{t("common.status")}</Th>
-              {canWrite && <Th />}
-            </tr>
+            <tr><Th>{t("img.col")}</Th><Th>{t("field.name")}</Th><Th>{t("products.sku")}</Th><Th>{t("products.category")}</Th>
+              <Th className="text-end">{t("products.stock")}</Th><Th className="text-end">{t("prd.priceTtc")}</Th><Th>{t("common.status")}</Th><Th /></tr>
           </THead>
           <TBody>
-            {data!.results.map((p) => (
-              <tr key={p.id} className={!p.is_active ? "opacity-50" : undefined}>
+            {rows.map((p) => (
+              <tr key={p.id} className={p.is_active ? undefined : "opacity-50"}>
+                <Td className="py-2"><ProductThumb product={p} /></Td>
+                <Td><span className="font-medium text-text">{p.name}</span><div className="max-w-md text-xs text-text-3">{specText(p, filter.categories)}</div></Td>
                 <Td className="font-mono text-xs">{p.sku}{p.barcode && <div className="text-text-3">{p.barcode}</div>}</Td>
-                <Td>{p.name}</Td>
                 <Td>{p.category_name ?? "—"}</Td>
-                <Td className="text-right">
-                  {Number(p.quantity_in_stock)} {p.unit}
-                  {p.is_low_stock && p.is_active && (
-                    <Badge tone="red" className="ml-2">{t("products.low")}</Badge>
-                  )}
+                <Td className="whitespace-nowrap text-end">{Number(p.quantity_in_stock)} {p.unit}
+                  {p.is_low_stock && p.is_active && <Badge tone="red" className="ms-2">{t("products.low")}</Badge>}</Td>
+                <Td className="whitespace-nowrap text-end">{formatTnd(p.sale_price)}</Td>
+                <Td><Badge tone={p.is_active ? "green" : "red"}>{p.is_active ? t("common.active") : t("common.inactive")}</Badge></Td>
+                <Td className="whitespace-nowrap text-end">
+                  <RemarkButton compact type="product" id={p.id} name={p.name} />
+                  {canWrite && <>
+                    <Button variant="ghost" size="icon" aria-label={t("products.edit")} onClick={() => open({ mode: "edit", product: p })}><Pencil className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={t("prd.copy")} onClick={() => open({ mode: "copy", product: p })}><Copy className="h-4 w-4" /></Button>
+                    {p.is_active && <Button variant="ghost" size="icon" aria-label={t("common.deactivate")} onClick={() => { if (window.confirm(t("prd.confirmHide").replace("{name}", p.name))) deactivate.mutate(p.id); }}><Trash2 className="h-4 w-4 text-danger" /></Button>}
+                  </>}
                 </Td>
-                <Td className="text-right">{Number(p.sale_price).toFixed(3)}</Td>
-                <Td>
-                  <Badge tone={p.is_active ? "green" : "red"}>
-                    {p.is_active ? t("common.active") : t("common.inactive")}
-                  </Badge>
-                </Td>
-                {canWrite && (
-                  <Td className="text-right">
-                    <Tooltip label={t("products.editTip")}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("products.edit")}
-                        onClick={() => { setError(""); setDialog(p); }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    </Tooltip>
-                    {p.is_active && (
-                      <Tooltip label={t("products.hideTip")}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t("common.deactivate")}
-                          onClick={() => deactivateMutation.mutate(p.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-danger" />
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </Td>
-                )}
               </tr>
             ))}
           </TBody>
         </Table>
       )}
+      <Pager page={filter.page} count={data?.count ?? 0} onPage={filter.setPage} />
 
-      <Dialog
-        open={dialog !== null}
-        onClose={() => setDialog(null)}
-        title={dialog === "create" ? t("products.new") : t("products.edit")}
-      >
-        {dialog !== null && (
-          <ProductForm
-            initial={dialog === "create" ? undefined : dialog}
-            onSubmit={(v) => saveMutation.mutate(v)}
-            busy={saveMutation.isPending}
-            error={error}
-          />
-        )}
+      <Dialog open={dialog !== null} onClose={() => setDialog(null)} className="max-w-3xl" title={t(dialog?.mode === "edit" ? "products.edit" : dialog?.mode === "copy" ? "prd.copy" : "products.new")}>
+        {dialog && <ProductForm initial={dialog.mode === "new" ? undefined : dialog.product} copy={dialog.mode === "copy"}
+          onSubmit={(values, picture) => save.mutate({ values, picture })} busy={save.isPending} error={error} />}
       </Dialog>
     </div>
-  );
-}
-
-function CategoriesManager({ canWrite }: { canWrite: boolean }) {
-  const { t } = useI18n();
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ["categories"],
-    queryFn: listCategories,
-  });
-
-  const addMutation = useMutation({
-    mutationFn: () => createCategory({ name }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["categories"] });
-      setName("");
-      setError("");
-    },
-    onError: (err) => setError(apiError(err)),
-  });
-
-  const removeMutation = useMutation({
-    mutationFn: deleteCategory,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["categories"] }),
-    onError: (err) => setError(apiError(err)),
-  });
-
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        {t("products.categories")} ({categories.length})
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={t("products.categories")}>
-        <div className="space-y-4">
-          {canWrite && (
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (name.trim()) addMutation.mutate();
-              }}
-            >
-              <Input
-                placeholder={t("products.newCategory")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <Button type="submit" disabled={addMutation.isPending}>
-                {t("common.add")}
-              </Button>
-            </form>
-          )}
-          {error && <p className="text-sm text-danger">{error}</p>}
-          <ul className="divide-y divide-stroke-soft">
-            {categories.map((c) => (
-              <li key={c.id} className="flex items-center justify-between py-2">
-                <span>
-                  {c.name}{" "}
-                  <span className="text-xs text-text-3">
-                    ({c.product_count} {t("products.productsWord")})
-                  </span>
-                </span>
-                {canWrite && c.product_count === 0 && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => removeMutation.mutate(c.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger" />
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Dialog>
-    </>
   );
 }

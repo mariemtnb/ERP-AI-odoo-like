@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface FixedAsset {
@@ -20,8 +20,7 @@ export interface FixedAsset {
 export interface ScheduleRow { month: number; amount: number; book_value_after: number }
 
 export async function listAssets() {
-  const { data } = await api.get<Paginated<FixedAsset>>("/assets/", { params: { page_size: 100 } });
-  return data.results;
+  return (await getAll<Paginated<FixedAsset>>("/assets/")).results;
 }
 
 export async function createAsset(input: {

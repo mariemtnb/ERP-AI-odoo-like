@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Lead, LeadActivity, Paginated, Warehouse } from "@/types";
 
 // --- warehouses ---
@@ -30,10 +30,7 @@ export async function transferStock(payload: {
 
 // --- CRM ---
 export async function listLeads(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<Lead>>("/leads/", {
-    params: { page_size: 100, ...params },
-  });
-  return data;
+  return getAll<Paginated<Lead>>("/leads/", params);
 }
 
 export async function createLead(payload: Partial<Lead>) {

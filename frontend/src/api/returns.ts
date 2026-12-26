@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { BusinessDoc, Paginated } from "@/types";
 
 export interface CreditNoteLine {
@@ -32,8 +32,7 @@ export interface CreateCreditNoteInput {
 }
 
 export async function listCreditNotes(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<CreditNote>>("/credit-notes/", { params });
-  return data;
+  return getAll<Paginated<CreditNote>>("/credit-notes/", params);
 }
 
 export async function listConfirmedSales(search = "") {

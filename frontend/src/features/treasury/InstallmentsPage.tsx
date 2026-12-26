@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Plus, Wallet } from "lucide-react";
@@ -29,7 +30,7 @@ const emptyPlan = {
   total_amount: "",
   installment_count: "3",
   frequency: "monthly",
-  start_date: new Date().toISOString().slice(0, 10),
+  start_date: today(),
   down_payment: "",
   notes: "",
 };

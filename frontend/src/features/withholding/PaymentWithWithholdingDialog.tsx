@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileDown } from "lucide-react";
@@ -22,7 +23,7 @@ import type { Payment } from "@/types";
 export function PayBillDialog({
   bill, onClose, onPaid,
 }: {
-  bill: { id: number; number: string; supplier: number; supplier_name: string | null; total_amount: string };
+  bill: { id: number; number: string; supplier: number; supplier_name: string | null; total_amount: string; to_pay?: number };
   onClose: () => void;
   onPaid: () => void;
 }) {
@@ -34,8 +35,8 @@ export function PayBillDialog({
 
   const [code, setCode] = useState<string | null>(null); // null = not touched → supplier default
   const effectiveCode = code ?? supplier?.withholding_code ?? "";
-  const [gross, setGross] = useState(String(total));
-  const [form, setForm] = useState({ method: "bank_transfer", bank_account_id: "", payment_date: new Date().toISOString().slice(0, 10), reference: "" });
+  const [gross, setGross] = useState(String(bill.to_pay ?? total));
+  const [form, setForm] = useState({ method: "bank_transfer", bank_account_id: "", payment_date: today(), reference: "" });
   const [error, setError] = useState("");
   const [done, setDone] = useState<Payment | null>(null);
 
@@ -129,7 +130,7 @@ export function CustomerWithholdingDialog({ onClose, onSaved }: { onClose: () =>
   const customers = useQuery({ queryKey: ["customers", "active"], queryFn: () => partnersApi("customers").list({ is_active: true, page_size: 200 }) });
   const [form, setForm] = useState({
     customer_id: "", method: "bank_transfer", bank_account_id: "", amount: "", withholding_amount: "", vat_withholding_amount: "",
-    certificate_number: "", payment_date: new Date().toISOString().slice(0, 10),
+    certificate_number: "", payment_date: today(),
     payer_name: "", payer_identity: "", identity_override: false,
   });
   const [error, setError] = useState("");

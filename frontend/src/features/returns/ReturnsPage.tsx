@@ -1,3 +1,4 @@
+import { amount } from "@/lib/tnLabels";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
@@ -10,9 +11,10 @@ import {
   listCreditNotes,
 } from "@/api/returns";
 import type { BusinessDoc } from "@/types";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 
-const money = (n: number | string) => Number(n).toFixed(3);
+const money = amount;
 
 export default function ReturnsPage() {
   const { t } = useI18n();
@@ -36,15 +38,14 @@ export default function ReturnsPage() {
         />
       )}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead>
+      <DataTable>
+          <THead>
             <tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
               <Th>{t("ret.creditNote")}</Th><Th>{t("ret.sale")}</Th><Th>{t("field.customer")}</Th><Th>{t("inv.reason")}</Th>
               <Th>{t("ret.restocked")}</Th><Th style={{ textAlign: "right" }}>{t("subs.amount")}</Th>
             </tr>
-          </thead>
-          <tbody>
+          </THead>
+          <TBody>
             {(notesQ.data?.results ?? []).map((n) => (
               <tr key={n.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <Td mono>{n.number}</Td>
@@ -58,9 +59,8 @@ export default function ReturnsPage() {
             {notesQ.data?.results.length === 0 && (
               <tr><Td colSpan={6} muted>{t("ret.none")}</Td></tr>
             )}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

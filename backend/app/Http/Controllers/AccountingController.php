@@ -11,7 +11,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Services\AccountingService;
 use App\Support\DrfPagination;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Support\Money;
@@ -135,8 +135,10 @@ class AccountingController extends Controller
             'sale' => 'A sale was confirmed or cancelled.',
             'shipment' => 'Goods of a sale left the stock, or came back.',
             'purchase' => 'Goods were received against a purchase order.',
-            'purchase_return' => 'Rejected goods were sent back to the supplier.',
+            'purchase_return' => 'Goods were sent back to the supplier.',
+            'work_order' => 'Goods were manufactured: their labour and overhead cost entered the stock, or a run was scrapped.',
             'stock_task' => 'Rejected goods were scrapped.',
+            'maintenance' => 'A part from stock was used for a repair, or put back.',
             'instrument' => 'A cheque or commercial paper changed state in its lifecycle.',
             'reconciliation' => 'A bank statement line was reconciled as an adjustment.',
             'payment' => 'A payment was recorded.',

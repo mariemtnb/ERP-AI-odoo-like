@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useI18n } from "@/lib/i18n";
+import { formatTnd } from "@/lib/tnLabels";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const green = "#0e7c5a";
@@ -17,6 +19,7 @@ interface Intent {
  */
 export default function PortalPayPage() {
   const { token } = useParams<{ token: string }>();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [intent, setIntent] = useState<Intent | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
@@ -32,31 +35,31 @@ export default function PortalPayPage() {
   async function confirm() {
     setPaying(true);
     try {
-      const r = await fetch(`${API_BASE}/portal/pay/${token}/confirm`, { method: "POST" });
+      const r = await fetch(`${API_BASE}/portal/pay/${token}/confirm`, { method: "POST", headers: { "Accept-Language": lang } });
       const d = await r.json();
       if (r.ok && d.sale_token) navigate(`/portal/sales/${d.sale_token}`);
-      else { alert(d.detail ?? "Payment failed."); setPaying(false); }
-    } catch { alert("Payment failed."); setPaying(false); }
+      else { alert(d.detail ?? t("pp.failed")); setPaying(false); }
+    } catch { alert(t("pp.failed")); setPaying(false); }
   }
 
   return (
     <div style={styles.page}>
       <div style={styles.card}>
-        {state === "loading" && <p style={styles.muted}>Loading…</p>}
-        {state === "error" && <p style={styles.muted}>This payment link is invalid or has expired.</p>}
+        {state === "loading" && <p style={styles.muted}>{t("common.loading")}</p>}
+        {state === "error" && <p style={styles.muted}>{t("pp.invalid")}</p>}
         {state === "ok" && intent && (
           <>
-            <div style={styles.badge}>Sandbox payment</div>
-            <h1 style={styles.h1}>Pay {Number(intent.amount).toFixed(3)} TND</h1>
-            <p style={styles.muted}>for {intent.sale_number}</p>
+            <div style={styles.badge}>{t("pp.sandbox")}</div>
+            <h1 style={styles.h1}>{t("pp.pay").replace("{amount}", formatTnd(intent.amount))}</h1>
+            <p style={styles.muted}>{t("pp.for").replace("{number}", intent.sale_number ?? "")}</p>
             {intent.status === "paid" ? (
-              <p style={{ ...styles.muted, marginTop: 20 }}>This payment is already complete.</p>
+              <p style={{ ...styles.muted, marginTop: 20 }}>{t("pp.done")}</p>
             ) : (
               <>
                 <button style={styles.btn} disabled={paying} onClick={confirm}>
-                  {paying ? "Processing…" : "Pay now"}
+                  {paying ? t("pp.processing") : t("pp.payNow")}
                 </button>
-                <p style={styles.note}>This is a demo gateway — no real card is charged.</p>
+                <p style={styles.note}>{t("pp.note")}</p>
               </>
             )}
           </>

@@ -13,7 +13,7 @@ use App\Services\InstrumentPrintService;
 use App\Services\RemittanceService;
 use App\Services\SalaryTransferService;
 use App\Support\DrfPagination;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

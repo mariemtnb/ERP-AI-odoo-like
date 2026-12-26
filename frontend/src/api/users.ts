@@ -1,9 +1,8 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated, User } from "@/types";
 
 export async function listUsers(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<User>>("/users/", { params: { page_size: 100, ...params } });
-  return data.results;
+  return (await getAll<Paginated<User>>("/users/", params)).results;
 }
 
 export interface UserInput {

@@ -1,3 +1,5 @@
+import { PRINT_LANGS } from "@/lib/printLang";
+import { amount } from "@/lib/tnLabels";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { LANGS, useI18n } from "@/lib/i18n";
@@ -124,9 +126,9 @@ export default function PortalSalePage() {
                     <tr key={i}>
                       <td style={styles.td}>{l.product_name}</td>
                       <td style={end}>{Number(l.quantity)}</td>
-                      <td style={end}>{Number(l.unit_price).toFixed(3)}</td>
+                      <td style={end}>{amount(l.unit_price)}</td>
                       <td style={end}>{Number(l.discount_pct ?? 0) > 0 ? `${Number(l.discount_pct)}%` : "—"}</td>
-                      <td style={end}>{Number(l.subtotal).toFixed(3)}</td>
+                      <td style={end}>{amount(l.subtotal)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -135,7 +137,7 @@ export default function PortalSalePage() {
 
             <div style={styles.totalRow}>
               <span style={styles.label}>{t("ps.total")}</span>
-              <span style={styles.total}>{Number(sale.total_amount).toFixed(3)} TND</span>
+              <span style={styles.total}>{amount(sale.total_amount)} TND</span>
             </div>
 
             {q.response && (
@@ -154,7 +156,11 @@ export default function PortalSalePage() {
             {sale.paid_online ? <div style={styles.good}>✓ {t("ps.paid")}</div> : sale.can_pay && (
               <button style={styles.primary} disabled={busy} onClick={() => send("pay")}>{t("ps.pay")}</button>
             )}
-            {isQuote && <p style={{ textAlign: "center", marginTop: 18 }}><a href={`${url}/pdf`} style={styles.link}>{t(q.state === "accepted" ? "ps.signedPdf" : "ps.pdf")}</a></p>}
+            {isQuote && (q.state === "accepted"
+              ? <p style={{ textAlign: "center", marginTop: 18 }}><a href={`${url}/pdf`} style={styles.link}>{t("ps.signedPdf")}</a></p>
+              : <p style={{ textAlign: "center", marginTop: 18 }}>
+                  {t("ps.pdf")} : {PRINT_LANGS.map((l) => <a key={l} href={`${url}/pdf?print_lang=${l}`} style={{ ...styles.link, margin: "0 8px" }}>{t(`pl.${l}`)}</a>)}
+                </p>)}
           </>
         )}
       </div>

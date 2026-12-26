@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,7 +19,6 @@ import { useI18n } from "@/lib/i18n";
 
 const STATE_TONE: Record<string, string> = { pending: "amber", in_draft: "sky", filed: "green", cancelled: "neutral" };
 const errText = (e: any, fb: string) => e?.response?.data?.detail ?? e?.response?.data?.message ?? fb;
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function TejPage() {
   const { t } = useI18n();

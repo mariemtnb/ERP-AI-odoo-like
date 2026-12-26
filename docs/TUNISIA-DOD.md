@@ -275,7 +275,8 @@ Since 1 July 2026 cafés, restaurants and similar need a register approved throu
 - [x] Accounting: early repayment of loans, in full or in part (shorter loan or smaller instalments), and leasing buy-out, with the bank's interest, penalty and TVA. TVA on leasing rents and bank commissions now reaches the TVA report and the monthly declaration.
 - [ ] Accounting: multi-company consolidation.
 - [x] Sales: online signing of quotes. The customer opens their link (FR/EN/AR), accepts and signs, or refuses with a reason; validity date; signed PDF frozen with its fingerprint, name, time and IP; alerts; optional automatic confirmation. It is a simple electronic signature, without a certificate.
-- [ ] Apps not present: recruitment, appraisals, fleet, planning, quality, maintenance, field service, rental, website and e-commerce, e-signature, surveys, events.
+- [x] Maintenance app: equipment (linked to the fixed assets, with user, place and warranty), breakdowns reported by any employee, assignment to a person or an outside repairer, planned services that open themselves and come back, alerts for late jobs and ending warranties, and the cost of each repair from supplier bills, parts taken from stock or noted amounts.
+- [ ] Apps not present: recruitment, appraisals, fleet, planning, quality, field service, rental, website and e-commerce, e-signature, surveys, events.
 
 ## 22. Scan any paper ✅
 

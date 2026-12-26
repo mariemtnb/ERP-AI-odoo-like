@@ -6,6 +6,8 @@ import {
   getUnreadCount, listNotifications, markAllNotificationsRead,
   markNotificationRead, scanNotifications, type AppNotification,
 } from "@/api/notifications";
+import { dateTimeLabel } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n";
 import { IconButton } from "@/components/ui/icon-button";
 import { useSession } from "@/lib/session";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -16,6 +18,7 @@ import { useAuth } from "@/features/auth/AuthContext";
  * source of truth and scopes everything to the signed-in user.
  */
 export function NotificationBell() {
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { feature } = useSession();
@@ -74,8 +77,8 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <IconButton
         size="md"
-        aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`}
-        title="Notifications"
+        aria-label={unread ? t("bell.unread").replace("{n}", String(unread)) : t("bell.title")}
+        title={t("bell.title")}
         onClick={() => setOpen((v) => !v)}
         style={{ position: "relative" }}
       >
@@ -104,16 +107,16 @@ export function NotificationBell() {
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <span style={{ font: "600 13px/1 var(--font-sans)", color: "var(--text-strong)" }}>
-              Notifications
+              {t("bell.title")}
             </span>
             <div className="flex items-center gap-1">
               {canScan && (
-                <IconButton size="sm" aria-label="Check now" title="Check now" onClick={() => scan.mutate()}>
+                <IconButton size="sm" aria-label={t("bell.check")} title={t("bell.check")} onClick={() => scan.mutate()}>
                   <RefreshCw size={14} className={scan.isPending ? "animate-spin" : ""} />
                 </IconButton>
               )}
               {unread > 0 && (
-                <IconButton size="sm" aria-label="Mark all read" title="Mark all read" onClick={() => readAll.mutate()}>
+                <IconButton size="sm" aria-label={t("bell.readAll")} title={t("bell.readAll")} onClick={() => readAll.mutate()}>
                   <CheckCheck size={14} />
                 </IconButton>
               )}
@@ -123,7 +126,7 @@ export function NotificationBell() {
           <div className="max-h-[26rem] overflow-y-auto">
             {rows.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-text-3">
-                You're all caught up.
+                {t("bell.empty")}
               </p>
             ) : (
               rows.map((n) => (
@@ -164,7 +167,7 @@ export function NotificationBell() {
                       className="mt-1 block"
                       style={{ font: "400 11px/1 var(--font-sans)", color: "var(--text-faint)" }}
                     >
-                      {new Date(n.created_at).toLocaleString()}
+                      {dateTimeLabel(n.created_at, lang)}
                     </span>
                   </span>
                 </button>

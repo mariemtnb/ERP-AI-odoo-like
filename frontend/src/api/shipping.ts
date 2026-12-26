@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import { downloadBlob } from "./reports";
 import type { Paginated } from "@/types";
 
@@ -54,8 +54,7 @@ export function printShipment(s: Shipment, doc: "note" | "picking") {
 }
 
 export async function listShipments(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<Shipment>>("/shipments/", { params: { page_size: 100, ...params } });
-  return data.results;
+  return (await getAll<Paginated<Shipment>>("/shipments/", params)).results;
 }
 export async function createShipment(input: { sale?: number | null; customer?: number | null; carrier: string; address?: string; lines?: LineQty[] }) {
   const { data } = await api.post<Shipment>("/shipments/", input);

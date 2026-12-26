@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Landmark, Plus, Settings2, Upload } from "lucide-react";
@@ -29,7 +30,7 @@ const emptyAccount = {
   currency: "TND",
   gl_account_id: "",
   opening_balance: "0",
-  opening_date: new Date().toISOString().slice(0, 10),
+  opening_date: today(),
   is_default: false,
 };
 

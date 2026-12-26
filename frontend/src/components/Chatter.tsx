@@ -4,12 +4,15 @@ import { CalendarClock, Check, MessageSquare, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import * as chatter from "@/api/chatter";
+import { dateTimeLabel } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Comments and follow-up activities for any record. Drop it into a detail view
  * with the record's type and id — <Chatter type="sales" id={sale.id} />.
  */
 export function Chatter({ type, id }: { type: string; id: number }) {
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const key = ["chatter", type, id];
   const q = useQuery({ queryKey: key, queryFn: () => chatter.getChatter(type, id) });
@@ -32,7 +35,7 @@ export function Chatter({ type, id }: { type: string; id: number }) {
   return (
     <div className="mt-4 border-t border-border pt-4">
       <div className="mb-3 flex items-center gap-2 text-sm font-medium text-text-2">
-        <MessageSquare className="h-4 w-4" /> Activity & notes
+        <MessageSquare className="h-4 w-4" /> {t("chat.title")}
       </div>
 
       {/* activities */}
@@ -41,7 +44,7 @@ export function Chatter({ type, id }: { type: string; id: number }) {
           <div key={a.id} className="flex items-center gap-2 text-sm">
             <button
               onClick={() => toggle.mutate(a)}
-              title={a.done ? "Re-open" : "Mark done"}
+              title={a.done ? t("chat.reopen") : t("chat.markDone")}
               className="grid h-4 w-4 place-items-center rounded border"
               style={{ borderColor: a.done ? "var(--emerald-400)" : "var(--border)", background: a.done ? "var(--emerald-400)" : "transparent" }}
             >
@@ -61,21 +64,21 @@ export function Chatter({ type, id }: { type: string; id: number }) {
       {/* schedule an activity */}
       {showAct ? (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); schedule.mutate(); }} className="mb-3 flex flex-wrap items-end gap-2">
-          <Input value={actTitle} onChange={(e) => setActTitle(e.target.value)} placeholder="Follow up on…" className="flex-1" required />
+          <Input value={actTitle} onChange={(e) => setActTitle(e.target.value)} placeholder={t("chat.taskPh")} className="flex-1" required />
           <Input type="date" value={actDue} onChange={(e) => setActDue(e.target.value)} className="w-40" />
-          <Button size="sm" type="submit" disabled={!actTitle || schedule.isPending}>Add</Button>
-          <Button size="sm" type="button" variant="ghost" onClick={() => setShowAct(false)}>Cancel</Button>
+          <Button size="sm" type="submit" disabled={!actTitle || schedule.isPending}>{t("common.add")}</Button>
+          <Button size="sm" type="button" variant="ghost" onClick={() => setShowAct(false)}>{t("common.cancel")}</Button>
         </form>
       ) : (
         <button className="mb-3 inline-flex items-center gap-1 text-xs text-accent" onClick={() => setShowAct(true)}>
-          <CalendarClock className="h-3.5 w-3.5" /> Schedule an activity
+          <CalendarClock className="h-3.5 w-3.5" /> {t("chat.schedule")}
         </button>
       )}
 
       {/* comment box */}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (body.trim()) post.mutate(); }} className="mb-3 flex items-center gap-2">
-        <Input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a note…" className="flex-1" />
-        <Button size="sm" type="submit" disabled={!body.trim() || post.isPending}><Send className="h-3.5 w-3.5" /></Button>
+        <Input value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("chat.notePh")} className="flex-1" />
+        <Button size="sm" type="submit" aria-label={t("chat.send")} disabled={!body.trim() || post.isPending}><Send className="h-3.5 w-3.5" /></Button>
       </form>
 
       {/* messages timeline */}
@@ -84,12 +87,12 @@ export function Chatter({ type, id }: { type: string; id: number }) {
           <div key={m.id} className="rounded-md bg-surface-2 p-2.5 text-sm">
             <div className="mb-0.5 flex items-center justify-between text-xs text-text-3">
               <span className="font-medium text-text-2">{m.author}</span>
-              <span>{new Date(m.created_at).toLocaleString()}</span>
+              <span>{dateTimeLabel(m.created_at, lang)}</span>
             </div>
             <div className="whitespace-pre-wrap text-text-body">{m.body}</div>
           </div>
         ))}
-        {data && data.messages.length === 0 && <p className="text-xs text-text-3">No notes yet.</p>}
+        {data && data.messages.length === 0 && <p className="text-xs text-text-3">{t("chat.empty")}</p>}
       </div>
     </div>
   );

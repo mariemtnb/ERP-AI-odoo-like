@@ -9,7 +9,7 @@ use App\Models\FiscalYear;
 use App\Services\FinancialStatementService as FS;
 use App\Services\LetteringService;
 use App\Services\YearEndService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

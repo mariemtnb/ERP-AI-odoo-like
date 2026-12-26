@@ -8,7 +8,7 @@ use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Models\ReconciliationMatch;
 use App\Services\ReconciliationService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

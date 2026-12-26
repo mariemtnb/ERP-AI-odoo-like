@@ -50,6 +50,7 @@ class NotificationScanner
             'instruments_bounced' => self::instrumentsBounced(),
             'installments_overdue' => self::installmentsOverdue(),
             'low_stock' => self::lowStock(),
+            'maintenance' => \App\Models\FeatureFlag::enabled('maintenance') ? MaintenanceService::openDueServices() + MaintenanceService::alerts() : 0,
             'purchases_pending' => self::purchasesPendingApproval(),
         ];
     }
@@ -347,13 +348,13 @@ class NotificationScanner
             ->get();
 
         foreach ($rows as $i) {
-            $word = $i->kind === PaymentInstrument::KIND_CHEQUE ? 'Cheque' : 'Traite';
+            $word = $i->kind === PaymentInstrument::KIND_CHEQUE ? 'Chèque' : 'Traite';
             $created += NotificationService::notifyRoles(self::MANAGERS, [
                 'type' => 'instrument.due',
                 'category' => 'treasury',
                 'severity' => Notification::WARNING,
-                'title' => "{$word} due on {$i->due_date->format('Y-m-d')}",
-                'body' => "{$i->number} — {$i->counterpartyLabel()} — {$i->amount}. Due soon.",
+                'title' => "{$word} : échéance le {$i->due_date->format('d/m/Y')}",
+                'body' => "{$i->number} — {$i->counterpartyLabel()} — {$i->amount} TND.",
                 'link' => '/instruments',
                 'subject_type' => 'instrument',
                 'subject_id' => $i->id,
@@ -369,13 +370,12 @@ class NotificationScanner
     {
         $created = 0;
         foreach (PaymentInstrument::where('status', PaymentInstrument::STATUS_BOUNCED)->get() as $i) {
-            $word = $i->kind === PaymentInstrument::KIND_CHEQUE ? 'Cheque' : 'Traite';
             $created += NotificationService::notifyRoles(self::MANAGERS, [
                 'type' => 'instrument.bounced',
                 'category' => 'treasury',
                 'severity' => Notification::CRITICAL,
-                'title' => "{$word} bounced",
-                'body' => "{$i->number} — {$i->counterpartyLabel()} — {$i->amount} was returned unpaid.",
+                'title' => $i->kind === PaymentInstrument::KIND_CHEQUE ? 'Chèque impayé' : 'Traite impayée',
+                'body' => "{$i->number} — {$i->counterpartyLabel()} — {$i->amount} TND, revenu impayé.",
                 'link' => '/instruments',
                 'subject_type' => 'instrument',
                 'subject_id' => $i->id,
@@ -399,14 +399,14 @@ class NotificationScanner
             if (! $i->isOverdue()) {
                 continue;   // respects the company's grace period
             }
-            $who = $i->plan?->customer?->name ?? 'a customer';
+            $who = $i->plan?->customer?->name ?? 'un client';
             $created += NotificationService::notifyRoles(self::MANAGERS, [
                 'type' => 'installment.overdue',
                 'category' => 'treasury',
                 'severity' => Notification::WARNING,
-                'title' => 'Instalment overdue',
+                'title' => 'Échéance en retard',
                 'body' => "{$i->plan?->number} #{$i->sequence} — {$who} — "
-                    . number_format($i->remainingAmount(), 3, '.', '') . ' still due.',
+                    . number_format($i->remainingAmount(), 3, '.', '') . ' TND restent dus.',
                 'link' => '/installments',
                 'subject_type' => 'installment',
                 'subject_id' => $i->id,
@@ -430,9 +430,9 @@ class NotificationScanner
                 'type' => 'stock.low',
                 'category' => 'inventory',
                 'severity' => Notification::WARNING,
-                'title' => "Low stock: {$p->name}",
-                'body' => "{$p->sku} — " . (float) $p->quantity_in_stock . ' left '
-                    . '(minimum ' . (float) $p->min_stock_level . '). Consider restocking.',
+                'title' => "Stock faible : {$p->name}",
+                'body' => "{$p->sku} — " . (float) $p->quantity_in_stock . ' restant(s) '
+                    . '(minimum ' . (float) $p->min_stock_level . '). Pensez à recommander.',
                 'link' => '/products',
                 'subject_type' => 'product',
                 'subject_id' => $p->id,
@@ -456,7 +456,7 @@ class NotificationScanner
                 'type' => 'purchase.pending_approval',
                 'category' => 'purchasing',
                 'severity' => Notification::INFO,
-                'title' => 'Purchase order needs approval',
+                'title' => 'Bon de commande à approuver',
                 'body' => "{$po->number} — {$po->supplier?->name} — {$po->total_amount}.",
                 'link' => '/purchases',
                 'subject_type' => 'purchase',

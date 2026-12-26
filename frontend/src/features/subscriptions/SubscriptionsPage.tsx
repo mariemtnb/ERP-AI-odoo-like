@@ -1,12 +1,14 @@
+import { amount } from "@/lib/tnLabels";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 import * as sub from "@/api/subscriptions";
 
-const money = (n: string | number) => Number(n).toFixed(3);
+const money = amount;
 const STATUS_COLOR: Record<string, string> = { active: "var(--emerald-400)", paused: "var(--amber-400,#d99a2b)", cancelled: "var(--rose-400)" };
 
 export default function SubscriptionsPage() {
@@ -36,12 +38,11 @@ export default function SubscriptionsPage() {
 
       {creating && <NewSubscription onDone={() => { setCreating(false); refresh(); }} onCancel={() => setCreating(false)} />}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("subs.col.subscription")}</Th><Th>{t("field.customer")}</Th><Th right>{t("subs.amount")}</Th><Th>{t("subs.interval")}</Th><Th>{t("subs.nextInvoice")}</Th><Th right>{t("subs.billed")}</Th><Th>{t("common.status")}</Th><Th></Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {(listQ.data ?? []).map((s) => (
               <tr key={s.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <Td>{s.description} <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: 12 }}>{s.number}</span></Td>
@@ -61,9 +62,8 @@ export default function SubscriptionsPage() {
               </tr>
             ))}
             {listQ.data?.length === 0 && <tr><Td colSpan={8} muted>{t("subs.none")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

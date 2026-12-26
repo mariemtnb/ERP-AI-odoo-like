@@ -64,4 +64,19 @@ class DashboardRevenueTest extends TestCase
         $owner = ProfitabilityService::summary($today, $today);
         $this->assertEqualsWithDelta($owner['revenue'], $stats['revenue'], 0.0005);
     }
+
+    public function test_chart_goes_by_day_then_by_month(): void
+    {
+        $this->travelTo('2026-04-10 10:00:00');
+        $manager = User::create(['email' => 'm@t.t', 'password' => 'x', 'role' => 'manager']);
+        $get = fn (string $from, string $to) => $this->actingAs($manager, 'api')->getJson("/api/v1/dashboard/stats?from={$from}&to={$to}")->assertOk()->json();
+
+        $month = $get('2026-03-01', '2026-03-31');
+        $this->assertSame('day', $month['series_by']);
+        $this->assertCount(31, $month['series']);
+
+        $year = $get('2026-01-01', '2026-12-31');
+        $this->assertSame('month', $year['series_by']);
+        $this->assertCount(4, $year['series']);   // the months to come are left out
+    }
 }

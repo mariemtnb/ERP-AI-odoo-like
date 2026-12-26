@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileDown, Mail, MessageSquare, Printer, Send } from "lucide-react";
@@ -212,7 +213,7 @@ function ChequesTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["bounced"], queryFn: getBounced });
   const [err, setErr] = useState("");
-  const step = (id: number, s: string) => followup(id, s, new Date().toISOString().slice(0, 10))
+  const step = (id: number, s: string) => followup(id, s, today())
     .then(() => { setErr(""); qc.invalidateQueries({ queryKey: ["bounced"] }); }).catch((e) => setErr(errText(e, t("common.requestFailed"))));
   if (q.isLoading || !q.data) return <TableSkeleton rows={4} />;
   return (

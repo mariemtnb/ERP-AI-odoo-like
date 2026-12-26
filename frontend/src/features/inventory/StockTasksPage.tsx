@@ -12,6 +12,8 @@ import { PageHead } from "@/components/ui/page-head";
 import { Segmented } from "@/components/ui/segmented";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useCardFilter } from "@/components/ui/filter-bar";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import type { Product } from "@/types";
 import * as st from "@/api/stockTasks";
@@ -23,7 +25,7 @@ const items = (task: st.StockTask) => task.lines.map((l) => `${l.product_name} �
 
 /** What the warehouse has to do: check, store, pick, pack, and decide about rejects. */
 export default function StockTasksPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const manager = useAuth().user!.role !== "employee";
   const [tab, setTab] = useState<Tab>("all");
@@ -38,6 +40,10 @@ export default function StockTasksPage() {
   };
   const label = (k: Tab, n?: number) => ({ value: k, label: t(`wt.tab.${k}`) + (n ? ` (${n})` : "") });
   const tasks = tasksQ.data?.results ?? [];
+  const list = useCardFilter(tasks, (k) => [k.number, k.source, k.warehouse_name, ...k.lines.map((l) => `${l.product_name} ${l.product_sku}`)], [
+    { key: "warehouse", label: t("inv.warehouse"), get: (k) => k.warehouse_name },
+    { key: "source", label: t("flt.source"), get: (k) => k.source },
+  ]);
 
   return (
     <div className="space-y-4">
@@ -53,7 +59,8 @@ export default function StockTasksPage() {
         : tasks.length === 0 ? <EmptyState icon={PackageCheck} title={t(tab === "done" ? "wt.noneDone" : "wt.none")} hint={t("wt.noneHint")} />
         : (
           <div className="space-y-3">
-            {tasks.map((task) => (
+            {list.bar}
+            {list.rows.map((task) => (
               <Card key={task.id}>
                 <CardContent className="flex flex-wrap items-center gap-3 p-4 text-sm">
                   <Badge tone={TONE[task.kind]}>{t(`wt.kind.${task.kind}`)}</Badge>
@@ -67,7 +74,7 @@ export default function StockTasksPage() {
                   </div>
                   {task.status === "open"
                     ? <Button size="sm" onClick={() => setActive(task)}>{t(`wt.do.${task.kind}`)}</Button>
-                    : <span className="text-xs text-text-3">{task.done_by_email}{task.done_at && <> · {new Date(task.done_at).toLocaleString()}</>}</span>}
+                    : <span className="text-xs text-text-3">{task.done_by_email}{task.done_at && <> · {dateTimeLabel(task.done_at, lang)}</>}</span>}
                 </CardContent>
               </Card>
             ))}

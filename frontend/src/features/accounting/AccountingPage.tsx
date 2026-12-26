@@ -1,3 +1,4 @@
+import { amount } from "@/lib/tnLabels";
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Download, Plus } from "lucide-react";
@@ -22,7 +23,10 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
+import { useCardFilter } from "@/components/ui/filter-bar";
+import { PeriodPicker } from "@/components/ui/period-picker";
 import { useI18n } from "@/lib/i18n";
+import { thisMonth } from "@/lib/period";
 
 type Tab = "journal" | "trial-balance" | "income-statement";
 
@@ -34,21 +38,15 @@ const TYPE_TONE: Record<string, string> = {
   expense: "rose",
 };
 
-function firstOfMonth() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-}
-const today = () => new Date().toISOString().slice(0, 10);
-const money = (n: number | string) =>
-  Number(n).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const money = amount;
 
 export default function AccountingPage() {
   const { user } = useAuth();
   const { t } = useI18n();
   const canPost = user!.role !== "employee";
   const [tab, setTab] = useState<Tab>("journal");
-  const [from, setFrom] = useState(firstOfMonth());
-  const [to, setTo] = useState(today());
+  const [period, setPeriod] = useState(thisMonth);
+  const { from, to } = period;
   const [dialogOpen, setDialogOpen] = useState(false);
   const params = useMemo(() => ({ from, to }), [from, to]);
 
@@ -83,14 +81,7 @@ export default function AccountingPage() {
             { value: "income-statement", label: t("acc.tab.income") },
           ]}
         />
-        <div className="space-y-1.5">
-          <Label htmlFor="a-from">{t("common.from")}</Label>
-          <Input id="a-from" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="a-to">{t("common.to")}</Label>
-          <Input id="a-to" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
+        <PeriodPicker value={period} onChange={setPeriod} />
       </div>
 
       {tab === "journal" && <Journal params={params} />}
@@ -107,8 +98,10 @@ function Journal({ params }: { params: { from: string; to: string } }) {
   const { t } = useI18n();
   const { data, isLoading } = useQuery({
     queryKey: ["journal", params.from, params.to],
-    queryFn: () => listJournalEntries({ ...params, page_size: 50 }),
+    queryFn: () => listJournalEntries(params),
   });
+  const kind = (v: string) => (v === "manual" ? t("acc.manual") : t(`acc.ref.${v}`).startsWith("acc.ref.") ? t("acc.ref.other") : t(`acc.ref.${v}`));
+  const list = useCardFilter(data?.results, (e) => [e.number, e.memo, e.total, ...e.lines.map((l) => `${l.account_code} ${l.account_name}`)], [{ key: "kind", label: t("acc.origin"), get: (e) => e.reference_type, name: kind }]);
 
   if (isLoading) return <TableSkeleton rows={6} />;
   if (!data || data.results.length === 0) {
@@ -123,7 +116,8 @@ function Journal({ params }: { params: { from: string; to: string } }) {
 
   return (
     <div className="space-y-3">
-      {data.results.map((entry) => (
+      {list.bar}
+      {list.rows.map((entry) => (
         <div key={entry.id} className="erp-card overflow-hidden">
           <div
             className="flex flex-wrap items-center justify-between gap-3"
@@ -137,7 +131,7 @@ function Journal({ params }: { params: { from: string; to: string } }) {
                 {entry.memo || "—"}
               </span>
               <Badge tone={entry.reference_type === "manual" ? "neutral" : "sky"}>
-                {entry.reference_type === "manual" ? t("acc.manual") : entry.reference_type}
+                {kind(entry.reference_type)}
               </Badge>
             </div>
             <div className="flex items-center gap-4">
@@ -362,7 +356,7 @@ function ManualEntryDialog({ open, onClose }: { open: boolean; onClose: () => vo
           {lines.map((l, i) => (
             <div key={i} className="flex items-center gap-2">
               <Select
-                aria-label="je-account"
+                aria-label={t("acc.accountPlaceholder")}
                 className="flex-1"
                 value={l.account}
                 onChange={(e) => setLine(i, "account", e.target.value)}
@@ -373,7 +367,7 @@ function ManualEntryDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 ))}
               </Select>
               <Input
-                aria-label="je-debit"
+                aria-label={t("acc.debit")}
                 className="w-28"
                 type="number"
                 step="0.001"
@@ -383,7 +377,7 @@ function ManualEntryDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 onChange={(e) => setLine(i, "debit", e.target.value)}
               />
               <Input
-                aria-label="je-credit"
+                aria-label={t("acc.credit")}
                 className="w-28"
                 type="number"
                 step="0.001"

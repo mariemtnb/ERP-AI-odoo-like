@@ -1,3 +1,4 @@
+import { amount } from "@/lib/tnLabels";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
@@ -12,9 +13,10 @@ import {
   listAssets,
   type FixedAsset,
 } from "@/api/assets";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 
-const money = (n: string | number) => Number(n).toFixed(3);
+const money = amount;
 
 export default function AssetsPage() {
   const { t } = useI18n();
@@ -36,12 +38,11 @@ export default function AssetsPage() {
       {adding && <AddAsset onDone={() => { setAdding(false); refresh(); }} onCancel={() => setAdding(false)} />}
       {scheduleFor && <SchedulePanel asset={scheduleFor} onClose={() => setScheduleFor(null)} />}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("ast.asset")}</Th><Th right>{t("ast.cost")}</Th><Th right>{t("ast.accumDep")}</Th><Th right>{t("ast.bookValue")}</Th><Th>{t("common.status")}</Th><Th></Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {(assetsQ.data ?? []).map((a) => (
               <tr key={a.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <Td>{a.name} <span style={{ color: "var(--text-muted)" }}>{a.category && `· ${a.category}`} · {a.useful_life_months}{t("ast.mo")}</span></Td>
@@ -67,9 +68,8 @@ export default function AssetsPage() {
               </tr>
             ))}
             {assetsQ.data?.length === 0 && <tr><Td colSpan={6} muted>{t("ast.none")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

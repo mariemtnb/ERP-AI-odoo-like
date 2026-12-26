@@ -29,10 +29,10 @@ class PayrollTaxTest extends TestCase
     public function test_cnss_is_the_configured_share_of_gross(): void
     {
         $t = TunisianPayrollTax::compute(2000, headOfFamily: false, children: 0);
-        // 2000 × 9.18 %
-        $this->assertEqualsWithDelta(183.6, $t['cnss_employee'], 0.001);
-        // 2000 × 16.57 %
-        $this->assertEqualsWithDelta(331.4, $t['cnss_employer'], 0.001);
+        // 2000 × (9.18 % + 0.5 % job-loss fund, finance law 2025 art. 17)
+        $this->assertEqualsWithDelta(193.6, $t['cnss_employee'], 0.001);
+        // 2000 × (16.57 % + 0.5 %)
+        $this->assertEqualsWithDelta(341.4, $t['cnss_employer'], 0.001);
     }
 
     public function test_full_breakdown_for_a_mid_salary(): void
@@ -41,13 +41,13 @@ class PayrollTaxTest extends TestCase
         // seeded defaults (10 % abatement capped at 2000/yr, 2025 IRPP scale).
         $t = TunisianPayrollTax::compute(2000, false, 0);
 
-        $this->assertEqualsWithDelta(183.6, $t['cnss_employee'], 0.001);
-        $this->assertEqualsWithDelta(1649.733, $t['taxable_base'], 0.01); // monthly
-        $this->assertEqualsWithDelta(266.6, $t['irpp'], 0.05);            // monthly
-        $this->assertEqualsWithDelta(8.249, $t['css'], 0.01);
+        $this->assertEqualsWithDelta(193.6, $t['cnss_employee'], 0.001);
+        $this->assertEqualsWithDelta(1639.733, $t['taxable_base'], 0.01); // monthly
+        $this->assertEqualsWithDelta(264.1, $t['irpp'], 0.05);            // monthly
+        $this->assertEqualsWithDelta(8.199, $t['css'], 0.01);
 
         $net = 2000 - $t['cnss_employee'] - $t['irpp'] - $t['css'];
-        $this->assertEqualsWithDelta(1541.55, $net, 0.1);
+        $this->assertEqualsWithDelta(1534.10, $net, 0.1);
     }
 
     public function test_a_very_low_salary_pays_no_income_tax(): void
@@ -80,7 +80,7 @@ class PayrollTaxTest extends TestCase
         $run = PayrollService::createRun('2026-01-01', $user);
         $slip = $run->payslips->first();
 
-        $this->assertEqualsWithDelta(183.6, (float) $slip->cnss_employee, 0.001);
+        $this->assertEqualsWithDelta(193.6, (float) $slip->cnss_employee, 0.001);
         $this->assertGreaterThan(0, (float) $slip->irpp);
         // net = gross − cnss − irpp − css
         $expectedNet = 2000 - (float) $slip->cnss_employee - (float) $slip->irpp - (float) $slip->css;

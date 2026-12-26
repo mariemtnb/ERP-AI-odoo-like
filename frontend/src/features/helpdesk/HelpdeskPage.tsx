@@ -4,6 +4,8 @@ import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useCardFilter } from "@/components/ui/filter-bar";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import * as hd from "@/api/helpdesk";
 
@@ -21,6 +23,10 @@ export default function HelpdeskPage() {
   const [status, setStatus] = useState("");
   const ticketsQ = useQuery({ queryKey: ["tickets", status], queryFn: () => hd.listTickets(status ? { status } : {}) });
   const [selected, setSelected] = useState<number | null>(null);
+  const list = useCardFilter(ticketsQ.data, (k) => [k.subject, k.number, k.customer_name], [
+    { key: "priority", label: tr("hd.priorityLabel"), get: (k) => k.priority, name: (v) => tr(`hd.priority.${v}`) },
+    { key: "customer", label: tr("field.customer"), get: (k) => k.customer_name },
+  ]);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -33,7 +39,7 @@ export default function HelpdeskPage() {
 
       <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
         {["", "open", "in_progress", "resolved", "closed"].map((s) => (
-          <button key={s || "all"} onClick={() => setStatus(s)} style={{
+          <button key={s || "all"} data-help="flt.choose" onClick={() => setStatus(s)} style={{
             padding: "5px 12px", borderRadius: 8, cursor: "pointer", fontSize: 13,
             border: "1px solid " + (status === s ? "var(--emerald-500)" : "var(--border)"),
             background: status === s ? "color-mix(in oklab, var(--emerald-500) 12%, transparent)" : "var(--surface)",
@@ -42,10 +48,11 @@ export default function HelpdeskPage() {
         ))}
       </div>
 
+      {list.bar}
       <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: 18, alignItems: "start" }}>
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-          {(ticketsQ.data ?? []).map((tk) => (
-            <button key={tk.id} onClick={() => setSelected(tk.id)} style={{
+          {list.rows.map((tk) => (
+            <button key={tk.id} data-help="lst.open" onClick={() => setSelected(tk.id)} style={{
               display: "block", width: "100%", textAlign: "left", padding: "12px 14px", cursor: "pointer",
               background: selected === tk.id ? "color-mix(in oklab, var(--emerald-500) 12%, transparent)" : "transparent",
               border: 0, borderBottom: "1px solid var(--border)", color: "var(--text-strong)",
@@ -68,7 +75,7 @@ export default function HelpdeskPage() {
 
 function TicketDetail({ ticketId }: { ticketId: number }) {
   const { user } = useAuth();
-  const { t: tr } = useI18n();
+  const { t: tr, lang } = useI18n();
   const isManager = user?.role === "admin" || user?.role === "manager";
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["ticket", ticketId], queryFn: () => hd.getTicket(ticketId) });
@@ -103,7 +110,7 @@ function TicketDetail({ ticketId }: { ticketId: number }) {
       <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, maxHeight: 380, overflowY: "auto" }}>
         {t.messages.map((m) => (
           <div key={m.id} style={{ background: "var(--surface-hover)", border: "1px solid var(--border)", borderRadius: 10, padding: "10px 14px" }}>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>{m.user_email} · {m.created_at ? new Date(m.created_at).toLocaleString() : ""}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 4 }}>{m.user_email} · {dateTimeLabel(m.created_at, lang)}</div>
             <div style={{ color: "var(--text-body)", whiteSpace: "pre-wrap" }}>{m.body}</div>
           </div>
         ))}

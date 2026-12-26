@@ -9,7 +9,7 @@ use App\Models\Notification;
 use App\Models\QuoteResponse;
 use App\Models\Sale;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;

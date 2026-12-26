@@ -98,7 +98,7 @@ class ShipmentController extends Controller
             return response()->json(['detail' => 'This shipment is not linked to any goods.'], 409);
         }
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView("reports.{$view}", [
+        return \App\Support\PrintPdf::loadView("reports.{$view}", [
             's' => $shipment, 'lines' => $lines, 'company' => \App\Models\CompanyProfile::current(),
             'warehouse' => $shipment->warehouse ?? \App\Models\Warehouse::defaultWarehouse(),
         ])->download("{$prefix}-{$shipment->number}.pdf");

@@ -15,7 +15,12 @@ export interface Category {
   name: string;
   description: string;
   product_count: number;
+  /** What to fill in for the products of this category. */
+  spec_fields: SpecField[];
+  default_margin: number | null;
 }
+
+export interface SpecField { name: string; type: "text" | "number" | "choice"; unit?: string | null; options?: string[] | null }
 
 export interface Product {
   id: number;
@@ -36,6 +41,15 @@ export interface Product {
   /** Subject to FODEC (company rate) and droit de consommation rate (%). */
   fodec?: boolean;
   consumption_duty_rate?: string | null;
+  specs: Record<string, string>;
+  /** Transport, packaging… per piece, for the price only. */
+  extra_cost: string;
+  /** Real average purchase cost, 0 before the first purchase. */
+  avg_cost: string;
+  /** Identifies the current picture, null when there is none. */
+  image: string | null;
+  /** Only on the stock list. */
+  warehouses?: { id: number; name: string; quantity: string }[];
 }
 
 export interface StockMovement {
@@ -101,6 +115,11 @@ export interface DocLine {
   remaining?: string;
   unit_price: string;
   subtotal?: string;
+  ht?: string;
+  discount_pct?: string;
+  /** Sales: what is left of the product now. */
+  in_stock?: string | null;
+  unit?: string | null;
 }
 
 export interface BusinessDoc {
@@ -116,10 +135,19 @@ export interface BusinessDoc {
   supplier_name?: string;
   order_date?: string;
   received_date?: string | null;
+  expected_date?: string | null;
+  late?: boolean;
   // sales
   customer?: number;
   customer_name?: string;
   sale_date?: string;
+  sold_at?: string;
+  agent?: number;
+  agent_name?: string;
+  ht_total?: string;
+  fodec_total?: string;
+  duty_total?: string;
+  stamp_duty?: string;
   staged_delivery?: boolean;
   delivery_status?: "pending" | "partial" | "complete" | null;
   quote_state?: "sent" | "accepted" | "refused" | "expired" | null;

@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { download } from "./declarations";
 
 export interface AdjustmentRow { label: string; amount: number; auto?: boolean }
 
@@ -65,3 +66,6 @@ export async function downloadReturnPdf(r: CorporateTaxReturn) {
   a.click();
   URL.revokeObjectURL(href);
 }
+/** The ministry's own forms, in Arabic, filled in. */
+export const downloadOfficialReturn = (r: CorporateTaxReturn) => download(`/corporate-tax/returns/${r.id}/official`, `declaration-is-${r.fiscal_year}-officielle.pdf`);
+export const downloadOfficialInstallment = (i: Installment) => download(`/corporate-tax/installments/${i.id}/official`, `acompte-provisionnel-${i.fiscal_year}-${i.number}.pdf`);

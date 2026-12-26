@@ -14,8 +14,12 @@ import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import * as pl from "@/api/pricelists";
 import { listCategories, listProducts } from "@/api/catalog";
 import type { Pricelist } from "@/api/pricelists";
+import { apiError } from "@/lib/apiError";
+import { useI18n } from "@/lib/i18n";
+import { formatTnd } from "@/lib/tnLabels";
 
 export default function PricelistsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const listsQ = useQuery({ queryKey: ["pricelists"], queryFn: () => pl.listPricelists() });
   const [newOpen, setNewOpen] = useState(false);
@@ -39,16 +43,16 @@ export default function PricelistsPage() {
 
   return (
     <div>
-      <PageHead title="Pricelists & Discounts" sub="Set customer- and quantity-based prices. A customer without a pricelist uses the default one.">
-        <Button onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" /> New pricelist</Button>
+      <PageHead title={t("nav.pricelists")} sub={t("prl.sub")}>
+        <Button onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" /> {t("prl.new")}</Button>
       </PageHead>
 
       {lists.length === 0 ? (
-        <EmptyState icon={Tag} title="No pricelists yet" hint="Create one, then add rules for products, categories or everything." />
+        <EmptyState icon={Tag} title={t("prl.empty")} hint={t("prl.emptyHint")} />
       ) : (
         <Table>
           <THead>
-            <tr><Th>Name</Th><Th>Rules</Th><Th>Default</Th><Th>Status</Th><Th /></tr>
+            <tr><Th>{t("field.name")}</Th><Th>{t("prl.rules")}</Th><Th>{t("prl.default")}</Th><Th>{t("common.status")}</Th><Th /></tr>
           </THead>
           <TBody>
             {lists.map((l) => (
@@ -59,12 +63,12 @@ export default function PricelistsPage() {
                 <Td>{l.rule_count}</Td>
                 <Td>
                   <button onClick={() => toggleDefault.mutate(l)}>
-                    <Badge tone={l.is_default ? "emerald" : "neutral"}>{l.is_default ? "Default" : "Set default"}</Badge>
+                    <Badge tone={l.is_default ? "emerald" : "neutral"}>{l.is_default ? t("prl.default") : t("prl.setDefault")}</Badge>
                   </button>
                 </Td>
-                <Td><Badge tone={l.is_active ? "green" : "red"}>{l.is_active ? "active" : "inactive"}</Badge></Td>
+                <Td><Badge tone={l.is_active ? "green" : "red"}>{l.is_active ? t("common.active") : t("common.inactive")}</Badge></Td>
                 <Td className="text-right">
-                  <Button size="sm" variant="ghost" onClick={() => remove.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="ghost" aria-label={t("common.delete")} onClick={() => window.confirm(t("prl.confirmDelete").replace("{name}", l.name)) && remove.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </Td>
               </tr>
             ))}
@@ -72,16 +76,16 @@ export default function PricelistsPage() {
         </Table>
       )}
 
-      <Dialog open={newOpen} onClose={() => setNewOpen(false)} title="New pricelist">
+      <Dialog open={newOpen} onClose={() => setNewOpen(false)} title={t("prl.new")}>
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }} className="space-y-4">
-          <div className="space-y-1.5"><Label htmlFor="pl-name">Name</Label>
-            <Input id="pl-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Wholesale" required /></div>
+          <div className="space-y-1.5"><Label htmlFor="pl-name">{t("field.name")}</Label>
+            <Input id="pl-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("prl.namePh")} required /></div>
           <label className="flex items-center gap-2 text-sm text-text-2">
             <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
-            Make this the default pricelist
+            {t("prl.makeDefault")}
           </label>
           <Button type="submit" className="w-full" disabled={!name || create.isPending}>
-            {create.isPending ? "Saving…" : "Create"}
+            {create.isPending ? t("common.saving") : t("common.create")}
           </Button>
         </form>
       </Dialog>
@@ -92,6 +96,7 @@ export default function PricelistsPage() {
 }
 
 function RulesDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const detailQ = useQuery({ queryKey: ["pricelist", id], queryFn: () => pl.getPricelist(id) });
   const productsQ = useQuery({ queryKey: ["products", "all"], queryFn: () => listProducts({ page_size: 200 }) });
@@ -113,7 +118,7 @@ function RulesDialog({ id, onClose }: { id: number; onClose: () => void }) {
       mode, value: Number(value),
     }),
     onSuccess: () => { invalidate(); setValue(""); setRefId(""); setError(""); },
-    onError: (e: any) => setError(e?.response?.data?.value?.[0] ?? e?.response?.data?.detail ?? "Could not add the rule."),
+    onError: (e) => setError(apiError(e, t("prl.addFailed"))),
   });
   const del = useMutation({ mutationFn: (rid: number) => pl.removePricelistRule(rid), onSuccess: invalidate });
 
@@ -122,21 +127,21 @@ function RulesDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const cats = catsQ.data ?? [];
 
   return (
-    <Dialog open onClose={onClose} title={list ? `${list.name} — rules` : "Rules"} className="max-w-2xl">
+    <Dialog open onClose={onClose} title={list ? `${list.name} — ${t("prl.rules")}` : t("prl.rules")} className="max-w-2xl">
       {!list ? <TableSkeleton rows={3} /> : (
         <div className="space-y-4">
           {(list.rules ?? []).length === 0 ? (
-            <p className="text-sm text-text-3">No rules yet — add one below.</p>
+            <p className="text-sm text-text-3">{t("prl.noRules")}</p>
           ) : (
             <Table>
-              <THead><tr><Th>Applies to</Th><Th>From qty</Th><Th>Price rule</Th><Th /></tr></THead>
+              <THead><tr><Th>{t("prl.appliesTo")}</Th><Th>{t("prl.fromQty")}</Th><Th>{t("prl.rule")}</Th><Th /></tr></THead>
               <TBody>
                 {list.rules!.map((r) => (
                   <tr key={r.id}>
-                    <Td>{r.product_name ? `Product: ${r.product_name}` : r.category_name ? `Category: ${r.category_name}` : "All products"}</Td>
+                    <Td>{r.product_name ? r.product_name : r.category_name ? `${t("products.category")} : ${r.category_name}` : t("prl.all")}</Td>
                     <Td>{Number(r.min_qty)}</Td>
-                    <Td>{r.mode === "discount" ? `${Number(r.value)}% off` : `Fixed ${Number(r.value).toFixed(3)}`}</Td>
-                    <Td className="text-right"><Button size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></Td>
+                    <Td>{r.mode === "discount" ? `−${Number(r.value)} %` : `${t("prl.fixed")} : ${formatTnd(r.value)}`}</Td>
+                    <Td className="text-right"><Button size="sm" variant="ghost" aria-label={t("common.delete")} onClick={() => del.mutate(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></Td>
                   </tr>
                 ))}
               </TBody>
@@ -145,39 +150,39 @@ function RulesDialog({ id, onClose }: { id: number; onClose: () => void }) {
 
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate(); }} className="space-y-3 rounded-md bg-surface-2 p-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Applies to</Label>
+              <div className="space-y-1.5"><Label>{t("prl.appliesTo")}</Label>
                 <Select value={target} onChange={(e) => { setTarget(e.target.value); setRefId(""); }}>
-                  <option value="all">All products</option>
-                  <option value="product">A product</option>
-                  <option value="category">A category</option>
+                  <option value="all">{t("prl.all")}</option>
+                  <option value="product">{t("prl.oneProduct")}</option>
+                  <option value="category">{t("prl.oneCategory")}</option>
                 </Select></div>
               {target === "product" && (
-                <div className="space-y-1.5"><Label>Product</Label>
+                <div className="space-y-1.5"><Label>{t("products.product")}</Label>
                   <Select value={refId} onChange={(e) => setRefId(e.target.value)} required>
-                    <option value="">Choose…</option>
+                    <option value="">{t("docs.select")}</option>
                     {products.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select></div>
               )}
               {target === "category" && (
-                <div className="space-y-1.5"><Label>Category</Label>
+                <div className="space-y-1.5"><Label>{t("products.category")}</Label>
                   <Select value={refId} onChange={(e) => setRefId(e.target.value)} required>
-                    <option value="">Choose…</option>
+                    <option value="">{t("docs.select")}</option>
                     {cats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select></div>
               )}
-              <div className="space-y-1.5"><Label>From quantity</Label>
+              <div className="space-y-1.5"><Label>{t("prl.fromQty")}</Label>
                 <Input type="number" min="0" step="0.001" value={minQty} onChange={(e) => setMinQty(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Rule</Label>
+              <div className="space-y-1.5"><Label>{t("prl.rule")}</Label>
                 <Select value={mode} onChange={(e) => setMode(e.target.value as "fixed" | "discount")}>
-                  <option value="fixed">Fixed price</option>
-                  <option value="discount">% discount off base</option>
+                  <option value="fixed">{t("prl.fixed")}</option>
+                  <option value="discount">{t("prl.discount")}</option>
                 </Select></div>
-              <div className="space-y-1.5"><Label>{mode === "discount" ? "Percent off" : "Price"}</Label>
+              <div className="space-y-1.5"><Label>{mode === "discount" ? t("prl.percentOff") : t("docs.price")}</Label>
                 <Input type="number" min="0" step="0.001" value={value} onChange={(e) => setValue(e.target.value)} required /></div>
             </div>
             {error && <p className="text-sm text-danger">{error}</p>}
             <Button size="sm" type="submit" disabled={add.isPending || !value || (target !== "all" && !refId)}>
-              <Plus className="h-3.5 w-3.5" /> Add rule
+              <Plus className="h-3.5 w-3.5" /> {t("prl.addRule")}
             </Button>
           </form>
         </div>

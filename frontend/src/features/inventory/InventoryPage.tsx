@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { createMovement, listMovements } from "@/api/inventory";
 import { listProducts } from "@/api/catalog";
 import { listWarehouses, transferStock } from "@/api/crm";
@@ -9,12 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableSkeleton } from "@/components/ui/skeleton";
+import { FilterBar, Pager, useServerFilter } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/AuthContext";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
+import { StockList } from "./StockList";
 import { RoutesCard } from "@/features/inventory/RoutesCard";
 
 const typeTone: Record<string, string> = { in: "green", out: "red", adjustment: "manager" };
@@ -65,20 +70,20 @@ function TransferCard({
             mutation.mutate();
           }}
         >
-          <Select value={form.product} onChange={set("product")} required aria-label="transfer-product">
+          <Select value={form.product} onChange={set("product")} required aria-label={t("products.product")}>
             <option value="">{t("docs.productPlaceholder")}</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>
             ))}
           </Select>
           <div className="grid grid-cols-2 gap-3">
-            <Select value={form.from} onChange={set("from")} required aria-label="transfer-from">
+            <Select value={form.from} onChange={set("from")} required aria-label={t("inv.from")}>
               <option value="">{t("inv.from")}</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
               ))}
             </Select>
-            <Select value={form.to} onChange={set("to")} required aria-label="transfer-to">
+            <Select value={form.to} onChange={set("to")} required aria-label={t("inv.to")}>
               <option value="">{t("inv.to")}</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
@@ -93,7 +98,7 @@ function TransferCard({
             value={form.quantity}
             onChange={set("quantity")}
             required
-            aria-label="transfer-quantity"
+            aria-label={t("inv.quantity")}
           />
           {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={mutation.isPending}>
@@ -109,15 +114,31 @@ export default function InventoryPage() {
   const { user } = useAuth();
   const { t } = useI18n();
   const canWrite = user!.role !== "employee";
-  const qc = useQueryClient();
+  const [url, setUrl] = useSearchParams();
+  const tab = url.get("tab") ?? "list";
+  const tabs = [
+    { value: "list", label: t("stk.tab.list") },
+    ...(canWrite ? [{ value: "move", label: t("stk.tab.move") }] : []),
+    { value: "history", label: t("inv.history") },
+  ];
+  return (
+    <div className="space-y-5">
+      <Segmented id="inv-tab" value={tab} options={tabs} onChange={(v) => setUrl(v === "list" ? {} : { tab: v })} />
+      {tab === "list" && <StockList onMove={canWrite ? (id) => setUrl({ tab: "move", product: String(id) }) : undefined} />}
+      {tab === "move" && canWrite && <MovementForms key={url.get("product") ?? ""} product={url.get("product") ?? ""} />}
+      {tab === "history" && <MovementHistory />}
+    </div>
+  );
+}
 
-  const { data: movements, isLoading } = useQuery({
-    queryKey: ["movements"],
-    queryFn: () => listMovements(),
-  });
+/** Add, remove or move stock by hand, and the products that run low. */
+function MovementForms({ product }: { product: string }) {
+  const { t } = useI18n();
+  const canWrite = true;
+  const qc = useQueryClient();
   const { data: lowStock } = useQuery({
     queryKey: ["products", "low"],
-    queryFn: () => listProducts({ low_stock: "true", is_active: "true" }),
+    queryFn: () => listProducts({ low_stock: "true", is_active: "true", page_size: 100 }),
   });
   const { data: products } = useQuery({
     queryKey: ["products", "all"],
@@ -128,7 +149,7 @@ export default function InventoryPage() {
     queryFn: listWarehouses,
   });
 
-  const [form, setForm] = useState({ product: "", movement_type: "in", quantity: "", reason: "", warehouse: "" });
+  const [form, setForm] = useState({ product, movement_type: "in", quantity: "", reason: "", warehouse: "" });
   const [error, setError] = useState("");
 
   const mutation = useMutation({
@@ -184,7 +205,7 @@ export default function InventoryPage() {
                     <option value="">{t("inv.selectProduct")}</option>
                     {products?.results.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.sku} — {p.name} (stock: {Number(p.quantity_in_stock)})
+                        {p.sku} — {p.name} ({t("stk.left").replace("{n}", String(Number(p.quantity_in_stock)))})
                       </option>
                     ))}
                   </Select>
@@ -284,55 +305,72 @@ export default function InventoryPage() {
       </div>
 
       {canWrite && <RoutesCard warehouses={warehouses} />}
+    </div>
+  );
+}
 
-      <div>
-        <h2 className="mb-3 text-lg font-semibold">{t("inv.history")}</h2>
+function MovementHistory() {
+  const { t, lang } = useI18n();
+  const sourceLabel = (type: string) => { const k = `inv.src.${type}`; const x = t(k); return x === k ? type || "—" : x; };
+  const filter = useServerFilter();
+  const { data: movements, isLoading } = useQuery({ queryKey: ["movements", filter.params], queryFn: () => listMovements(filter.params), placeholderData: (p) => p });
+  const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: listWarehouses });
+  return (
+    <div>
+      <p className="mb-4 text-sm text-text-3">{t("inv.intro")}</p>
+      <FilterBar {...filter.bar} count={movements?.count} defs={[
+        { key: "search", type: "search", label: t("flt.search") },
+        { key: "movement_type", type: "select", label: t("inv.type"), options: ["in", "out", "adjustment"].map((v) => ({ value: v, label: t(`inv.mt.${v}`) })) },
+        { key: "warehouse", type: "select", label: t("inv.warehouse"), options: warehouses.map((w) => ({ value: String(w.id), label: w.name })) },
+        { key: "from", type: "date", label: t("flt.from") },
+        { key: "to", type: "date", label: t("flt.to") },
+      ]} />
         {isLoading ? (
-          <TableSkeleton rows={6} />
-        ) : movements!.results.length === 0 ? (
-          <EmptyState
-            icon={History}
-            title={t("inv.noMovements")}
-            hint={t("inv.noMovementsHint")}
-          />
-        ) : (
-          <Table>
-            <THead>
-              <tr>
-                <Th>{t("common.date")}</Th>
-                <Th>{t("field.product")}</Th>
-                <Th>{t("inv.type")}</Th>
-                <Th className="text-right">{t("docs.qty")}</Th>
-                <Th>{t("inv.warehouse")}</Th>
-                <Th>{t("inv.reason")}</Th>
-                <Th>{t("inv.source")}</Th>
-                <Th>{t("docs.col.by")}</Th>
+        <TableSkeleton rows={6} />
+      ) : movements!.results.length === 0 ? (
+        <EmptyState
+          icon={History}
+          title={t("inv.noMovements")}
+          hint={t("inv.noMovementsHint")}
+        />
+      ) : (
+        <Table filter={false}>
+          <THead>
+            <tr>
+              <Th>{t("common.date")}</Th>
+              <Th>{t("field.product")}</Th>
+              <Th>{t("inv.type")}</Th>
+              <Th className="text-right">{t("docs.qty")}</Th>
+              <Th>{t("inv.warehouse")}</Th>
+              <Th>{t("inv.reason")}</Th>
+              <Th>{t("inv.source")}</Th>
+              <Th>{t("docs.col.by")}</Th>
+            </tr>
+          </THead>
+          <TBody>
+            {movements!.results.map((m) => (
+              <tr key={m.id}>
+                <Td className="whitespace-nowrap text-xs text-text-2">
+                  {dateTimeLabel(m.created_at, lang)}
+                </Td>
+                <Td>
+                  <span className="font-mono text-xs text-text-2">{m.product_sku}</span>{" "}
+                  {m.product_name}
+                </Td>
+                <Td>
+                  <Badge tone={typeTone[m.movement_type]}>{t(`inv.mt.${m.movement_type}`)}</Badge>
+                </Td>
+                <Td className="text-right">{Number(m.quantity)}</Td>
+                <Td className="text-text-2">{m.warehouse_name ?? "—"}</Td>
+                <Td className="text-text-2">{m.reason || "—"}</Td>
+                <Td className="text-text-2">{sourceLabel(m.reference_type)}</Td>
+                <Td className="text-xs text-text-2">{m.created_by_email}</Td>
               </tr>
-            </THead>
-            <TBody>
-              {movements!.results.map((m) => (
-                <tr key={m.id}>
-                  <Td className="whitespace-nowrap text-xs text-text-2">
-                    {new Date(m.created_at).toLocaleString()}
-                  </Td>
-                  <Td>
-                    <span className="font-mono text-xs text-text-2">{m.product_sku}</span>{" "}
-                    {m.product_name}
-                  </Td>
-                  <Td>
-                    <Badge tone={typeTone[m.movement_type]}>{t(`inv.mt.${m.movement_type}`)}</Badge>
-                  </Td>
-                  <Td className="text-right">{Number(m.quantity)}</Td>
-                  <Td className="text-text-2">{m.warehouse_name ?? "—"}</Td>
-                  <Td className="text-text-2">{m.reason || "—"}</Td>
-                  <Td className="text-text-2">{m.reference_type}</Td>
-                  <Td className="text-xs text-text-2">{m.created_by_email}</Td>
-                </tr>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </div>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      <Pager page={filter.page} count={movements?.count ?? 0} onPage={filter.setPage} />
     </div>
   );
 }

@@ -1,9 +1,11 @@
+import { RemarkButton } from "@/features/remarks/RemarkButton";
+import { PrintLangSelect } from "@/components/PrintLangSelect";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Mail, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Chatter } from "@/components/Chatter";
 import { listWarehouses } from "@/api/crm";
-import { documentsApi, extractInvoice, receivePurchase } from "@/api/documents";
+import { documentsApi, extractInvoice, listAgents, receivePurchase } from "@/api/documents";
 import { downloadInvoice, emailSale, generateInvoice } from "@/api/reports";
 import { listProducts } from "@/api/catalog";
 import { partnersApi } from "@/api/partners";
@@ -11,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar, Pager, useServerFilter } from "@/components/ui/filter-bar";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +23,11 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { DeliveryPanel } from "@/features/documents/DeliveryPanel";
 import { QUOTE_TONE, QuotePanel } from "@/features/documents/QuotePanel";
 import { ScanField } from "@/components/ScanField";
+import { apiError } from "@/lib/apiError";
+import { dateTimeLabel, dayLabel, today } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
+import { formatTnd } from "@/lib/tnLabels";
+import { NewSaleForm } from "./NewSaleForm";
 import type { BusinessDoc, Product } from "@/types";
 
 const statusTone: Record<string, string> = {
@@ -44,7 +51,7 @@ export default function DocumentsPage({
   kind: "purchases" | "sales";
   title?: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const isPurchase = kind === "purchases";
   const partnerLabel = isPurchase ? t("field.supplier") : t("field.customer");
   const statusLabel = (s: string) => t(`status.${s}`);
@@ -60,10 +67,14 @@ export default function DocumentsPage({
   const partners = useMemo(() => partnersApi(partnerKind), [partnerKind]);
   const qc = useQueryClient();
 
+  const filter = useServerFilter();
   const { data, isLoading } = useQuery({
-    queryKey: [kind],
-    queryFn: () => client.list(),
+    queryKey: [kind, filter.params],
+    queryFn: () => client.list(filter.params),
+    placeholderData: (p) => p,
   });
+  const agents = useQuery({ queryKey: ["sale-agents"], queryFn: listAgents, enabled: !isPurchase });
+  const filtered = Object.values(filter.bar.value).some(Boolean);
   const { data: partnerList } = useQuery({
     queryKey: [partnerKind, "all"],
     queryFn: () => partners.list({ page_size: 100, is_active: "true" }),
@@ -79,6 +90,7 @@ export default function DocumentsPage({
   const [lines, setLines] = useState<LineDraft[]>([
     { product: "", quantity: "1", unit_price: "" },
   ]);
+  const [expected, setExpected] = useState(""); // purchases: when the supplier should deliver
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   // Credit control: reasons a sale was refused, and the manager's override reason.
@@ -108,12 +120,11 @@ export default function DocumentsPage({
         }))
       );
       const hints = (data.lines ?? []).map((l) => l.description).join(" · ");
-      setScanNote(
-        `Extracted from ${data.supplier_name ?? "unknown supplier"}` +
-          (data.invoice_number ? ` (${data.invoice_number})` : "") +
-          (hints ? ` — lines: ${hints}` : "") +
-          ". Match each line to a product below."
-      );
+      setScanNote([
+        t("sal.scanFrom").replace("{s}", (data.supplier_name ?? t("sal.scanUnknown")) + (data.invoice_number ? ` (${data.invoice_number})` : "")),
+        hints && t("sal.scanLines").replace("{l}", hints),
+        t("sal.scanMatch"),
+      ].filter(Boolean).join(" "));
       setCreateOpen(true);
     } catch (e: any) {
       setScanNote("");
@@ -136,7 +147,8 @@ export default function DocumentsPage({
     mutationFn: () =>
       client.create({
         [partnerField]: Number(partner),
-        [dateField]: new Date().toISOString().slice(0, 10),
+        [dateField]: today(),
+        ...(isPurchase ? { expected_date: expected || null } : {}),
         lines: lines.map((l) => ({
           product: Number(l.product),
           quantity: l.quantity,
@@ -147,11 +159,12 @@ export default function DocumentsPage({
       invalidate();
       setCreateOpen(false);
       setPartner("");
+      setExpected("");
       setLines([{ product: "", quantity: "1", unit_price: "" }]);
       setError("");
     },
     onError: (err: any) => {
-      setError(JSON.stringify(err?.response?.data ?? "Request failed."));
+      setError(apiError(err, t("docs.actionFailed")));
     },
   });
 
@@ -261,8 +274,19 @@ export default function DocumentsPage({
         )}
       </div>
 
+      <FilterBar {...filter.bar} count={data?.count} defs={[
+        { key: "search", type: "search", label: `${t("docs.col.number")}, ${partnerLabel.toLowerCase()}` },
+        { key: partnerField, type: "select", label: partnerLabel, options: (partnerList?.results ?? []).map((p) => ({ value: String(p.id), label: p.name })) },
+        { key: "status", type: "select", label: t("common.status"), options: (isPurchase ? ["draft", "pending_approval", "confirmed", "partial", "received", "cancelled"] : ["draft", "confirmed", "cancelled"]).map((v) => ({ value: v, label: statusLabel(v) })) },
+        ...(isPurchase ? [] : [{ key: "agent", type: "select" as const, label: t("sal.agent"), options: (agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })) }]),
+        { key: "from", type: "date", label: t("flt.from") },
+        { key: "to", type: "date", label: t("flt.to") },
+      ]} />
+
       {isLoading ? (
         <TableSkeleton rows={5} />
+      ) : data!.results.length === 0 && filtered ? (
+        <EmptyState icon={FileText} title={t("lst.noMatch")} hint={t("lst.noMatchHint")} />
       ) : data!.results.length === 0 ? (
         <EmptyState
           icon={isPurchase ? ScanLine : FileText}
@@ -277,15 +301,16 @@ export default function DocumentsPage({
           }
         />
       ) : (
-        <Table>
+        <Table filter={false}>
           <THead>
             <tr>
               <Th>{t("docs.col.number")}</Th>
               <Th>{partnerLabel}</Th>
               <Th>{t("common.date")}</Th>
               <Th>{t("common.status")}</Th>
-              <Th className="text-right">{t("common.total")}</Th>
-              <Th>{t("docs.col.by")}</Th>
+              {!isPurchase && <Th className="text-end">{t("sal.totalHt")}</Th>}
+              <Th className="text-end">{isPurchase ? t("common.total") : t("sal.totalTtc")}</Th>
+              <Th>{isPurchase ? t("docs.col.by") : t("sal.agent")}</Th>
             </tr>
           </THead>
           <TBody>
@@ -298,7 +323,7 @@ export default function DocumentsPage({
                 <Td className="font-mono text-xs">{d.number}</Td>
                 <Td>{isPurchase ? d.supplier_name : d.customer_name}</Td>
                 <Td className="text-text-2">
-                  {isPurchase ? d.order_date : d.sale_date}
+                  {isPurchase ? dayLabel(d.order_date, lang) : dateTimeLabel(d.sold_at, lang)}
                 </Td>
                 <Td>
                   <Badge tone={statusTone[d.status]}>{statusLabel(d.status)}</Badge>
@@ -309,17 +334,25 @@ export default function DocumentsPage({
                     <> <Badge tone="amber">{t(`dlv.status.${d.delivery_status}`)}</Badge></>
                   )}
                 </Td>
-                <Td className="text-right">{Number(d.total_amount).toFixed(3)}</Td>
-                <Td className="text-xs text-text-2">{d.created_by_email}</Td>
+                {!isPurchase && <Td className="whitespace-nowrap text-end">{formatTnd(d.ht_total ?? 0)}</Td>}
+                <Td className="whitespace-nowrap text-end">{formatTnd(d.total_amount)}</Td>
+                <Td className="text-xs text-text-2">{isPurchase ? d.created_by_email : d.agent_name}</Td>
               </tr>
             ))}
           </TBody>
         </Table>
       )}
+      <Pager page={filter.page} count={data?.count ?? 0} onPage={filter.setPage} />
 
-      {/* Create dialog */}
+      {!isPurchase && (
+        <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title={t("docs.new.sales")} className="max-w-4xl">
+          <NewSaleForm onDone={(sale) => { setCreateOpen(false); setActionError(""); setCreditIssues(null); setPortalLink(""); setViewDoc(sale); }} />
+        </Dialog>
+      )}
+
+      {/* New purchase */}
       <Dialog
-        open={createOpen}
+        open={isPurchase && createOpen}
         onClose={() => setCreateOpen(false)}
         title={t(`docs.new.${kind}`)}
         className="max-w-2xl"
@@ -330,6 +363,10 @@ export default function DocumentsPage({
               {scanNote}
             </p>
           )}
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-expected">{t("doc.expected")}</Label>
+            <Input id="doc-expected" type="date" min={today()} value={expected} onChange={(e) => setExpected(e.target.value)} />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="doc-partner">{partnerLabel}</Label>
             <Select
@@ -350,7 +387,7 @@ export default function DocumentsPage({
             {lines.map((line, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Select
-                  aria-label="line-product"
+                  aria-label={t("field.product")}
                   value={line.product}
                   onChange={(e) => setLine(i, "product", e.target.value)}
                   required
@@ -359,12 +396,12 @@ export default function DocumentsPage({
                   <option value="">{t("docs.productPlaceholder")}</option>
                   {products?.results.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.sku} — {p.name} (stock: {Number(p.quantity_in_stock)})
+                      {p.sku} — {p.name} ({t("stk.left").replace("{n}", String(Number(p.quantity_in_stock)))})
                     </option>
                   ))}
                 </Select>
                 <Input
-                  aria-label="line-quantity"
+                  aria-label={t("docs.qty")}
                   type="number"
                   step="0.001"
                   min="0.001"
@@ -374,7 +411,7 @@ export default function DocumentsPage({
                   required
                 />
                 <Input
-                  aria-label="line-price"
+                  aria-label={t("docs.price")}
                   type="number"
                   step="0.001"
                   min="0"
@@ -388,6 +425,7 @@ export default function DocumentsPage({
                   type="button"
                   variant="ghost"
                   size="icon"
+                  aria-label={t("sal.removeLine")}
                   disabled={lines.length === 1}
                   onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
                 >
@@ -408,9 +446,9 @@ export default function DocumentsPage({
           </div>
 
           <p className="text-right text-sm text-text-2">
-            {t("common.total")}: <span className="font-semibold">{total.toFixed(3)}</span>
+            {t("common.total")} : <span className="font-semibold">{formatTnd(total)}</span>
           </p>
-          {error && <p className="break-all text-sm text-danger">{error}</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={createMutation.isPending}>
             {createMutation.isPending ? t("common.saving") : t("docs.createDraft")}
           </Button>
@@ -422,26 +460,29 @@ export default function DocumentsPage({
         open={viewDoc !== null}
         onClose={() => setViewDoc(null)}
         title={viewDoc?.number ?? ""}
-        className="max-w-2xl"
+        className="max-w-4xl"
       >
         {viewDoc && (
           <div className="space-y-4">
+            {isPurchase && <div className="flex justify-end"><RemarkButton key={viewDoc.id} type="purchase" id={viewDoc.id} name={viewDoc.number} /></div>}
             <div className="flex items-center justify-between text-sm">
               <span>
                 {isPurchase ? viewDoc.supplier_name : viewDoc.customer_name} —{" "}
                 <Badge tone={statusTone[viewDoc.status]}>{statusLabel(viewDoc.status)}</Badge>
               </span>
               <span className="text-text-2">
-                {t("docs.by")} {viewDoc.created_by_email}
+                {isPurchase && viewDoc.late && <Badge tone="red" className="me-2">{t("mfg.late")}</Badge>}
+                {isPurchase ? `${dayLabel(viewDoc.order_date, lang)} · ${viewDoc.expected_date ? `${t("doc.expected")} ${dayLabel(viewDoc.expected_date, lang)} · ` : ""}${viewDoc.created_by_email}` : `${dateTimeLabel(viewDoc.sold_at, lang)} · ${t("sal.agent")} : ${viewDoc.agent_name}`}
               </span>
             </div>
-            <Table>
+            <Table filter={false}>
               <THead>
                 <tr>
                   <Th>{t("field.product")}</Th>
                   <Th className="text-right">{t("docs.qty")}</Th>
-                  <Th className="text-right">{t("docs.unitPrice")}</Th>
-                  <Th className="text-right">{t("docs.subtotal")}</Th>
+                  {!isPurchase && <Th className="text-end">{t("sal.unitHt")}</Th>}
+                  <Th className="text-end">{t(isPurchase ? "docs.unitPrice" : "sal.unitTtc")}</Th>
+                  <Th className="text-end">{t(isPurchase ? "docs.subtotal" : "sal.lineTtc")}</Th>
                 </tr>
               </THead>
               <TBody>
@@ -450,21 +491,26 @@ export default function DocumentsPage({
                     <Td>
                       <span className="font-mono text-xs text-text-2">{l.product_sku}</span>{" "}
                       {l.product_name}
+                      {!isPurchase && l.in_stock != null && <div className={`text-xs ${viewDoc.status === "draft" && Number(l.in_stock) < Number(l.quantity) ? "text-danger" : "text-text-3"}`}>{t("sal.stockNow")} : {Number(l.in_stock)} {l.unit}</div>}
                     </Td>
-                    <Td className="text-right">{Number(l.quantity)}</Td>
-                    <Td className="text-right">{Number(l.unit_price).toFixed(3)}</Td>
-                    <Td className="text-right">{Number(l.subtotal).toFixed(3)}</Td>
+                    <Td className="text-end">{Number(l.quantity)}{Number(l.discount_pct ?? 0) > 0 && <div className="text-xs text-text-3">−{Number(l.discount_pct)} %</div>}</Td>
+                    {!isPurchase && <Td className="text-end">{Number(l.quantity) > 0 ? formatTnd(Number(l.ht) / Number(l.quantity)) : "—"}</Td>}
+                    <Td className="text-end">{formatTnd(l.unit_price)}</Td>
+                    <Td className="text-end">{formatTnd(l.subtotal ?? 0)}</Td>
                   </tr>
                 ))}
               </TBody>
             </Table>
-            {Number((viewDoc as any).stamp_duty ?? 0) > 0 && (
-              <p className="text-right text-sm text-text-2">
-                {t("docs.stampDuty")}: {Number((viewDoc as any).stamp_duty).toFixed(3)}
-              </p>
+            {!isPurchase && (
+              <div className="space-y-0.5 text-end text-sm text-text-2">
+                <p>{t("sal.totalHt")} : {formatTnd(viewDoc.ht_total ?? 0)}</p>
+                {Number(viewDoc.fodec_total) + Number(viewDoc.duty_total) > 0 && <p>{t("sal.otherTaxes")} : {formatTnd(Number(viewDoc.fodec_total) + Number(viewDoc.duty_total))}</p>}
+                <p>{t("sal.vatTotal")} : {formatTnd(Number(viewDoc.total_amount) - Number(viewDoc.stamp_duty ?? 0) - Number(viewDoc.ht_total) - Number(viewDoc.fodec_total) - Number(viewDoc.duty_total))}</p>
+                {Number(viewDoc.stamp_duty ?? 0) > 0 && <p>{t("docs.stampDuty")} : {formatTnd(viewDoc.stamp_duty!)}</p>}
+              </div>
             )}
-            <p className="text-right font-semibold">
-              {t("common.total")}: {Number(viewDoc.total_amount).toFixed(3)}
+            <p className="text-end font-semibold">
+              {t(isPurchase ? "common.total" : "sal.totalTtc")} : {formatTnd(viewDoc.total_amount)}
             </p>
             {actionError && <p className="text-sm text-danger">{actionError}</p>}
             {creditIssues && viewDoc.status === "draft" && (
@@ -518,7 +564,8 @@ export default function DocumentsPage({
               </div>
             )}
             {canWrite && (
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {!isPurchase && <PrintLangSelect className="me-auto" />}
                 {!isPurchase && viewDoc.status === "confirmed" && (
                   <Button
                     variant="outline"
@@ -585,7 +632,7 @@ export default function DocumentsPage({
                 {(viewDoc.status === "draft" || viewDoc.status === "confirmed") && (
                   <Button
                     variant="destructive"
-                    onClick={() => actionMutation.mutate({ id: viewDoc.id, name: "cancel" })}
+                    onClick={() => { if (window.confirm(t("sal.confirmCancel"))) actionMutation.mutate({ id: viewDoc.id, name: "cancel" }); }}
                     disabled={actionMutation.isPending}
                   >
                     {t(`docs.cancel.${kind}`)}

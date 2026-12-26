@@ -34,7 +34,7 @@
     .r { text-align: right !important; }
     .header td, .parties td { border: none; padding: 0; vertical-align: top; }
     .parties { margin: 20px 0 4px; }
-    .totals { width: 55%; margin-left: 45%; margin-top: 14px; }
+    .totals { width: 55%; margin-top: 14px; }
     .totals td { padding: 4px 7px; }
     .totals .grand td { font-size: 14px; font-weight: bold; border-top: 2px solid #1e293b; padding-top: 8px; }
     .vat { width: 55%; margin-top: 14px; }
@@ -47,18 +47,18 @@
   <table class="header">
     <tr>
       <td>
-        <h1>{{ $isQuote ? 'DEVIS' : 'FACTURE' }}</h1>
+        <h1>@tb($isQuote ? 'DEVIS' : 'FACTURE')</h1>
         <strong>{{ $company->legal_name ?: ($company->trade_name ?: 'Intelligent ERP') }}</strong><br>
-        @if ($company->fullTaxId()) Matricule fiscal : {{ $company->fullTaxId() }}<br> @endif
-        @if ($company->trade_register) RC : {{ $company->trade_register }}<br> @endif
+        @if ($company->fullTaxId()) @t('Matricule fiscal') : {{ $company->fullTaxId() }}<br> @endif
+        @if ($company->trade_register) @t('RC') : {{ $company->trade_register }}<br> @endif
         @if ($company->address) {{ $company->address }} {{ $company->postal_code }} {{ $company->city }}<br> @endif
-        @if ($company->phone) Tél : {{ $company->phone }} @endif
+        @if ($company->phone) @t('Tél') : {{ $company->phone }} @endif
       </td>
       <td class="meta">
         <strong>{{ $invoice->number }}</strong><br>
-        Date : {{ $invoice->issued_at?->format('d/m/Y') }}<br>
-        @if (! $isQuote) Commande : {{ $sale->number }} ({{ $sale->sale_date->format('d/m/Y') }}) @endif
-        @if ($isQuote && ($sale->quote_valid_until ?? null)) Valable jusqu'au : {{ $sale->quote_valid_until->format('d/m/Y') }} @endif
+        @t('Date') : {{ $invoice->issued_at?->format('d/m/Y') }}<br>
+        @if (! $isQuote) @t('Commande') : {{ $sale->number }} ({{ $sale->sale_date->format('d/m/Y') }}) @endif
+        @if ($isQuote && ($sale->quote_valid_until ?? null)) @t('Valable jusqu\'au') : {{ $sale->quote_valid_until->format('d/m/Y') }} @endif
       </td>
     </tr>
   </table>
@@ -66,9 +66,9 @@
   <table class="parties">
     <tr>
       <td>
-        <p class="label">{{ $isQuote ? 'Client' : 'Facturé à' }}</p>
+        <p class="label">@t($isQuote ? 'Client' : 'Facturé à')</p>
         <strong>{{ $sale->customer->name }}</strong><br>
-        @if ($sale->customer->tax_id) Matricule fiscal : {{ $sale->customer->tax_id }}<br> @endif
+        @if ($sale->customer->tax_id) @t('Matricule fiscal') : {{ $sale->customer->tax_id }}<br> @endif
         @if ($sale->customer->address) {{ $sale->customer->address }}<br> @endif
         @if ($sale->customer->email) {{ $sale->customer->email }}<br> @endif
         @if ($sale->customer->phone) {{ $sale->customer->phone }} @endif
@@ -78,13 +78,13 @@
 
   <table class="lines">
     <thead>
-      <tr><th>Réf.</th><th>Désignation</th><th class="r">Qté</th><th class="r">P.U. TTC</th><th class="r">TVA</th><th class="r">Total TTC</th></tr>
+      <tr><th>@tb('Réf')</th><th>@tb('Désignation')</th><th class="r">@tb('Qté')</th><th class="r">@tb('P.U. TTC')</th><th class="r">@tb('TVA')</th><th class="r">@tb('Total TTC')</th></tr>
     </thead>
     <tbody>
       @foreach ($sale->lines as $line)
       <tr>
         <td>{{ $line->product->sku }}</td>
-        <td>{{ $line->product->name }}@if ((float) $line->discount_pct > 0) <br><span class="label">Remise {{ (float) $line->discount_pct }} %</span>@endif</td>
+        <td>{{ $line->product->name }}@if ((float) $line->discount_pct > 0) <br><span class="label">@t('Remise {a} %', (float) $line->discount_pct)</span>@endif</td>
         <td class="r">{{ (float) $line->quantity }}</td>
         <td class="r">{{ $fmt($line->unit_price) }}</td>
         <td class="r">{{ (float) $line->tax_rate }} %</td>
@@ -94,20 +94,20 @@
     </tbody>
   </table>
 
-  <table class="totals">
-    <tr><td>Total HT</td><td class="r">{{ $fmt($ht) }}</td></tr>
+  <table class="totals" align="right">
+    <tr><td>@t('Total HT')</td><td class="r">{{ $fmt($ht) }}</td></tr>
     @if ($fodec > 0)
-    <tr><td>FODEC</td><td class="r">{{ $fmt($fodec) }}</td></tr>
+    <tr><td>@t('FODEC')</td><td class="r">{{ $fmt($fodec) }}</td></tr>
     @endif
     @if ($duty > 0)
-    <tr><td>Droit de consommation</td><td class="r">{{ $fmt($duty) }}</td></tr>
+    <tr><td>@t('Droit de consommation')</td><td class="r">{{ $fmt($duty) }}</td></tr>
     @endif
-    <tr><td>Total TVA</td><td class="r">{{ $fmt($vat) }}</td></tr>
-    <tr><td>Total TTC</td><td class="r">{{ $fmt($net + $vat) }}</td></tr>
+    <tr><td>@t('Total TVA')</td><td class="r">{{ $fmt($vat) }}</td></tr>
+    <tr><td>@t('Total TTC')</td><td class="r">{{ $fmt($net + $vat) }}</td></tr>
     @if ($stamp > 0)
-    <tr><td>Timbre fiscal</td><td class="r">{{ $fmt($stamp) }}</td></tr>
+    <tr><td>@t('Timbre fiscal')</td><td class="r">{{ $fmt($stamp) }}</td></tr>
     @endif
-    <tr class="grand"><td>Net à payer (TND)</td><td class="r">{{ $fmt($sale->total_amount) }}</td></tr>
+    <tr class="grand"><td>@t('Net à payer (TND)')</td><td class="r">{{ $fmt($sale->total_amount) }}</td></tr>
   </table>
 
   @if ($vatMention)
@@ -116,7 +116,7 @@
 
   @if (count($byRate) > 0)
   <table class="vat">
-    <thead><tr><th>Taux TVA</th><th class="r">Base imposable</th><th class="r">Montant TVA</th></tr></thead>
+    <thead><tr><th>@tb('Taux TVA')</th><th class="r">@tb('Base imposable')</th><th class="r">@tb('Montant TVA')</th></tr></thead>
     <tbody>
       @foreach ($byRate as $rate => $row)
       <tr><td>{{ (float) $rate }} %</td><td class="r">{{ $fmt($row['base']) }}</td><td class="r">{{ $fmt($row['vat']) }}</td></tr>
@@ -126,16 +126,16 @@
   @endif
 
   @if ($isQuote && $stamp <= 0 && $company->stamp_duty_enabled)
-  <p class="label" style="margin-top:12px">Le timbre fiscal éventuel s'ajoute à la facture.</p>
+  <p class="label" style="margin-top:12px">@t('Le timbre fiscal éventuel s\'ajoute à la facture').</p>
   @endif
 
   @if ($response ?? null)
   <table class="lines" style="page-break-inside: avoid"><tr>
     <td style="width:55%">
-      <p class="label">Bon pour accord — accepté et signé en ligne</p>
+      <p class="label">@t('Bon pour accord') — @t('accepté et signé en ligne')</p>
       <strong>{{ $response->signer_name }}</strong>@if ($response->signer_role) , {{ $response->signer_role }}@endif<br>
-      Le {{ $response->created_at->timezone('Africa/Tunis')->format('d/m/Y à H:i') }} (heure de Tunis)<br>
-      <span class="label">Adresse IP {{ $response->ip ?: '—' }}<br>Empreinte du contenu {{ $response->content_hash }}</span>
+      @t('Le {a} (heure de Tunis)', $response->created_at->timezone('Africa/Tunis')->format('d/m/Y à H:i'))<br>
+      <span class="label">@t('Adresse IP') {{ $response->ip ?: '—' }}<br>@t('Empreinte du contenu') {{ $response->content_hash }}</span>
     </td>
     <td style="text-align:center">
       @if ($signature ?? null)<img src="data:image/png;base64,{{ $signature }}" style="width:200px">
@@ -148,12 +148,12 @@
   @if ($e && $e->status === \App\Models\EInvoice::ACCEPTED)
   <table class="lines"><tr>
     @if ($e->ttn_qr && extension_loaded('gd'))<td style="width:90px"><img src="data:image/png;base64,{{ $e->ttn_qr }}" style="width:80px;height:80px"></td>@endif
-    <td>Copie de la facture électronique enregistrée auprès de Tunisie TradeNet (El Fatoora) sous la référence :<br><strong>{{ $e->ttn_reference }}</strong></td>
+    <td>@t('Copie de la facture électronique enregistrée auprès de Tunisie TradeNet (El Fatoora) sous la référence') :<br><strong>{{ $e->ttn_reference }}</strong></td>
   </tr></table>
   @elseif ($invoice instanceof \App\Models\Invoice && \App\Services\EInvoice\EInvoiceService::required($invoice))
-  <p class="label" style="margin-top:14px">Facture électronique : en attente de validation par El Fatoora (TTN)</p>
+  <p class="label" style="margin-top:14px">@t('Facture électronique') : @t('en attente de validation par El Fatoora (TTN)')</p>
   @endif
 
-  <p class="footer">Généré par Intelligent ERP — {{ $invoice->number }}</p>
+  <p class="footer">@t('Généré par Intelligent ERP') — {{ $invoice->number }}</p>
 </body>
 </html>

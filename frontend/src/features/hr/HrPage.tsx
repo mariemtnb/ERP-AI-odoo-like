@@ -1,13 +1,17 @@
+import { amount } from "@/lib/tnLabels";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import * as hr from "@/api/hr";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
+import { saveFile } from "@/api/payAutomation";
+import { LeaveOverviewTab } from "./LeaveOverviewTab";
 
-type Tab = "leave" | "attendance" | "expenses";
-const money = (n: string | number) => Number(n).toFixed(3);
+type Tab = "leave" | "overview" | "attendance" | "expenses";
+const money = amount;
 
 const STATUS_COLOR: Record<string, string> = {
   pending: "var(--amber-400,#d99a2b)", approved: "var(--emerald-400)",
@@ -28,6 +32,8 @@ export default function HrPage() {
     <div>
       <PageHead title={t("nav.hr")} sub={t("hr.sub")} >
         <select
+          aria-label={t("pay.employee")}
+          data-help="hr.chooseEmployee"
           value={employee ?? ""}
           onChange={(e) => setEmployee(Number(e.target.value))}
           style={{ height: 38, background: "var(--surface-hover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--text-strong)", padding: "0 10px" }}
@@ -37,7 +43,7 @@ export default function HrPage() {
       </PageHead>
 
       <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
-        {(["leave", "attendance", "expenses"] as Tab[]).map((tb) => (
+        {(["leave", "overview", "attendance", "expenses"] as Tab[]).map((tb) => (
           <button key={tb} onClick={() => setTab(tb)} style={{
             padding: "8px 16px", borderRadius: 9, cursor: "pointer", fontSize: 14,
             border: "1px solid " + (tab === tb ? "var(--emerald-500)" : "var(--border)"),
@@ -48,6 +54,7 @@ export default function HrPage() {
       </div>
 
       {employee && tab === "leave" && <LeaveTab employee={employee} />}
+      {tab === "overview" && <LeaveOverviewTab />}
       {employee && tab === "attendance" && <AttendanceTab employee={employee} />}
       {employee && tab === "expenses" && <ExpensesTab employee={employee} />}
     </div>
@@ -60,7 +67,8 @@ function LeaveTab({ employee }: { employee: number }) {
   const qc = useQueryClient();
   const listQ = useQuery({ queryKey: ["hr-leave", employee], queryFn: () => hr.listLeave(employee) });
   const balQ = useQuery({ queryKey: ["hr-leave-bal", employee], queryFn: () => hr.leaveBalance(employee) });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["hr-leave", employee] }); qc.invalidateQueries({ queryKey: ["hr-leave-bal", employee] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["hr-leave", employee] }); qc.invalidateQueries({ queryKey: ["hr-leave-bal", employee] }); qc.invalidateQueries({ queryKey: ["leave-overview"] }); };
+  const [slipError, setSlipError] = useState("");
 
   const [type, setType] = useState("annual");
   const [start, setStart] = useState("");
@@ -103,11 +111,13 @@ function LeaveTab({ employee }: { employee: number }) {
                 <Button size="sm" onClick={() => decide.mutate({ id: l.id, d: "approve" })}>{t("hr.approve")}</Button>
                 <Button size="sm" variant="outline" onClick={() => decide.mutate({ id: l.id, d: "reject" })}>{t("hr.reject")}</Button>
               </span>
-            )}</Td>
+            )}
+            {l.status === "approved" && <Button size="sm" variant="outline" onClick={() => { setSlipError(""); saveFile(`/hr/leave/${l.id}/slip`, `titre-de-conge-${l.start_date}.pdf`).catch((e) => setSlipError(e.message || t("common.requestFailed"))); }}>{t("lo.slip")}</Button>}</Td>
           </tr>
         ))}
         {listQ.data?.length === 0 && <tr><Td colSpan={6} muted>{t("hr.noLeave")}</Td></tr>}
       </Table>
+      {slipError && <p role="alert" className="mt-2 text-sm text-danger">{slipError}</p>}
     </>
   );
 }
@@ -204,14 +214,12 @@ function Panel({ children }: { children: React.ReactNode }) {
 }
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-        <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+    <DataTable>
+        <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
           {head.map((h, i) => <th key={i} style={{ padding: "10px 14px", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", textAlign: i >= 3 ? "right" : "left" }}>{h}</th>)}
-        </tr></thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+        </tr></THead>
+        <TBody>{children}</TBody>
+      </DataTable>
   );
 }
 function Badge({ status, label }: { status: string; label: string }) {

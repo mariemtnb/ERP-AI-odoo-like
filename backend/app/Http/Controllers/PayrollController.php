@@ -28,6 +28,7 @@ class PayrollController extends Controller
         if ($search = $request->query('search')) {
             $query->where(fn ($q) => $q
                 ->where('first_name', 'ilike', "%{$search}%")
+                ->orWhere('job_title', 'ilike', "%{$search}%")
                 ->orWhere('last_name', 'ilike', "%{$search}%")
                 ->orWhere('code', 'ilike', "%{$search}%"));
         }
@@ -49,6 +50,10 @@ class PayrollController extends Controller
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:120'],
             'last_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'title' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'qualifications' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'social_fund' => ['sometimes', 'in:cnss,cnrps,none'],
+            'social_scheme_id' => ['sometimes', 'nullable', 'integer', 'exists:social_schemes,id'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:120'],
             'department' => ['sometimes', 'nullable', 'string', 'max:120'],
             'base_salary' => ['required', 'numeric', 'min:0'],
@@ -95,6 +100,10 @@ class PayrollController extends Controller
         $data = $request->validate([
             'first_name' => ['sometimes', 'string', 'max:120'],
             'last_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'title' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'qualifications' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'social_fund' => ['sometimes', 'in:cnss,cnrps,none'],
+            'social_scheme_id' => ['sometimes', 'nullable', 'integer', 'exists:social_schemes,id'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:120'],
             'department' => ['sometimes', 'nullable', 'string', 'max:120'],
             'base_salary' => ['sometimes', 'numeric', 'min:0'],
@@ -114,7 +123,14 @@ class PayrollController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'leave_opening_balance' => ['sometimes', 'numeric', 'min:-365', 'max:365'],
             'leave_opening_date' => ['sometimes', 'nullable', 'date'],
+            'salary_from' => ['sometimes', 'nullable', 'date'],
         ]);
+        // A new salary keeps its date: it feeds the history and the back pay.
+        if (isset($data['base_salary'])) {
+            \App\Services\PayAutomationService::changeSalary($employee, (float) $data['base_salary'],
+                $data['salary_from'] ?? now()->startOfMonth()->toDateString(), $request->user());
+        }
+        unset($data['base_salary'], $data['salary_from']);
         $employee->update(self::blankNulls($data));
 
         return response()->json($employee->refresh()->toApi());
@@ -150,6 +166,15 @@ class PayrollController extends Controller
             'overtime_rates.*.code' => ['required', 'string', 'max:20', 'distinct'],
             'overtime_rates.*.label' => ['required', 'string', 'max:80'],
             'overtime_rates.*.rate' => ['required', 'numeric', 'min:0', 'max:300'],
+            'job_loss_employee_rate' => ['sometimes', 'numeric', 'min:0', 'max:1'],
+            'job_loss_employer_rate' => ['sometimes', 'numeric', 'min:0', 'max:1'],
+            'monthly_days' => ['sometimes', 'numeric', 'min:1', 'max:31'],
+            'absence_types' => ['sometimes', 'array', 'min:1', 'max:20'],
+            'absence_types.*.code' => ['required', 'string', 'max:20', 'distinct'],
+            'absence_types.*.label' => ['required', 'string', 'max:80'],
+            'absence_types.*.paid_percent' => ['required', 'numeric', 'between:0,100'],
+            'absence_types.*.paid_percent_cnrps' => ['required', 'numeric', 'between:0,100'],
+            'absence_types.*.certificate' => ['required', 'boolean'],
         ]);
 
         $settings = \App\Models\PayrollSetting::current();
@@ -162,7 +187,7 @@ class PayrollController extends Controller
 
     public function advances(Request $request)
     {
-        $query = EmployeeAdvance::with('employee')->orderByDesc('id');
+        $query = EmployeeAdvance::with('employee', 'journalEntry', 'recoveries.payslip.run')->orderByDesc('id');
         if ($employeeId = $request->query('employee')) {
             $query->where('employee_id', $employeeId);
         }
@@ -184,6 +209,8 @@ class PayrollController extends Controller
             'reason' => ['sometimes', 'nullable', 'string', 'max:255'],
             'method' => ['sometimes', Rule::in(['cash', 'bank_transfer'])],
             'bank_account_id' => ['sometimes', 'nullable', 'integer', 'exists:bank_accounts,id'],
+            'kind' => ['sometimes', Rule::in(EmployeeAdvance::KINDS)],
+            'monthly_amount' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
         ]);
 
         try {
@@ -195,6 +222,8 @@ class PayrollController extends Controller
                 reason: $data['reason'] ?? '',
                 method: $data['method'] ?? 'cash',
                 bankAccountId: $data['bank_account_id'] ?? null,
+                kind: $data['kind'] ?? EmployeeAdvance::KIND_ACOMPTE,
+                monthlyAmount: isset($data['monthly_amount']) ? (float) $data['monthly_amount'] : null,
             );
         } catch (InvalidTransition $e) {
             return response()->json(['detail' => $e->getMessage()], 422);
@@ -243,7 +272,7 @@ class PayrollController extends Controller
 
     public function showRun(PayrollRun $run)
     {
-        PayrollService::refreshLeave($run);
+        PayrollService::syncTime($run);
 
         return response()->json(
             $run->load(['payslips.employee', 'payslips.lines'])->toApi(withPayslips: true)
@@ -342,7 +371,7 @@ class PayrollController extends Controller
     /** Text columns that are NOT NULL: an empty form field arrives as null. */
     private static function blankNulls(array $data): array
     {
-        foreach (['cin', 'cnss_number', 'address'] as $k) {
+        foreach (['last_name', 'cin', 'cnss_number', 'address', 'title', 'job_title', 'department', 'phone', 'email', 'rib'] as $k) {
             if (array_key_exists($k, $data) && $data[$k] === null) {
                 $data[$k] = '';
             }

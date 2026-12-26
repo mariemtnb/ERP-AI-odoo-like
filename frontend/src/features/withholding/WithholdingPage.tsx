@@ -1,3 +1,4 @@
+import { downloadOfficialWithholding } from "@/api/officialForms";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileDown, Plus } from "lucide-react";
@@ -120,6 +121,11 @@ export default function WithholdingPage() {
                       {outbound && (
                         <Button size="sm" variant="ghost" onClick={() => downloadCertificate(r.payment_id, r.certificate_number)}>
                           <FileDown className="h-4 w-4" /> PDF
+                        </Button>
+                      )}
+                      {outbound && (
+                        <Button size="sm" variant="ghost" onClick={() => downloadOfficialWithholding(r.payment_id, r.certificate_number)}>
+                          <FileDown className="h-4 w-4" /> {t("form.official")}
                         </Button>
                       )}
                     </Td>

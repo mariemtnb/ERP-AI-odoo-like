@@ -1,36 +1,24 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { getOwnerProfit } from "@/api/payroll";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Segmented } from "@/components/ui/segmented";
+import { PeriodPicker } from "@/components/ui/period-picker";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
-
-/** Preset date ranges the owner is likely to want. */
-function range(kind: string): { from?: string; to?: string } {
-  const now = new Date();
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  if (kind === "month") {
-    return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now) };
-  }
-  if (kind === "year") {
-    return { from: iso(new Date(now.getFullYear(), 0, 1)), to: iso(now) };
-  }
-  return {}; // all time
-}
+import { isValid, paramsOf, periodLabel, thisMonth } from "@/lib/period";
 
 export default function OwnerProfitPage() {
-  const { t } = useI18n();
-  const [period, setPeriod] = useState("month");
-  const params = useMemo(() => range(period), [period]);
+  const { t, lang } = useI18n();
+  const [period, setPeriod] = useState(thisMonth);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["owner-profit", period],
-    queryFn: () => getOwnerProfit(params),
+    queryKey: ["owner-profit", period.from, period.to],
+    queryFn: () => getOwnerProfit(paramsOf(period)),
+    enabled: isValid(period),
   });
 
   const s = data?.summary;
@@ -42,16 +30,7 @@ export default function OwnerProfitPage() {
         <p className="text-sm text-text-3">
           {t("own.sub")}
         </p>
-        <Segmented
-          id="profit-period"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "month", label: t("own.thisMonth") },
-            { value: "year", label: t("own.thisYear") },
-            { value: "all", label: t("own.allTime") },
-          ]}
-        />
+        <PeriodPicker value={period} onChange={setPeriod} modes={["month", "quarter", "year", "dates", "all"]} />
       </div>
 
       {isLoading || !s ? (
@@ -61,7 +40,7 @@ export default function OwnerProfitPage() {
           {/* headline profit */}
           <div className="erp-card p-5">
             <div className="flex items-center justify-between">
-              <span className="eyebrow">{t("own.netProfit")}</span>
+              <span className="eyebrow">{t("own.netProfit")} · {periodLabel(period, lang, t)}</span>
               <Badge tone={profitPositive ? "emerald" : "red"} dot>
                 {profitPositive ? (
                   <TrendingUp className="h-3.5 w-3.5" />
@@ -105,7 +84,7 @@ export default function OwnerProfitPage() {
                 hint={t("own.noSalesHint")}
               />
             ) : (
-              <Table>
+              <Table filter={false}>
                 <THead>
                   <tr>
                     <Th>{t("field.product")}</Th>
@@ -137,7 +116,7 @@ export default function OwnerProfitPage() {
           {s.expense_breakdown.length > 0 && (
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">{t("own.whereMoney")}</h3>
-              <Table>
+              <Table filter={false}>
                 <THead>
                   <tr>
                     <Th>{t("own.expense")}</Th>

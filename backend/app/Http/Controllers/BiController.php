@@ -14,12 +14,14 @@ class BiController extends Controller
     {
         $data = $request->validate([
             'source' => ['nullable', 'string'],
-            'group_by' => ['required', 'string', 'in:month,customer,product'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'group_by' => ['required', 'string', 'in:'.implode(',', BiService::GROUPS)],
             'measure' => ['required', 'string', 'in:total,count'],
         ]);
 
         try {
-            $rows = BiService::run($data['source'] ?? 'sales', $data['group_by'], $data['measure']);
+            $rows = BiService::run($data['source'] ?? 'sales', $data['group_by'], $data['measure'], $data['from'] ?? null, $data['to'] ?? null);
         } catch (InvalidTransition $e) {
             return response()->json(['detail' => $e->getMessage()], 422);
         }
@@ -43,7 +45,7 @@ class BiController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'group_by' => ['required', 'string', 'in:month,customer,product'],
+            'group_by' => ['required', 'string', 'in:'.implode(',', BiService::GROUPS)],
             'measure' => ['required', 'string', 'in:total,count'],
         ]);
 
@@ -58,9 +60,13 @@ class BiController extends Controller
         return response()->json($report->toApi(), 201);
     }
 
-    public function runSaved(SavedReport $report)
+    public function runSaved(Request $request, SavedReport $report)
     {
-        $rows = BiService::run($report->source, $report->group_by, $report->measure);
+        $data = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $rows = BiService::run($report->source, $report->group_by, $report->measure, $data['from'] ?? null, $data['to'] ?? null);
 
         return response()->json($report->toApi() + [
             'rows' => $rows,

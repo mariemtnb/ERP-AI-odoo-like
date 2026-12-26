@@ -6,6 +6,7 @@ use App\Models\CreditNote;
 use App\Models\PosOrder;
 use App\Models\PurchaseOrder;
 use App\Models\Sale;
+use App\Models\SupplierReturn;
 use App\Models\TaxDeclaration;
 use App\Models\VendorBill;
 use App\Support\Money;
@@ -36,6 +37,13 @@ class VatService
         // Import invoices carry no TVA: theirs is on the customs declaration, below.
         $bills = self::block(VendorBill::with('lines')->whereIn('status', $accepted)->where('currency_code', '')
             ->whereBetween('bill_date', [$from, $to])->get());
+        // Billed goods sent back to a supplier: their TVA is no longer deductible.
+        $returned = self::block(SupplierReturn::with('lines')->whereBetween('return_date', [$from, $to])
+            ->whereIn('vendor_bill_id', VendorBill::whereIn('status', $accepted)->select('id'))->get());
+        if ($returned['count']) {
+            $bills = ['gross' => round($bills['gross'] - $returned['gross'], Money::SCALE), 'vat' => round($bills['vat'] - $returned['vat'], Money::SCALE),
+                'by_rate' => self::mergeRates([[$bills['by_rate'], 1], [$returned['by_rate'], -1]])] + $bills;
+        }
         $pending = self::block(VendorBill::with('lines')->where('status', VendorBill::STATUS_EXCEPTION)
             ->whereBetween('bill_date', [$from, $to])->get());
         $unbilled = self::block(PurchaseOrder::with('lines')
@@ -120,6 +128,7 @@ class VatService
                 Sale::where('status', Sale::STATUS_CONFIRMED)->where('sale_date', '<', $from)->min('sale_date'),
                 PosOrder::where('status', PosOrder::STATUS_PAID)->where('created_at', '<', $from.' 00:00:00')->min('created_at'),
                 CreditNote::where('created_at', '<', $from.' 00:00:00')->min('created_at'),
+                SupplierReturn::whereNotNull('vendor_bill_id')->where('return_date', '<', $from)->min('return_date'),
                 VendorBill::where('bill_date', '<', $from)->min('bill_date'),
                 \App\Models\LoanInstallment::where('status', 'paid')->where('vat', '>', 0)->where('paid_at', '<', $from)->min('paid_at'),
                 \App\Models\PaymentInstrument::where('discount_commission_vat', '>', 0)->where('discounted_at', '<', $from)->min('discounted_at'),

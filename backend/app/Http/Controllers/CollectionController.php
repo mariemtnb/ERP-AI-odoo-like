@@ -12,7 +12,7 @@ use App\Models\LateInterestCharge;
 use App\Models\PaymentInstrument;
 use App\Services\CollectionService;
 use App\Services\CustomerCreditService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

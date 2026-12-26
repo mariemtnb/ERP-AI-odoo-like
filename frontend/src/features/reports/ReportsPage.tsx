@@ -1,24 +1,26 @@
+import { ActivityReport } from "@/features/activity/ActivityReport";
+import type { ReportKind } from "@/api/activity";
+import { PrintLangSelect } from "@/components/PrintLangSelect";
+import { amount } from "@/lib/tnLabels";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileSearch } from "lucide-react";
 import { downloadReportPdf, getReport } from "@/api/reports";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { PeriodPicker } from "@/components/ui/period-picker";
 import { useI18n } from "@/lib/i18n";
+import { isValid, thisMonth } from "@/lib/period";
 
-type Kind = "sales" | "purchases" | "stock";
+type Money = "sales" | "purchases" | "stock";
+const ACTIVITY = ["customers", "suppliers", "employees", "production", "maintenance", "parts", "remarks"] as const satisfies readonly ReportKind[];
+type Kind = Money | (typeof ACTIVITY)[number];
+const isActivity = (k: Kind): k is (typeof ACTIVITY)[number] => (ACTIVITY as readonly string[]).includes(k);
 
-function firstOfMonth() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-}
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ReportsPage() {
   const { t } = useI18n();
@@ -26,44 +28,45 @@ export default function ReportsPage() {
     { key: "sales", label: t("rep.kind.sales") },
     { key: "purchases", label: t("rep.kind.purchases") },
     { key: "stock", label: t("rep.kind.stock") },
+    ...ACTIVITY.map((key) => ({ key, label: t(`act.title.${key}`) })),
   ];
   const [kind, setKind] = useState<Kind>("sales");
-  const [from, setFrom] = useState(firstOfMonth());
-  const [to, setTo] = useState(today());
+  const [period, setPeriod] = useState(thisMonth);
+  const { from, to } = period;
   const dated = kind !== "stock";
   const params = dated ? { from, to } : {};
 
   const { data, isLoading } = useQuery({
     queryKey: ["report", kind, from, to],
-    queryFn: () => getReport(kind, params),
+    queryFn: () => getReport(kind as Money, params),
+    enabled: !isActivity(kind) && (!dated || isValid(period)),
   });
+
+  const tabs = <Segmented id="report-kind" options={kinds.map((k) => ({ value: k.key, label: k.label }))} value={kind} onChange={setKind} />;
+  if (isActivity(kind)) {
+    return (
+      <div className="space-y-6">
+        {tabs}
+        <ActivityReport key={kind} kind={kind} params={{ from, to }} enabled={isValid(period)} tools={<PeriodPicker value={period} onChange={setPeriod} modes={["month", "quarter", "year", "dates"]} />} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
+      {tabs}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-4">
-          <Segmented
-            id="report-kind"
-            options={kinds.map((k) => ({ value: k.key, label: k.label }))}
-            value={kind}
-            onChange={setKind}
-          />
           {dated && (
-            <>
-              <div className="space-y-1.5">
-                <Label htmlFor="r-from">{t("common.from")}</Label>
-                <Input id="r-from" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="r-to">{t("common.to")}</Label>
-                <Input id="r-to" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
-              </div>
-            </>
+            <PeriodPicker value={period} onChange={setPeriod} modes={["month", "quarter", "year", "dates"]} />
           )}
         </div>
-        <Button onClick={() => downloadReportPdf(kind, params)}>
-          <Download className="h-4 w-4" /> {t("rep.exportPdf")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <PrintLangSelect />
+          <Button onClick={() => downloadReportPdf(kind, params)}>
+            <Download className="h-4 w-4" /> {t("rep.exportPdf")}
+          </Button>
+        </div>
       </div>
 
       {isLoading || !data ? (
@@ -93,14 +96,14 @@ export default function ReportsPage() {
                   <Td className="text-text-2">{r.category}</Td>
                   <Td className={cn("text-right", r.low && "text-danger")}>{Number(r.quantity)}</Td>
                   <Td className="text-right text-text-2">{Number(r.min_level)}</Td>
-                  <Td className="text-right">{Number(r.value).toFixed(3)}</Td>
+                  <Td className="text-right">{amount(r.value)}</Td>
                 </tr>
               ))}
             </TBody>
           </Table>
           <p className="text-right text-sm text-text-2">
             {data.count} {t("rep.productsSuffix")} · {t("rep.totalStockValue")}{" "}
-            <span className="font-semibold">{Number(data.total).toFixed(3)}</span>
+            <span className="font-semibold">{amount(data.total)}</span>
           </p>
         </>
       ) : (
@@ -119,14 +122,14 @@ export default function ReportsPage() {
                   <Td className="text-text-2">{r.date}</Td>
                   <Td>{r.customer}</Td>
                   <Td className="text-text-2">{t(`status.${r.status}`)}</Td>
-                  <Td className="text-right">{Number(r.total).toFixed(3)}</Td>
+                  <Td className="text-right">{amount(r.total)}</Td>
                 </tr>
               ))}
             </TBody>
           </Table>
           <p className="text-right text-sm text-text-2">
             {data.count} {t("rep.docsSuffix")} · {t("rep.totalLabel")}{" "}
-            <span className="font-semibold">{Number(data.total).toFixed(3)}</span>
+            <span className="font-semibold">{amount(data.total)}</span>
           </p>
         </>
       )}

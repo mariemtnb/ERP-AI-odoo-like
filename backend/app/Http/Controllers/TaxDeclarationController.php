@@ -8,7 +8,7 @@ use App\Models\CompanyProfile;
 use App\Models\Payment;
 use App\Models\TaxDeclaration;
 use App\Services\TaxDeclarationService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;

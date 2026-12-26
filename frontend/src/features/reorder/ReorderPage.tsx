@@ -14,6 +14,7 @@ import {
   type RunResult,
 } from "@/api/reorder";
 import type { Product } from "@/types";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 
 export default function ReorderPage() {
@@ -80,12 +81,11 @@ export default function ReorderPage() {
       </div>
 
       <h3 style={{ font: "600 15px var(--font-sans)", color: "var(--text-strong)", margin: "4px 0 10px" }}>{t("ro.rules")}</h3>
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("field.product")}</Th><Th right>{t("ro.reorderPoint")}</Th><Th right>{t("ro.orderQty")}</Th><Th>{t("field.supplier")}</Th><Th>{t("ro.activeCol")}</Th><Th></Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {(rulesQ.data ?? []).map((r) => (
               <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <Td>{r.product_name} <span style={{ color: "var(--text-muted)" }}>· {r.sku}</span></Td>
@@ -97,9 +97,8 @@ export default function ReorderPage() {
               </tr>
             ))}
             {rulesQ.data?.length === 0 && <tr><Td colSpan={6} muted>{t("ro.noRules")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

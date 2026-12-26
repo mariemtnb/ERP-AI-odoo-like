@@ -185,11 +185,7 @@ class PaymentService
 
             // A supplier bill is paid once payments (net + retenue) cover it.
             if ($bill) {
-                $settled = Payment::where('reference_type', 'vendor_bill')->where('reference_id', $bill->id)
-                    ->get()->sum(fn (Payment $p) => (float) $p->amount + (float) $p->withholding_amount - (float) $p->exchange_difference);
-                if ($settled + 0.0005 >= (float) $bill->total_amount) {
-                    $bill->update(['status' => VendorBill::STATUS_PAID]);
-                }
+                $bill->settleIfPaid();
             }
 
             self::touchBankBalance($payment, $decimals);

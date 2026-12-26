@@ -1,3 +1,4 @@
+import { isoDay } from "@/lib/dates";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -67,7 +68,7 @@ function Undelivered({ cutoffs }: { cutoffs: Cutoff[] }) {
   const { t } = useI18n();
   const refresh = useLedgerRefresh();
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const today = isoDay(now);
   // The last year end already reached.
   const lastYearEnd = today.endsWith("12-31") ? today : `${now.getFullYear() - 1}-12-31`;
   const [date, setDate] = useState(lastYearEnd);
@@ -146,7 +147,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const { t } = useI18n();
   const refresh = useLedgerRefresh();
   const accounts = useQuery({ queryKey: ["accounts"], queryFn: listAccounts });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDay(new Date());
   const [f, setF] = useState({ kind: "expense", label: "", reference: "", account_id: "", amount: "", recorded_on: today, starts_on: today, ends_on: "", method: "months" });
   const [preview, setPreview] = useState<DeferralLine[]>([]);
   const [error, setError] = useState("");

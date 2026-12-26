@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadQuote, shareSale } from "@/api/documents";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import type { BusinessDoc } from "@/types";
 
@@ -12,7 +13,7 @@ export const QUOTE_TONE: Record<string, string> = { sent: "sky", accepted: "gree
 
 /** Send a quote to the customer to sign online, and follow their answer. */
 export function QuotePanel({ sale, onChange }: { sale: BusinessDoc; onChange: (doc: BusinessDoc) => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [until, setUntil] = useState(sale.quote_valid_until ?? "");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -43,7 +44,7 @@ export function QuotePanel({ sale, onChange }: { sale: BusinessDoc; onChange: (d
       </div>
       {r && (
         <p className="text-text-2">
-          {[r.name, r.role, new Date(r.at).toLocaleString()].filter(Boolean).join(" — ")}
+          {[r.name, r.role, dateTimeLabel(r.at, lang)].filter(Boolean).join(" — ")}
           {r.reason && <span className="block">{t("qt.reason")} {r.reason}</span>}
         </p>
       )}

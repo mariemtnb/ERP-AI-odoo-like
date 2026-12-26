@@ -20,7 +20,7 @@ class PurchaseOrder extends Model
     public const STATUS_CANCELLED = 'cancelled';
 
     protected $fillable = [
-        'number', 'supplier_id', 'status', 'order_date', 'received_date',
+        'number', 'supplier_id', 'status', 'order_date', 'received_date', 'expected_date',
         'total_amount', 'created_by', 'approved_by', 'approved_at',
     ];
 
@@ -31,6 +31,7 @@ class PurchaseOrder extends Model
         return [
             'order_date' => 'date:Y-m-d',
             'received_date' => 'date:Y-m-d',
+            'expected_date' => 'date:Y-m-d',
             'total_amount' => Money::CAST,
             'approved_at' => 'datetime',
         ];
@@ -56,6 +57,20 @@ class PurchaseOrder extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    /** Goods were promised before today and are still not all here. */
+    public function isLate(): bool
+    {
+        return in_array($this->status, [self::STATUS_CONFIRMED, self::STATUS_PARTIAL], true)
+            && $this->expected_date !== null && $this->expected_date->toDateString() < now('Africa/Tunis')->toDateString();
+    }
+
+    /** @return array<int,float> [product_id => quantity ordered and still to arrive] */
+    public static function incoming(): array
+    {
+        return PurchaseOrderLine::whereIn('purchase_order_id', self::whereIn('status', [self::STATUS_CONFIRMED, self::STATUS_PARTIAL])->select('id'))
+            ->get()->groupBy('product_id')->map(fn ($l) => $l->sum(fn ($x) => $x->remaining()))->all();
+    }
+
     public function recomputeTotal(): void
     {
         $this->total_amount = $this->lines->sum(fn ($l) => $l->subtotal());
@@ -72,6 +87,8 @@ class PurchaseOrder extends Model
             'status' => $this->status,
             'order_date' => $this->order_date?->format('Y-m-d'),
             'received_date' => $this->received_date?->format('Y-m-d'),
+            'expected_date' => $this->expected_date?->format('Y-m-d'),
+            'late' => $this->isLate(),
             'total_amount' => $this->total_amount,
             'created_by_email' => $this->creator?->email,
             'approved_by_email' => $this->approved_by ? $this->approver?->email : null,

@@ -1,3 +1,4 @@
+import { amount } from "@/lib/tnLabels";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
@@ -7,15 +8,18 @@ import { listProducts } from "@/api/catalog";
 import { listSuppliers } from "@/api/reorder";
 import * as rfqApi from "@/api/rfq";
 import type { Product } from "@/types";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
+import { useCardFilter } from "@/components/ui/filter-bar";
 import { useI18n } from "@/lib/i18n";
 
-const money = (n: string | number) => Number(n).toFixed(3);
+const money = amount;
 
 export default function RfqPage() {
   const { t } = useI18n();
   const qc = useQueryClient();
   const rfqsQ = useQuery({ queryKey: ["rfqs"], queryFn: rfqApi.listRfqs });
   const [selected, setSelected] = useState<number | null>(null);
+  const list = useCardFilter(rfqsQ.data, (r) => [r.title, r.number], [{ key: "status", label: t("common.status"), get: (r) => r.status, name: (v) => t(`rfq.status.${v}`) }]);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -26,10 +30,11 @@ export default function RfqPage() {
 
       {creating && <NewRfq onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["rfqs"] }); }} onCancel={() => setCreating(false)} />}
 
+      {list.bar}
       <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 18, alignItems: "start" }}>
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-          {(rfqsQ.data ?? []).map((r) => (
-            <button key={r.id} onClick={() => setSelected(r.id)} style={{
+          {list.rows.map((r) => (
+            <button key={r.id} data-help="lst.open" onClick={() => setSelected(r.id)} style={{
               display: "block", width: "100%", textAlign: "left", padding: "12px 14px", cursor: "pointer",
               background: selected === r.id ? "color-mix(in oklab, var(--emerald-500) 12%, transparent)" : "transparent",
               border: 0, borderBottom: "1px solid var(--border)", color: "var(--text-strong)",
@@ -80,12 +85,11 @@ function RfqDetail({ rfqId }: { rfqId: number }) {
       {bidding && open && <BidForm rfq={rfq} onDone={() => { setBidding(false); refresh(); }} />}
 
       <h3 style={{ font: "600 15px var(--font-sans)", color: "var(--text-strong)", margin: "4px 0 10px" }}>{t("rfq.bidComparison")}</h3>
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("field.supplier")}</Th><Th right>{t("common.total")}</Th><Th>{t("common.status")}</Th><Th></Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {rfq.comparison.map((b) => (
               <tr key={b.id} style={{ borderTop: "1px solid var(--border)", background: b.is_lowest ? "color-mix(in oklab, var(--emerald-500) 8%, transparent)" : undefined }}>
                 <Td>{b.supplier_name} {b.is_lowest && <span style={{ marginInlineStart: 8, fontSize: 11, color: "var(--emerald-400)", border: "1px solid var(--emerald-500)", borderRadius: 999, padding: "1px 7px" }}>{t("rfq.lowest")}</span>}</Td>
@@ -95,9 +99,8 @@ function RfqDetail({ rfqId }: { rfqId: number }) {
               </tr>
             ))}
             {rfq.comparison.length === 0 && <tr><Td colSpan={4} muted>{t("rfq.noBids")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </>
   );
 }

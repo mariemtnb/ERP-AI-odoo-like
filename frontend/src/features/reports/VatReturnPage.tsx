@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { vatReturn, type VatBlock, type VatRateRow } from "@/api/reports";
 import { formatTnd } from "@/lib/tnLabels";
+import { MonthPicker } from "@/components/ui/period-picker";
+import { today } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 
 function monthRange(month: string) {
@@ -17,7 +19,7 @@ function monthRange(month: string) {
 
 export default function VatReturnPage() {
   const { t } = useI18n();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(today().slice(0, 7));
   const [carried, setCarried] = useState("");
   const { from, to } = monthRange(month);
   const carriedValue = carried.trim() === "" ? undefined : Number(carried);
@@ -34,8 +36,7 @@ export default function VatReturnPage() {
 
       <div className="mb-5 grid max-w-2xl gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="vat-month">{t("vat.period")}</Label>
-          <Input id="vat-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          <MonthPicker value={month} onChange={setMonth} />
         </div>
         <div>
           <Label htmlFor="vat-carried">{t("vat.carriedInput")}</Label>

@@ -20,6 +20,7 @@ class Sale extends Model
     protected $fillable = [
         'number', 'portal_token', 'customer_id', 'status', 'sale_date',
         'total_amount', 'stamp_duty', 'vat_regime', 'vat_document_number', 'suspended_vat', 'emailed_at', 'created_by', 'credit_override_by', 'credit_override_reason', 'staged_delivery', 'quote_valid_until',
+        'sold_at', 'agent_id',
     ];
 
     protected $attributes = ['status' => self::STATUS_DRAFT, 'total_amount' => 0, 'stamp_duty' => 0,
@@ -27,7 +28,7 @@ class Sale extends Model
 
     protected function casts(): array
     {
-        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'staged_delivery' => 'boolean', 'emailed_at' => 'datetime', 'quote_valid_until' => 'date:Y-m-d'];
+        return ['sale_date' => 'date:Y-m-d', 'total_amount' => Money::CAST, 'stamp_duty' => Money::CAST, 'suspended_vat' => Money::CAST, 'staged_delivery' => 'boolean', 'emailed_at' => 'datetime', 'sold_at' => 'datetime', 'quote_valid_until' => 'date:Y-m-d'];
     }
 
     /** A stable, hard-to-guess token for the customer's public view. */
@@ -74,6 +75,12 @@ class Sale extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** The person who made the sale, when it is not the one who typed it in. */
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'agent_id');
     }
 
     public function recomputeTotal(): void
@@ -123,7 +130,11 @@ class Sale extends Model
             'quote_response' => $this->quoteResponse?->toApi(),
             'emailed_at' => $this->emailed_at?->toISOString(),
             'created_by_email' => $this->creator?->email,
-            'lines' => $this->lines->map(fn ($l) => $l->toApi())->values()->all(),
+            'sold_at' => ($this->sold_at ?? $this->created_at)?->toISOString(),
+            'agent' => $this->agent_id ?? $this->created_by,
+            'agent_name' => ($this->agent ?? $this->creator)?->displayName(),
+            // What is left now: for the staff only, so not in the line the customer's page shows.
+            'lines' => $this->lines->map(fn ($l) => $l->toApi() + ['in_stock' => $l->product?->quantity_in_stock, 'unit' => $l->product?->unit])->values()->all(),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

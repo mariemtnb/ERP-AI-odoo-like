@@ -34,7 +34,9 @@ import {
 import { updateCompanyProfile } from "@/api/tunisia";
 import { useAuth } from "@/features/auth/AuthContext";
 import { formatTnd } from "@/lib/tnLabels";
+import { PeriodPicker } from "@/components/ui/period-picker";
 import { useI18n } from "@/lib/i18n";
+import { thisMonth } from "@/lib/period";
 
 type Tab = "tickets" | "closings" | "compliance";
 
@@ -44,11 +46,6 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle:
 const localNow = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const day = (offset = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
 /** Register journal: tickets, daily closings and the obligations of on-site consumption. */
@@ -258,8 +255,8 @@ function Closings() {
 /* ---------- compliance ---------- */
 function Compliance({ admin }: { admin: boolean }) {
   const { t } = useI18n();
-  const [from, setFrom] = useState(day(-30));
-  const [to, setTo] = useState(day());
+  const [period, setPeriod] = useState(thisMonth);
+  const { from, to } = period;
   const [error, setError] = useState("");
   const status = useQuery({ queryKey: ["pos-register"], queryFn: getRegisterStatus });
   const check = useMutation({ mutationFn: verifyJournal });
@@ -293,8 +290,7 @@ function Compliance({ admin }: { admin: boolean }) {
         <p className="text-sm text-text-3">{t("reg.integrityHint")}</p>
         <div className="flex flex-wrap items-end gap-2">
           <Button variant="secondary" loading={check.isPending} onClick={() => check.mutate()}><ShieldCheck className="h-4 w-4" /> {t("reg.verify")}</Button>
-          <Input type="date" className="w-40" aria-label={t("reg.from")} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input type="date" className="w-40" aria-label={t("reg.to")} value={to} onChange={(e) => setTo(e.target.value)} />
+          <PeriodPicker value={period} onChange={setPeriod} />
           <Button variant="secondary" disabled={!from || !to || to < from}
             onClick={() => { setError(""); exportJournal(from, to).catch((e) => setError(detail(e, t("reg.error")))); }}>
             <Download className="h-4 w-4" /> {t("reg.export")}

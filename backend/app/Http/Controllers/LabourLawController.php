@@ -12,7 +12,7 @@ use App\Models\SalaryGrid;
 use App\Services\HolidayService;
 use App\Services\PayrollService;
 use App\Services\SalaryGridService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -94,7 +94,13 @@ class LabourLawController extends Controller
 
     public function updateGrid(Request $request, SalaryGrid $grid)
     {
-        $grid->update($this->gridData($request, $grid));
+        $from = $request->validate(['apply_from' => ['nullable', 'date']])['apply_from'] ?? null;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $grid, $from) {
+            $grid->update($this->gridData($request, $grid));
+            if ($from) {
+                SalaryGridService::applyRaise($grid->refresh(), $from, $request->user());
+            }
+        });
 
         return response()->json($grid->refresh()->toApi());
     }

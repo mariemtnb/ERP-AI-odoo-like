@@ -30,6 +30,12 @@ class StockMovementController extends Controller
         if ($ref = $request->query('reference_type')) {
             $query->where('reference_type', $ref);
         }
+        if ($from = $request->date('from')) {
+            $query->whereDate('created_at', '>=', $from->toDateString());
+        }
+        if ($to = $request->date('to')) {
+            $query->whereDate('created_at', '<=', $to->toDateString());
+        }
         if ($search = $request->query('search')) {
             $query->where(fn ($q) => $q
                 ->whereHas('product', fn ($p) => $p
@@ -49,7 +55,7 @@ class StockMovementController extends Controller
             'product' => ['required', 'integer', 'exists:products,id'],
             'movement_type' => ['required', Rule::in(['in', 'out', 'adjustment'])],
             'quantity' => ['required', 'numeric'],
-            'reason' => ['sometimes', 'string', 'max:255'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:255'],
             'warehouse' => ['sometimes', 'nullable', 'integer', \App\Models\Warehouse::storage()],
         ]);
 

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { listProducts } from "@/api/catalog";
 import { getLotAlerts, listLots, receiveLot, type StockLot } from "@/api/lots";
 import type { Product } from "@/types";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 
 const STATUS: Record<StockLot["status"], { fg: string; bg: string; bd: string }> = {
@@ -44,14 +45,13 @@ export default function LotsPage() {
 
       {receiving && <ReceiveLot onDone={() => { setReceiving(false); refresh(); }} onCancel={() => setReceiving(false)} />}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead>
+      <DataTable>
+          <THead>
             <tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
               <Th>{t("lots.col.lot")}</Th><Th>{t("field.product")}</Th><Th>{t("inv.warehouse")}</Th><Th>{t("lots.expiry")}</Th><Th right>{t("lots.days")}</Th><Th right>{t("docs.qty")}</Th><Th>{t("common.status")}</Th>
             </tr>
-          </thead>
-          <tbody>
+          </THead>
+          <TBody>
             {(lotsQ.data?.results ?? []).map((l) => {
               const s = STATUS[l.status];
               return (
@@ -61,7 +61,7 @@ export default function LotsPage() {
                   <Td>{l.warehouse_name ?? "—"}</Td>
                   <Td mono>{l.expiry_date ?? "—"}</Td>
                   <Td right mono>{l.days_to_expiry ?? "—"}</Td>
-                  <Td right mono>{Number(l.quantity).toFixed(3)}</Td>
+                  <Td right mono>{Number(l.quantity)}</Td>
                   <Td>
                     <span style={{ fontSize: 12, fontWeight: 600, color: s.fg, background: s.bg, border: `1px solid ${s.bd}`, borderRadius: 999, padding: "2px 10px" }}>
                       {t(`lots.status.${l.status}`)}
@@ -71,9 +71,8 @@ export default function LotsPage() {
               );
             })}
             {lotsQ.data?.results.length === 0 && <tr><Td colSpan={7} muted>{t("lots.none")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

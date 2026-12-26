@@ -67,7 +67,8 @@ class PayrollDeclarationService
     public static function computeCnss(int $year, int $quarter): array
     {
         [$from, $to] = self::quarterRange($year, $quarter);
-        $slips = self::payslips($from, $to);
+        // CNRPS and uninsured employees are not declared to the CNSS.
+        $slips = self::payslips($from, $to)->where('social_fund', 'cnss');
         $firstMonth = ($quarter - 1) * 3 + 1;
 
         $rows = [];
@@ -75,7 +76,7 @@ class PayrollDeclarationService
             $e = $group->first()->employee;
             $months = [0.0, 0.0, 0.0];
             foreach ($group as $s) {
-                $months[(int) $s->run->period_month->month - $firstMonth] += (float) $s->gross_pay;
+                $months[(int) $s->run->period_month->month - $firstMonth] += (float) $s->social_base;
             }
             $rows[] = [
                 'employee_id' => (int) $employeeId,

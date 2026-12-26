@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { noteDrawn } from "./help";
 import { STRINGS, type Lang } from "./translations";
 
 export type { Lang } from "./translations";
@@ -79,7 +80,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<I18n>(
-    () => ({ lang, dir: dirFor(lang), setLang, t: (key: string) => lookup(lang, key) }),
+    () => ({ lang, dir: dirFor(lang), setLang, t: (key: string) => { noteDrawn(key); return lookup(lang, key); } }),
     [lang, setLang]
   );
 

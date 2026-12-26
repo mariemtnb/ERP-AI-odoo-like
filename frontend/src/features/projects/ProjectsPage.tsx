@@ -4,6 +4,8 @@ import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/AuthContext";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
+import { useCardFilter } from "@/components/ui/filter-bar";
 import { useI18n } from "@/lib/i18n";
 import * as api from "@/api/projects";
 
@@ -14,6 +16,10 @@ export default function ProjectsPage() {
   const qc = useQueryClient();
   const projectsQ = useQuery({ queryKey: ["projects"], queryFn: api.listProjectsApi });
   const [selected, setSelected] = useState<number | null>(null);
+  const list = useCardFilter(projectsQ.data, (p) => [p.name, p.customer_name], [
+    { key: "customer", label: t("field.customer"), get: (p) => p.customer_name },
+    { key: "status", label: t("common.status"), get: (p) => p.status, name: (v) => t(`prj.status.${v}`) },
+  ]);
   const [adding, setAdding] = useState(false);
 
   return (
@@ -24,10 +30,11 @@ export default function ProjectsPage() {
 
       {adding && <NewProject onDone={() => { setAdding(false); qc.invalidateQueries({ queryKey: ["projects"] }); }} onCancel={() => setAdding(false)} />}
 
+      {list.bar}
       <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 18, alignItems: "start" }}>
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-          {(projectsQ.data ?? []).map((p) => (
-            <button key={p.id} onClick={() => setSelected(p.id)} style={{
+          {list.rows.map((p) => (
+            <button key={p.id} data-help="lst.open" onClick={() => setSelected(p.id)} style={{
               display: "block", width: "100%", textAlign: "left", padding: "12px 14px", cursor: "pointer",
               background: selected === p.id ? "color-mix(in oklab, var(--emerald-500) 12%, transparent)" : "transparent",
               border: 0, borderBottom: "1px solid var(--border)", color: "var(--text-strong)",
@@ -151,14 +158,12 @@ function Panel({ children }: { children: React.ReactNode }) {
 }
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-        <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+    <DataTable>
+        <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
           {head.map((h, i) => <th key={i} style={{ padding: "10px 14px", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", textAlign: i === 2 ? "right" : "left" }}>{h}</th>)}
-        </tr></thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+        </tr></THead>
+        <TBody>{children}</TBody>
+      </DataTable>
   );
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

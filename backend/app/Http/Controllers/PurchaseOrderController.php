@@ -24,6 +24,12 @@ class PurchaseOrderController extends Controller
         if ($supplier = $request->query('supplier')) {
             $query->where('supplier_id', $supplier);
         }
+        if ($from = $request->date('from')) {
+            $query->whereDate('order_date', '>=', $from->toDateString());
+        }
+        if ($to = $request->date('to')) {
+            $query->whereDate('order_date', '<=', $to->toDateString());
+        }
         if ($search = $request->query('search')) {
             $query->where(fn ($q) => $q
                 ->where('number', 'ilike', "%{$search}%")
@@ -40,6 +46,7 @@ class PurchaseOrderController extends Controller
         return $request->validate([
             'supplier' => ['required', 'integer', 'exists:suppliers,id'],
             'order_date' => ['required', 'date'],
+            'expected_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:order_date'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product' => ['required', 'integer', 'exists:products,id'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
@@ -58,6 +65,7 @@ class PurchaseOrderController extends Controller
                 'number' => DocumentService::nextNumber('PO', PurchaseOrder::class),
                 'supplier_id' => $data['supplier'],
                 'order_date' => $data['order_date'],
+                'expected_date' => $data['expected_date'] ?? null,
                 'created_by' => $request->user()->id,
             ]);
             foreach ($data['lines'] as $line) {
@@ -93,7 +101,7 @@ class PurchaseOrderController extends Controller
             $purchase->update([
                 'supplier_id' => $data['supplier'],
                 'order_date' => $data['order_date'],
-            ]);
+            ] + (array_key_exists('expected_date', $data) ? ['expected_date' => $data['expected_date']] : []));
             $purchase->lines()->delete();
             foreach ($data['lines'] as $line) {
                 PurchaseOrderLine::create([
@@ -106,6 +114,18 @@ class PurchaseOrderController extends Controller
             }
             $purchase->load('lines')->recomputeTotal();
         });
+
+        return response()->json($purchase->load(self::WITH)->toApi());
+    }
+
+    /** The supplier announced a (new) delivery date. */
+    public function expected(Request $request, PurchaseOrder $purchase)
+    {
+        $data = $request->validate(['expected_date' => ['present', 'nullable', 'date']]);
+        if (! in_array($purchase->status, [PurchaseOrder::STATUS_DRAFT, PurchaseOrder::STATUS_PENDING_APPROVAL, PurchaseOrder::STATUS_CONFIRMED, PurchaseOrder::STATUS_PARTIAL], true)) {
+            return response()->json(['detail' => 'Nothing is expected on this order any more.'], 409);
+        }
+        $purchase->update($data);
 
         return response()->json($purchase->load(self::WITH)->toApi());
     }

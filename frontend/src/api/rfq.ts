@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface RfqLine {
@@ -31,8 +31,7 @@ export interface Bid {
 }
 
 export async function listRfqs() {
-  const { data } = await api.get<Paginated<Rfq>>("/rfqs/", { params: { page_size: 100 } });
-  return data.results;
+  return (await getAll<Paginated<Rfq>>("/rfqs/")).results;
 }
 export async function getRfq(id: number) {
   const { data } = await api.get<Rfq & { comparison: Bid[] }>(`/rfqs/${id}/`);

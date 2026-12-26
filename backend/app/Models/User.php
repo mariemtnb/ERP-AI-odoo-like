@@ -94,4 +94,10 @@ class User extends Authenticatable implements JWTSubject
     {
         $this->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_step' => null])->save();
     }
+
+    /** "Prénom Nom", or the e-mail when no name was given. */
+    public function displayName(): string
+    {
+        return trim("{$this->first_name} {$this->last_name}") ?: $this->email;
+    }
 }

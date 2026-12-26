@@ -10,7 +10,7 @@ use App\Models\Employee;
 use App\Models\Payment;
 use App\Services\EmployerDeclarationService;
 use App\Services\PayrollDeclarationService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

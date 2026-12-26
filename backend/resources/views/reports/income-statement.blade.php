@@ -1,3 +1,4 @@
+@php $day = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—'; @endphp
 <!DOCTYPE html>
 <html>
 <head>
@@ -20,41 +21,41 @@
   </style>
 </head>
 <body>
-  <h1><span class="brand">Intelligent ERP</span> — {{ $title }}</h1>
+  <h1>@tb('Compte de résultat')</h1>
   <p class="sub">
-    @if($date_from || $date_to) Period: {{ $date_from ?? '—' }} → {{ $date_to ?? '—' }} · @endif
-    Generated on {{ now()->format('Y-m-d H:i') }}
+    @if($date_from || $date_to) @t('Du {a} au {b}', $day($date_from), $day($date_to)) · @endif
+    @t('Édité le {a}', now('Africa/Tunis')->format('d/m/Y H:i'))
   </p>
 
-  <h2>Income</h2>
+  <h2>@tb('Produits')</h2>
   <table>
-    <thead><tr><th>Code</th><th>Account</th><th class="r">Amount</th></tr></thead>
+    <thead><tr><th>@tb('Code')</th><th>@tb('Compte')</th><th class="r">@tb('Montant')</th></tr></thead>
     <tbody>
       @forelse($income as $r)
-        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 3) }}</td></tr>
+        <tr><td>{{ $r['code'] }}</td><td>@t(\App\Support\PrintLang::account($r['name']))</td><td class="r">{{ number_format($r['balance'], 3, ',', ' ') }}</td></tr>
       @empty
-        <tr><td colspan="3">No income recorded in this period.</td></tr>
+        <tr><td colspan="3">@t('Aucun produit sur cette période').</td></tr>
       @endforelse
-      <tr class="subtotal"><td colspan="2">Total income</td><td class="r">{{ number_format($total_income, 3) }}</td></tr>
+      <tr class="subtotal"><td colspan="2">@t('Total des produits')</td><td class="r">{{ number_format($total_income, 3, ',', ' ') }}</td></tr>
     </tbody>
   </table>
 
-  <h2>Expenses</h2>
+  <h2>@tb('Charges')</h2>
   <table>
-    <thead><tr><th>Code</th><th>Account</th><th class="r">Amount</th></tr></thead>
+    <thead><tr><th>@tb('Code')</th><th>@tb('Compte')</th><th class="r">@tb('Montant')</th></tr></thead>
     <tbody>
       @forelse($expenses as $r)
-        <tr><td>{{ $r['code'] }}</td><td>{{ $r['name'] }}</td><td class="r">{{ number_format($r['balance'], 3) }}</td></tr>
+        <tr><td>{{ $r['code'] }}</td><td>@t(\App\Support\PrintLang::account($r['name']))</td><td class="r">{{ number_format($r['balance'], 3, ',', ' ') }}</td></tr>
       @empty
-        <tr><td colspan="3">No expenses recorded in this period.</td></tr>
+        <tr><td colspan="3">@t('Aucune charge sur cette période').</td></tr>
       @endforelse
-      <tr class="subtotal"><td colspan="2">Total expenses</td><td class="r">{{ number_format($total_expenses, 3) }}</td></tr>
+      <tr class="subtotal"><td colspan="2">@t('Total des charges')</td><td class="r">{{ number_format($total_expenses, 3, ',', ' ') }}</td></tr>
     </tbody>
   </table>
 
   <p class="net">
-    Net {{ $net_profit >= 0 ? 'profit' : 'loss' }}:
-    <span class="{{ $net_profit >= 0 ? 'profit' : 'loss' }}">{{ number_format(abs($net_profit), 3) }}</span>
+    @if ($net_profit >= 0) @t('Bénéfice net') @else @t('Perte nette') @endif :
+    <span class="{{ $net_profit >= 0 ? 'profit' : 'loss' }}">{{ number_format(abs($net_profit), 3, ',', ' ') }}</span>
   </p>
 </body>
 </html>

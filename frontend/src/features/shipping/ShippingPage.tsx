@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { listCustomers } from "@/api/subscriptions";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ShipForm } from "@/features/shipping/ShipForm";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 import * as sh from "@/api/shipping";
 
@@ -55,12 +56,11 @@ export default function ShippingPage() {
         ))}
       </div>
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("ship.col.shipment")}</Th><Th>{t("field.customer")}</Th><Th>{t("ship.carrier")}</Th><Th>{t("ship.tracking")}</Th><Th>{t("common.status")}</Th><Th></Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {(listQ.data ?? []).map((s) => (
               <tr key={s.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <Td mono>{s.number}{s.sale_number && <span style={{ color: "var(--text-muted)" }}> · {s.sale_number}</span>}
@@ -82,9 +82,8 @@ export default function ShippingPage() {
               </tr>
             ))}
             {listQ.data?.length === 0 && <tr><Td colSpan={6} muted>{t("ship.none")}</Td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

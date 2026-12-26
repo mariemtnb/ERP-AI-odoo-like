@@ -94,6 +94,8 @@ Route::prefix('v1')->group(function () {
         Route::get('products', [ProductController::class, 'index']);
         Route::get('products/lookup', [\App\Http\Controllers\BarcodeController::class, 'lookup']);
         Route::get('products/labels', [\App\Http\Controllers\BarcodeController::class, 'labels'])->middleware('role:admin,manager');
+        Route::get('products/pricing', [ProductController::class, 'pricing']);
+        Route::get('products/{product}/image', [ProductController::class, 'image']);
         Route::get('products/{product}', [ProductController::class, 'show']);
         Route::get('stock/movements', [StockMovementController::class, 'index']);
         Route::get('stock/movements/{movement}', [StockMovementController::class, 'show']);
@@ -121,6 +123,8 @@ Route::prefix('v1')->group(function () {
             Route::post('products/barcodes', [\App\Http\Controllers\BarcodeController::class, 'generate']);
             Route::match(['put', 'patch'], 'products/{product}', [ProductController::class, 'update']);
             Route::delete('products/{product}', [ProductController::class, 'destroy']);
+            Route::post('products/{product}/image', [ProductController::class, 'storeImage']);
+            Route::delete('products/{product}/image', [ProductController::class, 'destroyImage']);
             Route::post('stock/movements', [StockMovementController::class, 'store']);
         });
 
@@ -151,6 +155,7 @@ Route::prefix('v1')->group(function () {
             Route::post('purchases', [PurchaseOrderController::class, 'store']);
             Route::match(['put', 'patch'], 'purchases/{purchase}', [PurchaseOrderController::class, 'update']);
             Route::delete('purchases/{purchase}', [PurchaseOrderController::class, 'destroy']);
+            Route::patch('purchases/{purchase}/expected', [PurchaseOrderController::class, 'expected']);
             Route::post('purchases/{purchase}/confirm', [PurchaseOrderController::class, 'confirm']);
             Route::post('purchases/{purchase}/receive', [PurchaseOrderController::class, 'receive']);
             Route::post('purchases/{purchase}/close', [PurchaseOrderController::class, 'close']);
@@ -196,6 +201,7 @@ Route::prefix('v1')->group(function () {
         // --- sales: everyone reads & creates/confirms (employees sell) ---
         Route::get('sales', [SaleController::class, 'index']);
         Route::post('sales', [SaleController::class, 'store']);
+        Route::get('sales/agents', [SaleController::class, 'agents']);
         Route::get('sales/{sale}', [SaleController::class, 'show']);
         Route::delete('sales/{sale}', [SaleController::class, 'destroy']);
         Route::post('sales/{sale}/confirm', [SaleController::class, 'confirm']);
@@ -333,6 +339,61 @@ Route::prefix('v1')->group(function () {
                 ->whereIn('status', ['open', 'in_progress', 'resolved', 'closed']);
         });
 
+        // --- remarks and complaints ---
+        Route::middleware('feature:remarks')->controller(\App\Http\Controllers\RemarkController::class)->prefix('remarks')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('subjects', 'subjects');
+            Route::get('people', 'people')->middleware('role:admin,manager');
+            Route::get('pdf', 'pdf');
+            Route::patch('{remark}', 'update')->whereNumber('remark');
+            Route::post('{remark}/status', 'status')->whereNumber('remark');
+            Route::delete('{remark}', 'destroy')->whereNumber('remark');
+        });
+
+        // --- purchase requests: anyone asks, managers decide ---
+        Route::controller(\App\Http\Controllers\PurchaseRequestController::class)->prefix('purchase-requests')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::post('{purchaseRequest}/cancel', 'cancel');
+            Route::get('{purchaseRequest}/pdf', 'pdf');
+            Route::middleware('role:admin,manager')->group(function () {
+                Route::post('{purchaseRequest}/decide', 'decide');
+                Route::post('{purchaseRequest}/order', 'order');
+                Route::post('{purchaseRequest}/rfq', 'rfq');
+            });
+        });
+        Route::middleware('role:admin,manager')->controller(\App\Http\Controllers\SupplierReturnController::class)->prefix('supplier-returns')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('orders', 'orders');
+            Route::patch('{supplierReturn}', 'update');
+            Route::get('{supplierReturn}/pdf', 'pdf');
+        });
+
+        // --- maintenance: everyone sees equipment and reports breakdowns; managers run the rest ---
+        Route::middleware('feature:maintenance')->group(function () {
+            $m = \App\Http\Controllers\MaintenanceController::class;
+            Route::get('equipment', [$m, 'equipment']);
+            Route::get('equipment/{equipment}', [$m, 'showEquipment']);
+            Route::get('maintenance', [$m, 'index']);
+            Route::post('maintenance', [$m, 'store']);
+            Route::post('maintenance/{maintenance}/start', [$m, 'start']);
+            Route::post('maintenance/{maintenance}/finish', [$m, 'finish']);
+            Route::middleware('role:admin,manager')->group(function () use ($m) {
+                Route::post('equipment', [$m, 'storeEquipment']);
+                Route::patch('equipment/{equipment}', [$m, 'updateEquipment']);
+                Route::post('equipment/{equipment}/retire', [$m, 'retire']);
+                Route::post('equipment/{equipment}/plans', [$m, 'storePlan']);
+                Route::patch('maintenance/plans/{plan}', [$m, 'updatePlan']);
+                Route::get('maintenance/options', [$m, 'options']);
+                Route::post('maintenance/{maintenance}/assign', [$m, 'assign']);
+                Route::post('maintenance/{maintenance}/cancel', [$m, 'cancel']);
+                Route::post('maintenance/{maintenance}/costs', [$m, 'addCost']);
+                Route::delete('maintenance/costs/{cost}', [$m, 'removeCost']);
+            });
+        });
+
         // --- procurement: RFQ & vendor bids. Managers/admins only ---
         Route::middleware('role:admin,manager')->group(function () {
             Route::get('rfqs', [\App\Http\Controllers\RfqController::class, 'index']);
@@ -362,9 +423,17 @@ Route::prefix('v1')->group(function () {
         Route::get('work-orders/{workOrder}', [\App\Http\Controllers\ManufacturingController::class, 'woShow']);
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('boms', [\App\Http\Controllers\ManufacturingController::class, 'bomStore']);
+            Route::put('boms/{bom}', [\App\Http\Controllers\ManufacturingController::class, 'bomUpdate']);
+            Route::patch('work-orders/{workOrder}', [\App\Http\Controllers\ManufacturingController::class, 'woUpdate']);
+            Route::get('work-orders/{workOrder}/pdf', [\App\Http\Controllers\ManufacturingController::class, 'woPdf']);
+            Route::post('work-orders/{workOrder}/produce', [\App\Http\Controllers\ManufacturingController::class, 'woProduce']);
+            Route::post('work-orders/{workOrder}/steps/{index}', [\App\Http\Controllers\ManufacturingController::class, 'woStep'])->whereNumber('index');
+            Route::get('production/needs', [\App\Http\Controllers\ManufacturingController::class, 'needs']);
+            Route::get('production/options', [\App\Http\Controllers\ManufacturingController::class, 'options']);
+            Route::get('production/report', [\App\Http\Controllers\ActivityReportController::class, 'production']);
             Route::post('work-orders', [\App\Http\Controllers\ManufacturingController::class, 'woStore']);
             Route::post('work-orders/{workOrder}/{action}', [\App\Http\Controllers\ManufacturingController::class, 'woAction'])
-                ->whereIn('action', ['start', 'complete', 'cancel']);
+                ->whereIn('action', ['start', 'complete', 'close', 'cancel']);
         });
 
         // --- fixed assets & depreciation: everyone reads; managers/admins manage ---
@@ -392,6 +461,8 @@ Route::prefix('v1')->group(function () {
             Route::post('expenses', [$hr, 'submitClaim']);
             // approvals: managers/admins only
             Route::middleware('role:admin,manager')->group(function () use ($hr) {
+                Route::get('leave/overview', [$hr, 'leaveOverview']);
+                Route::get('leave/{leaveRequest}/slip', [$hr, 'leaveSlip']);
                 Route::post('leave/{leaveRequest}/{decision}', [$hr, 'decideLeave'])->whereIn('decision', ['approve', 'reject']);
                 Route::post('expenses/{expenseClaim}/{decision}', [$hr, 'decideClaim'])->whereIn('decision', ['approve', 'reject', 'reimburse']);
                 $ll = \App\Http\Controllers\LabourLawController::class;
@@ -545,6 +616,7 @@ Route::prefix('v1')->group(function () {
             Route::get('withholdings', [\App\Http\Controllers\WithholdingController::class, 'index']);
             Route::get('withholdings/export', [\App\Http\Controllers\WithholdingController::class, 'export']);
             Route::get('payments/{payment}/certificate', [\App\Http\Controllers\WithholdingController::class, 'certificate']);
+            Route::get('payments/{payment}/certificate/official', [\App\Http\Controllers\OfficialFormController::class, 'withholding']);
         });
 
         // --- cash payments from 5 000 TND (managers and admins) ---
@@ -606,6 +678,8 @@ Route::prefix('v1')->group(function () {
             Route::post('corporate-tax/returns/{return}/file', [\App\Http\Controllers\CorporateTaxController::class, 'file']);
             Route::post('corporate-tax/returns/{return}/pay', [\App\Http\Controllers\CorporateTaxController::class, 'pay']);
             Route::get('corporate-tax/returns/{return}/pdf', [\App\Http\Controllers\CorporateTaxController::class, 'pdf']);
+            Route::get('corporate-tax/returns/{return}/official', [\App\Http\Controllers\OfficialFormController::class, 'corporateTax']);
+            Route::get('corporate-tax/installments/{installment}/official', [\App\Http\Controllers\OfficialFormController::class, 'installment']);
             Route::post('corporate-tax/installments', [\App\Http\Controllers\CorporateTaxController::class, 'generateInstallments']);
             Route::post('corporate-tax/installments/{installment}/pay', [\App\Http\Controllers\CorporateTaxController::class, 'payInstallment']);
         });
@@ -621,6 +695,8 @@ Route::prefix('v1')->group(function () {
             Route::get('employer-declaration/{year}', [\App\Http\Controllers\PayrollDeclarationController::class, 'employer'])->whereNumber('year');
             Route::get('employer-declaration/{year}/files', [\App\Http\Controllers\PayrollDeclarationController::class, 'employerFiles'])->whereNumber('year');
             Route::get('employer-declaration/{year}/certificates/{employee}', [\App\Http\Controllers\PayrollDeclarationController::class, 'certificate'])->whereNumber('year');
+            Route::get('employer-declaration/{year}/certificates/{employee}/official', [\App\Http\Controllers\OfficialFormController::class, 'salary'])->whereNumber('year');
+            Route::get('employer-declaration/{year}/official', [\App\Http\Controllers\OfficialFormController::class, 'employer'])->whereNumber('year');
         });
 
         // --- recouvrement (credit control & collections) ---
@@ -711,6 +787,9 @@ Route::prefix('v1')->group(function () {
             Route::get('tax-declarations/preview', [\App\Http\Controllers\TaxDeclarationController::class, 'preview']);
             Route::get('tax-declarations/{declaration}', [\App\Http\Controllers\TaxDeclarationController::class, 'show'])->whereNumber('declaration');
             Route::get('tax-declarations/{declaration}/pdf', [\App\Http\Controllers\TaxDeclarationController::class, 'pdf']);
+            Route::get('tax-declarations/{declaration}/official', [\App\Http\Controllers\OfficialFormController::class, 'monthly']);
+            Route::get('official-forms', [\App\Http\Controllers\OfficialFormController::class, 'index']);
+            Route::get('official-forms/{form}', [\App\Http\Controllers\OfficialFormController::class, 'blank']);
             Route::get('tax-declarations/{declaration}/receipt', [\App\Http\Controllers\TaxDeclarationController::class, 'downloadReceipt']);
             Route::post('tax-declarations', [\App\Http\Controllers\TaxDeclarationController::class, 'store']);
             Route::post('tax-declarations/{declaration}/refresh', [\App\Http\Controllers\TaxDeclarationController::class, 'refresh']);
@@ -761,16 +840,49 @@ Route::prefix('v1')->group(function () {
             Route::get('payroll/runs/{run}', [PayrollController::class, 'showRun']);
             Route::get('payroll/settings', [PayrollController::class, 'settings']);
 
-            Route::middleware('role:admin,manager')->group(function () {
+            // hours, lateness and absences; social cover; pay items
+            $wt = \App\Http\Controllers\WorkTimeController::class;
+            Route::get('payroll/time', [$wt, 'index']);
+            Route::get('payroll/time/summary', [$wt, 'summary']);
+            Route::get('payroll/time/suggest-rate', [$wt, 'suggestRate']);
+            Route::get('payroll/schemes', [$wt, 'schemes']);
+            Route::get('payroll/items', [$wt, 'items']);
+            Route::post('payroll/simulate', [$wt, 'simulate']);
+
+            Route::middleware('role:admin,manager')->group(function () use ($wt) {
                 Route::post('employees', [PayrollController::class, 'storeEmployee']);
                 Route::match(['put', 'patch'], 'payroll/settings', [PayrollController::class, 'updateSettings']);
                 Route::match(['put', 'patch'], 'employees/{employee}', [PayrollController::class, 'updateEmployee']);
 
                 Route::post('advances', [PayrollController::class, 'requestAdvance']);
+                // repeating bonuses, raises and back pay, tax details, payroll documents
+                $pa = \App\Http\Controllers\PayAutomationController::class;
+                Route::get('payroll/employee-items', [$pa, 'items']);
+                Route::post('payroll/employee-items', [$pa, 'storeItem']);
+                Route::match(['put', 'patch'], 'payroll/employee-items/{payItem}', [$pa, 'updateItem']);
+                Route::delete('payroll/employee-items/{payItem}', [$pa, 'destroyItem']);
+                Route::post('payroll/raise', [$pa, 'raise']);
+                Route::get('payroll/back-pay', [$pa, 'backPay']);
+                Route::post('payroll/payslips/{payslip}/advances', [$pa, 'recoverAdvances']);
+                Route::get('payroll/taxes', [$pa, 'taxes']);
+                Route::get('payroll/taxes/{employee}', [$pa, 'taxSteps']);
+                Route::get('payroll/payslips/{payslip}/pdf', [$pa, 'payslip']);
+                Route::get('payroll/runs/{run}/payslips', [$pa, 'runPayslips']);
+                Route::get('payroll/journal', [$pa, 'journal']);
+                Route::get('employees/{employee}/pay-record/{year}', [$pa, 'record'])->whereNumber('year');
+
                 Route::post('advances/{advance}/pay', [PayrollController::class, 'payAdvance']);
                 Route::post('advances/{advance}/cancel', [PayrollController::class, 'cancelAdvance']);
 
                 Route::post('payroll/runs', [PayrollController::class, 'createRun']);
+                Route::post('payroll/time', [$wt, 'store']);
+                Route::match(['put', 'patch'], 'payroll/time/{entry}', [$wt, 'update']);
+                Route::delete('payroll/time/{entry}', [$wt, 'destroy']);
+                Route::post('payroll/schemes', [$wt, 'storeScheme']);
+                Route::match(['put', 'patch'], 'payroll/schemes/{scheme}', [$wt, 'updateScheme']);
+                Route::post('payroll/items', [$wt, 'storeItem']);
+                Route::match(['put', 'patch'], 'payroll/items/{item}', [$wt, 'updateItem']);
+                Route::post('payroll/payslips/{payslip}/items', [$wt, 'addItem']);
                 Route::post('payroll/payslips/{payslip}/lines', [PayrollController::class, 'addLine']);
                 Route::delete('payroll/lines/{line}', [PayrollController::class, 'removeLine']);
                 Route::post('payroll/runs/{run}/approve', [PayrollController::class, 'approveRun']);
@@ -803,6 +915,8 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:admin,manager')->group(function () {
             Route::get('reports/sales', [ReportingController::class, 'salesReport']);
             Route::get('reports/purchases', [ReportingController::class, 'purchasesReport']);
+            Route::get('reports/activity/{kind}', [\App\Http\Controllers\ActivityReportController::class, 'show']);
+            Route::get('supply-chain/{kind}', [\App\Http\Controllers\ActivityReportController::class, 'supply'])->whereIn('kind', ['demand', 'tracking', 'suppliers']);
             Route::get('reports/stock', [ReportingController::class, 'stockReport']);
             Route::get('reports/vat', [ReportingController::class, 'vatReturn']);
         });

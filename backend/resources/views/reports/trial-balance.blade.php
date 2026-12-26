@@ -1,3 +1,7 @@
+@php
+  $day = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—';
+  $types = ['asset' => 'Actif', 'liability' => 'Passif', 'equity' => 'Capitaux propres', 'income' => 'Produits', 'expense' => 'Charges'];
+@endphp
 <!DOCTYPE html>
 <html>
 <head>
@@ -16,32 +20,32 @@
   </style>
 </head>
 <body>
-  <h1><span class="brand">Intelligent ERP</span> — {{ $title }}</h1>
+  <h1>@tb('Balance générale')</h1>
   <p class="sub">
-    @if($date_from || $date_to) Period: {{ $date_from ?? '—' }} → {{ $date_to ?? '—' }} · @endif
-    Generated on {{ now()->format('Y-m-d H:i') }}
+    @if($date_from || $date_to) @t('Du {a} au {b}', $day($date_from), $day($date_to)) · @endif
+    @t('Édité le {a}', now('Africa/Tunis')->format('d/m/Y H:i'))
   </p>
 
   <table>
     <thead>
-      <tr><th>Code</th><th>Account</th><th>Type</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr>
+      <tr><th>@tb('Code')</th><th>@tb('Compte')</th><th>@tb('Type')</th><th class="r">@tb('Débit')</th><th class="r">@tb('Crédit')</th><th class="r">@tb('Solde')</th></tr>
     </thead>
     <tbody>
       @foreach($rows as $r)
       <tr>
         <td>{{ $r['code'] }}</td>
-        <td>{{ $r['name'] }}</td>
-        <td>{{ ucfirst($r['type']) }}</td>
-        <td class="r">{{ number_format($r['debit'], 3) }}</td>
-        <td class="r">{{ number_format($r['credit'], 3) }}</td>
-        <td class="r">{{ number_format($r['balance'], 3) }}</td>
+        <td>@t(\App\Support\PrintLang::account($r['name']))</td>
+        <td>@t($types[$r['type']] ?? $r['type'])</td>
+        <td class="r">{{ number_format($r['debit'], 3, ',', ' ') }}</td>
+        <td class="r">{{ number_format($r['credit'], 3, ',', ' ') }}</td>
+        <td class="r">{{ number_format($r['balance'], 3, ',', ' ') }}</td>
       </tr>
       @endforeach
       <tr class="totals">
-        <td colspan="3">Total</td>
-        <td class="r">{{ number_format($total_debit, 3) }}</td>
-        <td class="r">{{ number_format($total_credit, 3) }}</td>
-        <td class="r">{{ $total_debit == $total_credit ? 'Balanced' : 'OUT OF BALANCE' }}</td>
+        <td colspan="3">@t('Total')</td>
+        <td class="r">{{ number_format($total_debit, 3, ',', ' ') }}</td>
+        <td class="r">{{ number_format($total_credit, 3, ',', ' ') }}</td>
+        <td class="r">@if (abs($total_debit - $total_credit) < 0.0005) @t('Équilibrée') @else @t('DÉSÉQUILIBRÉE') @endif</td>
       </tr>
     </tbody>
   </table>

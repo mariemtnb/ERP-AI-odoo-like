@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileDown, Lock, RefreshCw, Send, Unlock, Upload, Wallet } from "lucide-react";
@@ -11,7 +12,7 @@ import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import {
-  createDeclaration, declarationAction, downloadDeclarationPdf, downloadDeclarationReceipt, getDeclaration,
+  createDeclaration, declarationAction, downloadDeclarationPdf, downloadOfficialDeclaration, downloadDeclarationReceipt, getDeclaration,
   listDeclarations, refreshDeclaration, uploadDeclarationReceipt, type Declaration,
 } from "@/api/declarations";
 import { listBankAccounts } from "@/api/tunisia";
@@ -209,6 +210,7 @@ function DeclarationDialog({ id, onClose, onChanged }: { id: number; onClose: ()
 
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           <Button variant="outline" onClick={() => downloadDeclarationPdf(d)}><FileDown className="h-4 w-4" /> {t("decl.pdf")}</Button>
+          <Button variant="outline" onClick={() => downloadOfficialDeclaration(d)}><FileDown className="h-4 w-4" /> {t("form.official")}</Button>
           {d.status === "draft" && (
             <Button onClick={() => run.mutate(() => declarationAction(id, "lock"))} disabled={run.isPending}><Lock className="h-4 w-4" /> {t("decl.lock")}</Button>
           )}
@@ -241,7 +243,7 @@ function DeclarationDialog({ id, onClose, onChanged }: { id: number; onClose: ()
 
 function FileDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (b: Record<string, unknown>) => void }) {
   const { t } = useI18n();
-  const [f, setF] = useState({ filed_at: new Date().toISOString().slice(0, 10), filing_reference: "" });
+  const [f, setF] = useState({ filed_at: today(), filing_reference: "" });
   return (
     <Dialog open onClose={onClose} title={t("decl.file")} className="max-w-md">
       <form className="space-y-3" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(f); }}>
@@ -259,7 +261,7 @@ function PayDialog({ d, onClose, onSubmit }: { d: Declaration; onClose: () => vo
   const { t } = useI18n();
   const accounts = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts() });
   const [f, setF] = useState({
-    paid_at: new Date().toISOString().slice(0, 10), payment_method: "bank_transfer", bank_account_id: "",
+    paid_at: today(), payment_method: "bank_transfer", bank_account_id: "",
     receipt_number: "", recette_name: d.recette_name, recette_code: d.recette_code,
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));

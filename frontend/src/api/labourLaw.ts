@@ -65,6 +65,8 @@ export interface GridInput {
   base_salary: number;
   step_years: number | null;
   is_active: boolean;
+  /** Also raise the employees in this cell from this day. */
+  apply_from?: string | null;
 }
 
 export const listGrids = async () => (await api.get<SalaryGrid[]>("/payroll/grids")).data;
@@ -100,7 +102,16 @@ export const salaryHistory = async (employeeId: number) =>
 
 export interface OvertimeRate { code: string; label: string; rate: number }
 
+export interface AbsenceType { code: string; label: string; paid_percent: number; paid_percent_cnrps: number; certificate: boolean }
+
 export interface LabourSettings {
+  cnss_employee_rate: number;
+  cnss_employer_rate: number;
+  job_loss_employee_rate: number;
+  job_loss_employer_rate: number;
+  monthly_days: number;
+  monthly_hours: number;
+  absence_types: AbsenceType[];
   leave_days_per_month: number;
   leave_count_saturday: boolean;
   weekly_hours: number;
