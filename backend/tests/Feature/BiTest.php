@@ -104,4 +104,13 @@ class BiTest extends TestCase
         $employee = User::create(['email' => 'e@t.t', 'password' => 'x', 'role' => 'employee']);
         $this->actingAs($employee, 'api')->postJson('/api/v1/bi/run', ['group_by' => 'month', 'measure' => 'total'])->assertForbidden();
     }
+
+    public function test_only_the_chosen_dates_count(): void
+    {
+        $this->assertSame(['2026-02'], collect(BiService::run('sales', 'month', 'total', '2026-02-01', '2026-02-28'))->pluck('label')->all());
+        $day = BiService::run('sales', 'customer', 'total', '2026-02-20', '2026-02-20');
+        $this->assertSame(['Alpha'], collect($day)->pluck('label')->all());
+        $this->assertEqualsWithDelta(4, $day[0]['value'], 0.001);
+        $this->assertCount(1, BiService::run('sales', 'year', 'total'));
+    }
 }

@@ -4,12 +4,12 @@
 </head><body>
 @include('reports._fs-style')
 <div class="foot"><span>{{ $count->number }} — {{ $count->warehouse?->name }}</span></div>
-<h1>FEUILLE DE COMPTAGE — INVENTAIRE PHYSIQUE</h1>
-<div class="sub">{{ $count->number }} · Dépôt : {{ $count->warehouse?->name }} · Date : {{ $count->count_date->format('d/m/Y') }}{{ $blind ? ' · comptage à l’aveugle' : '' }}</div>
+<h1>@tb('FEUILLE DE COMPTAGE') — @tb('INVENTAIRE PHYSIQUE')</h1>
+<div class="sub">{{ $count->number }} · @t('Dépôt') : {{ $count->warehouse?->name }} · @t('Date') : {{ $count->count_date->format('d/m/Y') }}@if ($blind) · @t('comptage à l’aveugle') @endif</div>
 <table class="g">
-  <tr><th style="width:12%">Réf.</th><th>Article</th><th style="width:14%">Lot / péremption</th><th style="width:7%">Unité</th>
-    @unless($blind)<th class="r" style="width:11%">Qté théorique</th>@endunless
-    <th class="r" style="width:13%">Qté comptée</th><th style="width:18%">Observation</th></tr>
+  <tr><th style="width:12%">@tb('Réf').</th><th>@tb('Article')</th><th style="width:14%">@tb('Lot / péremption')</th><th style="width:7%">@tb('Unité')</th>
+    @unless($blind)<th class="r" style="width:11%">@tb('Qté théorique')</th>@endunless
+    <th class="r" style="width:13%">@tb('Qté comptée')</th><th style="width:18%">@tb('Observation')</th></tr>
   @foreach ($lines as $l)
     <tr @if(!$l->stock_lot_id) style="font-weight:bold" @endif>
       <td>{{ $l->stock_lot_id ? '' : $l->product?->sku }}</td>
@@ -21,5 +21,5 @@
     </tr>
   @endforeach
 </table>
-<table class="head" style="margin-top:18px"><tr><td>Compté par : ______________________</td><td>Contrôlé par : ______________________</td><td class="r">Signature</td></tr></table>
+<table class="head" style="margin-top:18px"><tr><td>@t('Compté par') : ______________________</td><td>@t('Contrôlé par') : ______________________</td><td class="r">@t('Signature')</td></tr></table>
 </body></html>

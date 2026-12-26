@@ -22,13 +22,14 @@ class Employee extends Model
         'end_date', 'phone', 'email', 'rib', 'bank_account_id', 'is_active', 'notes',
         'cin', 'id_type', 'cnss_number', 'marital_status', 'address',
         'salary_grid_id', 'grid_step_since', 'leave_opening_balance', 'leave_opening_date',
+        'title', 'qualifications', 'social_fund', 'social_scheme_id',
     ];
 
     protected $attributes = [
         'last_name' => '', 'job_title' => '', 'department' => '', 'base_salary' => 0,
         'head_of_family' => false, 'dependent_children' => 0,
         'currency' => 'TND', 'phone' => '', 'email' => '', 'rib' => '',
-        'is_active' => true, 'notes' => '',
+        'is_active' => true, 'notes' => '', 'title' => '', 'social_fund' => 'cnss',
     ];
 
     protected function casts(): array
@@ -51,6 +52,11 @@ class Employee extends Model
         return $this->belongsTo(SalaryGrid::class);
     }
 
+    public function socialScheme(): BelongsTo
+    {
+        return $this->belongsTo(SocialScheme::class);
+    }
+
     public function salaryChanges(): HasMany
     {
         return $this->hasMany(EmployeeSalaryChange::class)->orderByDesc('effective_date')->orderByDesc('id');
@@ -69,6 +75,12 @@ class Employee extends Model
     public function advances(): HasMany
     {
         return $this->hasMany(EmployeeAdvance::class)->orderByDesc('id');
+    }
+
+    /** Bonuses and allowances put on every payslip. */
+    public function payItems(): HasMany
+    {
+        return $this->hasMany(EmployeePayItem::class);
     }
 
     public function payslips(): HasMany
@@ -99,7 +111,12 @@ class Employee extends Model
             'first_name' => $this->first_name,
             'last_name' => $this->last_name,
             'full_name' => $this->fullName(),
+            'title' => $this->title,
             'job_title' => $this->job_title,
+            'qualifications' => $this->qualifications ?? '',
+            'social_fund' => $this->social_fund,
+            'social_scheme_id' => $this->social_scheme_id,
+            'social_scheme' => SocialScheme::resolve($this->social_fund, $this->social_scheme_id)?->toApi(),
             'department' => $this->department,
             'base_salary' => (string) $this->base_salary,
             'head_of_family' => $this->head_of_family,

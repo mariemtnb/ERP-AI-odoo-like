@@ -8,7 +8,7 @@ use App\Services\FinancialStatementService;
 use App\Services\Liasse\FinancialNotesService;
 use App\Services\Liasse\LiasseSchema;
 use App\Services\Liasse\LiasseService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use ZipArchive;

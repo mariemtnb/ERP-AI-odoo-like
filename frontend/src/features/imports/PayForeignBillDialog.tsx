@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { VendorBill } from "@/api/vendorBills";
@@ -16,7 +17,7 @@ export function PayForeignBillDialog({ bill, onClose, onPaid }: { bill: VendorBi
   const { t } = useI18n();
   const [form, setForm] = useState({
     foreign: String(bill.foreign_remaining ?? bill.foreign_total), rate: String(bill.exchange_rate),
-    method: "bank_transfer", bank_account_id: "", payment_date: new Date().toISOString().slice(0, 10), reference: "",
+    method: "bank_transfer", bank_account_id: "", payment_date: today(), reference: "",
   });
   const [error, setError] = useState("");
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));

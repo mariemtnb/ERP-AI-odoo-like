@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { Sparkline } from "./sparkline";
 import { cn } from "@/lib/utils";
@@ -5,7 +6,7 @@ import { cn } from "@/lib/utils";
 /**
  * KpiCard — dashboard metric tile. Port of ui_kits Kpi():
  * eyebrow label + sparkline, big tabular value + unit, delta chip
- * (▲/▼ %, emerald/rose) with "vs last month".
+ * (▲/▼ %, emerald/rose) with the period it is compared with.
  */
 export function KpiCard({
   label,
@@ -14,14 +15,19 @@ export function KpiCard({
   delta,
   spark,
   wash = true,
+  compared,
 }: {
   label: string;
   value: string;
   unit?: string;
-  delta?: number;
+  /** Change in percent; null when there was nothing before to compare with. */
+  delta?: number | null;
   spark: number[];
+  /** "compared with January 2026". */
+  compared?: string;
   wash?: boolean;
 }) {
+  const { t } = useI18n();
   const up = (delta ?? 0) >= 0;
   return (
     <div
@@ -34,7 +40,7 @@ export function KpiCard({
       )}
       <div className="relative flex items-center justify-between">
         <span className="eyebrow">{label}</span>
-        <Sparkline data={spark} up={up} fill />
+        {spark.length >= 2 && <Sparkline data={spark} up={up} fill />}
       </div>
       <div className="relative flex items-baseline gap-1.5">
         <span
@@ -45,14 +51,14 @@ export function KpiCard({
         </span>
         {unit && <span style={{ font: "500 13px/1 var(--font-sans)", color: "var(--text-muted)" }}>{unit}</span>}
       </div>
-      {delta !== undefined && (
+      {delta != null && (
         <span
           className="relative inline-flex items-center gap-1.5"
           style={{ font: "600 12px/1 var(--font-sans)", color: up ? "var(--emerald-400)" : "var(--rose-400)" }}
         >
           {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
           {Math.abs(delta)}%{" "}
-          <span style={{ color: "var(--text-faint)", fontWeight: 500 }}>vs last month</span>
+          <span style={{ color: "var(--text-faint)", fontWeight: 500 }}>{compared ?? t("dash.vsLastMonth")}</span>
         </span>
       )}
     </div>

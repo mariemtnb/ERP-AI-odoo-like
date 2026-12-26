@@ -14,15 +14,17 @@ export function Segmented<T extends string>({
   id: string;
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-surface-2 p-1 shadow-[inset_0_0_0_1px_hsl(var(--stroke-soft))]">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-lg bg-surface-2 p-1 shadow-[inset_0_0_0_1px_hsl(var(--stroke-soft))]">
       {options.map((o) => {
         const active = o.value === value;
         return (
           <button
             key={o.value}
+            type="button"
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors duration-150",
+              "relative whitespace-nowrap rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors duration-150",
               active ? "text-text" : "text-text-3 hover:text-text-2"
             )}
           >

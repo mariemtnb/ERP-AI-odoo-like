@@ -40,7 +40,7 @@ class PayrollTest extends TestCase
         // config zeroed — then net equals gross. Tunisian CNSS/IRPP/CSS have
         // their own dedicated test (PayrollTaxTest).
         \App\Models\PayrollSetting::current()->update([
-            'cnss_employee_rate' => 0, 'cnss_employer_rate' => 0, 'css_rate' => 0,
+            'cnss_employee_rate' => 0, 'cnss_employer_rate' => 0, 'job_loss_employee_rate' => 0, 'job_loss_employer_rate' => 0, 'css_rate' => 0,
             'expense_abatement_rate' => 0, 'expense_abatement_cap' => 0,
             'head_of_family_deduction' => 0, 'child_deduction' => 0,
             'irpp_brackets' => [['upto' => null, 'rate' => 0]],

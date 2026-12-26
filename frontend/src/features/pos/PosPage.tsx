@@ -1,3 +1,4 @@
+import { amount } from "@/lib/tnLabels";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHead } from "@/components/ui/page-head";
@@ -22,7 +23,7 @@ import type { Product } from "@/types";
 type BasketLine = { product: Product; quantity: number };
 type Method = "cash" | "card" | "cheque";
 
-const money = (n: number) => n.toFixed(3);
+const money = amount;
 
 export default function PosPage() {
   const { t } = useI18n();
@@ -225,6 +226,7 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
             {(productsQ.data?.results ?? []).map((p) => (
               <button
                 key={p.id}
+                data-help="pos.tile"
                 onClick={() => add(p)}
                 style={{
                   textAlign: "left",
@@ -237,7 +239,7 @@ function Register({ session, onChanged }: { session: PosSession; onChanged: () =
               >
                 <div style={{ font: "600 14px var(--font-sans)", color: "var(--text-strong)" }}>{p.name}</div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {p.sku} · {money(Number(p.sale_price))} TND · {t("pos.stock")} {p.quantity_in_stock}
+                  {p.sku} · {money(Number(p.sale_price))} TND · {t("pos.stock")} {Number(p.quantity_in_stock)}
                 </div>
               </button>
             ))}
@@ -369,7 +371,7 @@ function CloseDialog({ session, onDone, onClose }: { session: PosSession; onDone
             <Row label={t("pos.counted")} value={`${result.closing_counted} TND`} />
             <Row
               label={t("pos.variance")}
-              value={`${(result.variance ?? 0) >= 0 ? "+" : ""}${(result.variance ?? 0).toFixed(3)} TND`}
+              value={`${(result.variance ?? 0) >= 0 ? "+" : ""}${money(result.variance ?? 0)} TND`}
               strong
             />
             <Button style={{ marginTop: 16, width: "100%" }} onClick={() => { onDone(); onClose(); }}>

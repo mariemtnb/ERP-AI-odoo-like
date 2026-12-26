@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface VendorBillLine {
@@ -31,6 +31,9 @@ export interface VendorBill {
   bill_date: string;
   supplier_ref: string;
   total_amount: string;
+  /** Value of the goods sent back since, and what is still owed after it. */
+  credited_amount?: number;
+  to_pay?: number;
   status: "matched" | "exception" | "approved" | "paid" | "cancelled";
   approved_by_email: string | null;
   import_file_id: number | null;
@@ -44,8 +47,7 @@ export interface VendorBill {
 }
 
 export async function listVendorBills(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<VendorBill>>("/vendor-bills", { params });
-  return data;
+  return getAll<Paginated<VendorBill>>("/vendor-bills", params);
 }
 
 export async function getVendorBill(id: number) {

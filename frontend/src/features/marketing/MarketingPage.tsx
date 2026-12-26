@@ -4,6 +4,8 @@ import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import * as mk from "@/api/marketing";
+import { useCardFilter } from "@/components/ui/filter-bar";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 
 export default function MarketingPage() {
@@ -12,6 +14,10 @@ export default function MarketingPage() {
   const listQ = useQuery({ queryKey: ["campaigns"], queryFn: mk.listCampaigns });
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const list = useCardFilter(listQ.data, (c) => [c.name, c.subject, c.body], [
+    { key: "channel", label: t("mk.channelLabel"), get: (c) => c.channel, name: (v) => t(`mk.channel.${v}`) },
+    { key: "status", label: t("common.status"), get: (c) => c.status, name: (v) => t(`mk.status.${v}`) },
+  ]);
 
   return (
     <div>
@@ -20,15 +26,16 @@ export default function MarketingPage() {
       </PageHead>
 
       <div style={{ background: "color-mix(in oklab, #d99a2b 12%, transparent)", border: "1px solid #d99a2b", borderRadius: 12, padding: "10px 16px", marginBottom: 16, fontSize: 13, color: "var(--text-body)" }}>
-        {t("mk.providerNotice1")} <code>MarketingService::deliver()</code> {t("mk.providerNotice2")}
+        {t("mk.notSentYet")}
       </div>
 
       {creating && <NewCampaign onDone={(id) => { setCreating(false); qc.invalidateQueries({ queryKey: ["campaigns"] }); setSelected(id); }} onCancel={() => setCreating(false)} />}
 
+      {list.bar}
       <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: 18, alignItems: "start" }}>
         <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-          {(listQ.data ?? []).map((c) => (
-            <button key={c.id} onClick={() => setSelected(c.id)} style={{
+          {list.rows.map((c) => (
+            <button key={c.id} data-help="lst.open" onClick={() => setSelected(c.id)} style={{
               display: "block", width: "100%", textAlign: "left", padding: "12px 14px", cursor: "pointer",
               background: selected === c.id ? "color-mix(in oklab, var(--emerald-500) 12%, transparent)" : "transparent",
               border: 0, borderBottom: "1px solid var(--border)", color: "var(--text-strong)",
@@ -47,7 +54,7 @@ export default function MarketingPage() {
 }
 
 function CampaignDetail({ campaignId }: { campaignId: number }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["campaign", campaignId], queryFn: () => mk.getCampaign(campaignId) });
   const send = useMutation({
@@ -67,7 +74,7 @@ function CampaignDetail({ campaignId }: { campaignId: number }) {
         </div>
         {draft
           ? <Button loading={send.isPending} onClick={() => send.mutate()}>{t("mk.sendTo")} {c.audience_size} {t("mk.customersWord")}</Button>
-          : <span style={{ fontSize: 13, color: "var(--emerald-400)", fontWeight: 600 }}>{t("mk.sentTo")} {c.sent_count} · {c.sent_at ? new Date(c.sent_at).toLocaleString() : ""}</span>}
+          : <span style={{ fontSize: 13, color: "var(--emerald-400)", fontWeight: 600 }}>{t("mk.sentTo")} {c.sent_count} · {dateTimeLabel(c.sent_at, lang)}</span>}
       </div>
 
       {c.channel === "email" && c.subject && <div style={{ marginBottom: 8, color: "var(--text-body)" }}><span style={{ color: "var(--text-muted)" }}>{t("mk.subjectPrefix")}</span> {c.subject}</div>}

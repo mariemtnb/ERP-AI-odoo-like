@@ -1,0 +1,25 @@
+import type { Strings } from "./types";
+
+export const sales: Strings = {
+  "sal.when": ["Date and time", "Date et heure", "التاريخ والساعة"],
+  "sal.agent": ["Sold by", "Agent (vendeur)", "البائع"],
+  "sal.unitHt": ["Unit price before tax", "Prix unitaire HT", "سعر الوحدة دون أداءات"],
+  "sal.unitTtc": ["Unit price incl. tax", "Prix unitaire TTC", "سعر الوحدة شامل الأداءات"],
+  "sal.discount": ["Discount (%)", "Remise (%)", "التخفيض (%)"],
+  "sal.vat": ["VAT", "TVA", "الأداء على القيمة المضافة"],
+  "sal.lineTtc": ["Line total incl. tax", "Total ligne TTC", "مجموع السطر شامل الأداءات"],
+  "sal.removeLine": ["Remove this line", "Retirer cette ligne", "حذف هذا السطر"],
+  "sal.stockAfter": ["In stock: {n}. After this sale: {m}.", "En stock : {n}. Après cette vente : {m}.", "في المخزون: {n}. بعد هذا البيع: {m}."],
+  "sal.tooMany": ["Not enough stock: {n} left. The draft can be saved, but not confirmed.", "Stock insuffisant : il reste {n}. Le brouillon peut être enregistré, mais pas confirmé.", "المخزون غير كاف: بقي {n}. يمكن حفظ المسودة دون تأكيدها."],
+  "sal.stockNow": ["In stock now", "En stock", "في المخزون الآن"],
+  "sal.totalHt": ["Total before tax (HT)", "Total HT", "المجموع دون أداءات"],
+  "sal.otherTaxes": ["FODEC and consumption duty", "FODEC et droit de consommation", "FODEC ومعلوم الاستهلاك"],
+  "sal.vatTotal": ["VAT", "TVA", "الأداء على القيمة المضافة"],
+  "sal.totalTtc": ["Total incl. tax (TTC)", "Total TTC", "المجموع شامل الأداءات"],
+  "sal.stampLater": ["The tax stamp is added on the invoice.", "Le timbre fiscal s'ajoute sur la facture.", "يضاف الطابع الجبائي في الفاتورة."],
+  "sal.confirmCancel": ["Cancel this document?", "Annuler ce document ?", "إلغاء هذه الوثيقة؟"],
+  "sal.scanFrom": ["Read from: {s}.", "Lu sur la facture de : {s}.", "مقروء من فاتورة: {s}."],
+  "sal.scanUnknown": ["unknown supplier", "fournisseur inconnu", "مورد غير معروف"],
+  "sal.scanLines": ["Lines read: {l}.", "Lignes lues : {l}.", "الأسطر المقروءة: {l}."],
+  "sal.scanMatch": ["Choose the matching product for each line.", "Choisissez le produit correspondant pour chaque ligne.", "اختر المنتج المطابق لكل سطر."],
+};

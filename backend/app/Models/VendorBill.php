@@ -67,6 +67,26 @@ class VendorBill extends Model
         return round($this->foreign_total - $paid, Money::SCALE);
     }
 
+    /** Goods of this bill sent back: that much less to pay. */
+    public function credited(): float
+    {
+        return round((float) SupplierReturn::where('vendor_bill_id', $this->id)->sum('total_amount'), Money::SCALE);
+    }
+
+    /** Paid once payments (net + retenue) and returned goods cover it. */
+    public function settleIfPaid(): void
+    {
+        if ($this->isPayable() && $this->settled() + 0.0005 >= (float) $this->total_amount) {
+            $this->update(['status' => self::STATUS_PAID]);
+        }
+    }
+
+    public function settled(): float
+    {
+        return $this->credited() + Payment::where('reference_type', 'vendor_bill')->where('reference_id', $this->id)
+            ->get()->sum(fn (Payment $p) => (float) $p->amount + (float) $p->withholding_amount - (float) $p->exchange_difference);
+    }
+
     public function recomputeTotal(): void
     {
         $this->total_amount = $this->lines->sum(fn ($l) => $l->quantity * $l->unit_price);
@@ -100,6 +120,8 @@ class VendorBill extends Model
             'created_at' => $this->created_at?->toISOString(),
         ];
         if ($withLines) {
+            $data['credited_amount'] = $this->credited();
+            $data['to_pay'] = max(0, round((float) $this->total_amount - $this->settled(), Money::SCALE));
             $data['foreign_remaining'] = $this->isForeign() ? $this->foreignRemaining() : 0;
             $data['lines'] = $this->lines->map(fn (VendorBillLine $l) => $l->toApi())->values()->all();
         }

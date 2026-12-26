@@ -23,6 +23,7 @@ import {
   INSTRUMENT_KIND, INSTRUMENT_STATUS, STATUS_TONE, formatTnd, frLabel, label,
 } from "@/lib/tnLabels";
 import type { InstrumentKind } from "@/types";
+import { dateTimeLabel, today } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import { printInstrument, type Lang } from "@/api/bankingTools";
 import { RemittanceDialog } from "./RemittanceDialog";
@@ -32,7 +33,7 @@ const emptyForm = {
   direction: "incoming",
   instrument_reference: "",
   amount: "",
-  issue_date: new Date().toISOString().slice(0, 10),
+  issue_date: today(),
   due_date: "",
   place_of_issue: "",
   customer_id: "",
@@ -45,7 +46,7 @@ const emptyForm = {
 };
 
 export default function InstrumentsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const [kind, setKind] = useState<InstrumentKind>("cheque");
   const [scope, setScope] = useState("outstanding");
@@ -135,8 +136,7 @@ export default function InstrumentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-text-3">
-            {kindLabel.fr}
-            {kindLabel.local ? ` · ${kindLabel.local}` : ""} {t("inst.introSuffix")}
+            {label(INSTRUMENT_KIND, kind)}{kindLabel.local && lang !== "ar" ? ` (${kindLabel.local})` : ""} {t("inst.introSuffix")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -399,7 +399,7 @@ function InstrumentDetail({
   onChanged: () => void;
   bankAccounts: { id: number; label: string; bank_name: string | null }[];
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [error, setError] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
   const [agios, setAgios] = useState({ interest: "", commission: "", commission_vat: "" });
@@ -689,7 +689,7 @@ function InstrumentDetail({
                   </span>
                 )}
                 <span className="ml-2 text-xs text-text-3">
-                  {new Date(e.created_at).toLocaleString()} · {e.created_by_email}
+                  {dateTimeLabel(e.created_at, lang)} · {e.created_by_email}
                 </span>
                 {e.notes && <p className="text-xs text-text-2">{e.notes}</p>}
               </li>

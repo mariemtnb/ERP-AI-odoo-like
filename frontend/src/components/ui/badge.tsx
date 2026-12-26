@@ -30,14 +30,14 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize leading-none tracking-[0.02em]",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none tracking-[0.02em]",
         className
       )}
       style={{ background: s.bg, color: s.fg }}
       {...props}
     >
       {dot && <span className="h-1.5 w-1.5 rounded-full" style={{ background: "currentColor" }} />}
-      {children}
+      {typeof children === "string" ? children.charAt(0).toUpperCase() + children.slice(1) : children}
     </span>
   );
 }

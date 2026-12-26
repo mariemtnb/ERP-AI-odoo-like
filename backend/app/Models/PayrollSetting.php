@@ -16,6 +16,20 @@ class PayrollSetting extends Model
         ['code' => 'ot50', 'label' => 'Heures supplémentaires +50 %', 'rate' => 50],
         ['code' => 'ot75', 'label' => 'Heures supplémentaires +75 %', 'rate' => 75],
         ['code' => 'holiday', 'label' => 'Jour férié ou de repos +100 %', 'rate' => 100],
+        ['code' => 'night', 'label' => 'Heures supplémentaires de nuit +75 %', 'rate' => 75],
+    ];
+
+    /**
+     * Pay kept by the employer during an absence, in %. The CNSS sector keeps
+     * none on sick leave: the CNAM pays an allowance from the 6th day.
+     */
+    public const DEFAULT_ABSENCE_TYPES = [
+        ['code' => 'sick', 'label' => 'Maladie', 'paid_percent' => 0, 'paid_percent_cnrps' => 100, 'certificate' => true],
+        ['code' => 'accident', 'label' => 'Accident du travail', 'paid_percent' => 0, 'paid_percent_cnrps' => 100, 'certificate' => true],
+        ['code' => 'maternity', 'label' => 'Maternité', 'paid_percent' => 0, 'paid_percent_cnrps' => 100, 'certificate' => true],
+        ['code' => 'family', 'label' => 'Événement familial', 'paid_percent' => 100, 'paid_percent_cnrps' => 100, 'certificate' => true],
+        ['code' => 'unpaid', 'label' => 'Absence autorisée non payée', 'paid_percent' => 0, 'paid_percent_cnrps' => 0, 'certificate' => false],
+        ['code' => 'unjustified', 'label' => 'Absence non justifiée', 'paid_percent' => 0, 'paid_percent_cnrps' => 0, 'certificate' => false],
     ];
 
     protected $fillable = [
@@ -23,6 +37,7 @@ class PayrollSetting extends Model
         'expense_abatement_rate', 'expense_abatement_cap',
         'head_of_family_deduction', 'child_deduction', 'max_children', 'irpp_brackets',
         'leave_days_per_month', 'leave_count_saturday', 'weekly_hours', 'overtime_rates',
+        'job_loss_employee_rate', 'job_loss_employer_rate', 'monthly_days', 'absence_types',
     ];
 
     protected function casts(): array
@@ -34,6 +49,7 @@ class PayrollSetting extends Model
             'max_children' => 'integer', 'irpp_brackets' => 'array',
             'leave_days_per_month' => 'float', 'leave_count_saturday' => 'boolean',
             'weekly_hours' => 'float', 'overtime_rates' => 'array',
+            'job_loss_employee_rate' => 'float', 'job_loss_employer_rate' => 'float', 'monthly_days' => 'float', 'absence_types' => 'array',
         ];
     }
 
@@ -67,7 +83,18 @@ class PayrollSetting extends Model
             'leave_count_saturday' => (bool) $this->leave_count_saturday,
             'weekly_hours' => (float) $this->weekly_hours,
             'overtime_rates' => $this->overtimeRates(),
+            'job_loss_employee_rate' => (float) $this->job_loss_employee_rate,
+            'job_loss_employer_rate' => (float) $this->job_loss_employer_rate,
+            'monthly_days' => (float) $this->monthly_days,
+            'monthly_hours' => $this->monthlyHours(),
+            'absence_types' => $this->absenceTypes(),
         ];
+    }
+
+    /** Absence types as [{code, label, paid_percent, paid_percent_cnrps, certificate}]. */
+    public function absenceTypes(): array
+    {
+        return $this->absence_types ?: self::DEFAULT_ABSENCE_TYPES;
     }
 
     /** Overtime rates as [{code, label, rate}] (rate in %). */

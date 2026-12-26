@@ -10,6 +10,16 @@ use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
+    private const SPEC_RULES = [
+        'default_margin' => ['sometimes', 'nullable', 'numeric', 'between:0,1000'],
+        'spec_fields' => ['sometimes', 'nullable', 'array', 'max:30'],
+        'spec_fields.*.name' => ['required', 'string', 'max:60', 'distinct'],
+        'spec_fields.*.type' => ['required', 'in:text,number,choice'],
+        'spec_fields.*.unit' => ['nullable', 'string', 'max:20'],
+        'spec_fields.*.options' => ['nullable', 'array', 'max:60'],
+        'spec_fields.*.options.*' => ['string', 'max:80'],
+    ];
+
     public function index(Request $request)
     {
         $query = Category::withCount('products')->orderBy('name');
@@ -27,7 +37,7 @@ class CategoryController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:categories,name'],
             'description' => ['sometimes', 'string'],
-        ]);
+        ] + self::SPEC_RULES);
 
         return response()->json(Category::create($data)->toApi(), 201);
     }
@@ -42,7 +52,7 @@ class CategoryController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100', Rule::unique('categories', 'name')->ignore($category->id)],
             'description' => ['sometimes', 'string'],
-        ]);
+        ] + self::SPEC_RULES);
         $category->update($data);
 
         return response()->json($category->toApi());

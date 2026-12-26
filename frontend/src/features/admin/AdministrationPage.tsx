@@ -17,6 +17,7 @@ import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 
 export default function AdministrationPage() {
@@ -283,6 +284,15 @@ function PermissionsTab() {
 
   if (isLoading) return <TableSkeleton rows={4} />;
 
+  // "sales.create" → "Ajouter : ventes"; a few rights have a sentence of their own.
+  const known = (key: string) => (t(key) === key ? null : t(key));
+  const permLabel = (p: { key: string; name: string }) => {
+    const [what, action] = p.key.split(".");
+    const verb = known(`prm.a.${action}`), thing = known(`prm.r.${what}`);
+    return known(`prm.${p.key}`) ?? (verb && thing ? `${verb} : ${thing}` : p.name);
+  };
+  const roleName = (r: { key: string; name: string; is_system: boolean }) => (r.is_system ? known(`role.${r.key}`) ?? r.name : r.name);
+
   // Group the catalogue by module so the editor is navigable.
   const permissions = catalogue?.results ?? [];
   const byModule = permissions.reduce<Record<string, typeof permissions>>((acc, p) => {
@@ -307,10 +317,10 @@ function PermissionsTab() {
           {(roles ?? []).map((r) => (
             <tr key={r.id}>
               <Td>
-                <span className="font-medium">{r.name}</span>
+                <span className="font-medium">{roleName(r)}</span>
                 <p className="text-xs text-text-3">{r.description}</p>
               </Td>
-              <Td>{r.parent_key ?? "—"}</Td>
+              <Td>{r.parent_key ? known(`role.${r.parent_key}`) ?? r.parent_key : "—"}</Td>
               <Td className="tnum">{r.permissions?.length ?? 0}</Td>
               <Td>
                 {r.is_system ? (
@@ -352,7 +362,7 @@ function PermissionsTab() {
       <Dialog
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected ? `${t("adm.permTitlePrefix")} ${selected.name}` : t("adm.permissions")}
+        title={selected ? `${t("adm.permTitlePrefix")} ${roleName(selected)}` : t("adm.permissions")}
         className="max-w-3xl"
       >
         <div className="space-y-4">
@@ -362,10 +372,10 @@ function PermissionsTab() {
           <div className="max-h-96 space-y-4 overflow-y-auto pr-2">
             {Object.entries(byModule).map(([module, perms]) => (
               <div key={module}>
-                <p className="eyebrow mb-1">{module}</p>
+                <p className="eyebrow mb-1">{known(`prm.m.${module}`) ?? module}</p>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {perms.map((p) => (
-                    <label key={p.key} className="flex items-center gap-2 text-sm text-text-2">
+                    <label key={p.key} data-help="prm.tick" className="flex items-center gap-2 text-sm text-text-2">
                       <input
                         type="checkbox"
                         checked={draft.has(p.key)}
@@ -375,7 +385,7 @@ function PermissionsTab() {
                           setDraft(next);
                         }}
                       />
-                      <span className="font-mono text-xs">{p.key}</span>
+                      <span>{permLabel(p)}</span>
                       {p.is_approval && <Badge tone="amber">{t("adm.approval")}</Badge>}
                     </label>
                   ))}
@@ -401,7 +411,7 @@ function PermissionsTab() {
 /* ─────────────── audit trail ─────────────── */
 
 function AuditTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [actor, setActor] = useState("");
   const [detail, setDetail] = useState<AuditRow | null>(null);
 
@@ -444,7 +454,7 @@ function AuditTab() {
             {(data?.results ?? []).map((row) => (
               <tr key={row.id} className="cursor-pointer" onClick={() => setDetail(row)}>
                 <Td className="whitespace-nowrap">
-                  {new Date(row.created_at).toLocaleString()}
+                  {dateTimeLabel(row.created_at, lang)}
                 </Td>
                 <Td>
                   <span className="font-medium">{row.auditable_type}</span>
@@ -472,7 +482,7 @@ function AuditTab() {
         {detail && (
           <div className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-2 text-text-2">
-              <p>{t("adm.whenLabel")} {new Date(detail.created_at).toLocaleString()}</p>
+              <p>{t("adm.whenLabel")} {dateTimeLabel(detail.created_at, lang)}</p>
               <p>{t("adm.whoLabel")} {detail.user_email ?? detail.actor}</p>
               <p>{t("adm.ipLabel")} {detail.ip || "—"}</p>
               <p>{t("adm.methodLabel")} {detail.method || "—"}</p>

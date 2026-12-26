@@ -1,6 +1,6 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Calendar, Check, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Check, Sparkles } from "lucide-react";
 import { getDashboardStats, getForecast } from "@/api/reports";
 import { TreasuryCards } from "@/features/dashboard/TreasuryCards";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -11,37 +11,16 @@ import { PageHead } from "@/components/ui/page-head";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "@/components/ui/sparkline";
 import { useNavigate } from "react-router-dom";
+import { PeriodPicker } from "@/components/ui/period-picker";
 import { useI18n } from "@/lib/i18n";
+import { localeOf } from "@/lib/dates";
+import { isValid, paramsOf, periodLabel, previous, thisMonth } from "@/lib/period";
 
-function monthRange() {
-  const d = new Date();
-  const from = new Date(d.getFullYear(), d.getMonth(), 1);
-  return { from: from.toISOString().slice(0, 10), to: d.toISOString().slice(0, 10) };
-}
-/** Previous window of equal length, immediately before `from`. */
-function previousRange(from: string, to: string) {
-  const a = new Date(from);
-  const b = new Date(to);
-  const days = Math.max(1, Math.round((b.getTime() - a.getTime()) / 86400000) + 1);
-  const prevTo = new Date(a.getTime() - 86400000);
-  const prevFrom = new Date(prevTo.getTime() - (days - 1) * 86400000);
-  return { from: prevFrom.toISOString().slice(0, 10), to: prevTo.toISOString().slice(0, 10) };
-}
-function pctDelta(current: number, previous: number): number {
-  if (!previous) return current > 0 ? 100 : 0;
+/** Change in percent, or null when there was nothing before to compare with. */
+function pctDelta(current: number, previous: number): number | null {
+  if (!previous) return null;
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
-/** Gentle 8-point micro-series ending near `value` — decorative KPI sparkline. */
-function microSeries(value: number, up: boolean): number[] {
-  const base = value || 1;
-  return Array.from({ length: 8 }, (_, i) => {
-    const t = i / 7;
-    const drift = up ? t : 1 - t;
-    const wobble = Math.sin(i * 1.7) * 0.05;
-    return base * (0.72 + drift * 0.28 + wobble);
-  });
-}
-
 function greetingKey() {
   const h = new Date().getHours();
   if (h < 12) return "dash.morning";
@@ -54,42 +33,51 @@ export default function DashboardPage() {
   // Treasury figures and purchase orders are manager-level (see the rights
   // matrix); the API refuses them to employees, so the UI does not offer them.
   const canManage = user?.role === "admin" || user?.role === "manager" || user?.role === "super_admin";
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const range = useMemo(monthRange, []);
-  const prev = useMemo(() => previousRange(range.from, range.to), [range]);
+  const [period, setPeriod] = useState(thisMonth);
+  const [dismissed, setDismissed] = useState(false);
+  const prev = useMemo(() => previous(period), [period]);
+  const compared = t("per.compared").replace("{period}", periodLabel(prev, lang, t));
+  const num = (n: number) => n.toLocaleString(localeOf(lang), { maximumFractionDigits: 3 });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["dashboard", range.from, range.to],
-    queryFn: () => getDashboardStats(range),
+    queryKey: ["dashboard", period.from, period.to],
+    queryFn: () => getDashboardStats(paramsOf(period)),
+    enabled: isValid(period),
+    placeholderData: keepPreviousData,
   });
   const { data: prevData } = useQuery({
     queryKey: ["dashboard", prev.from, prev.to],
-    queryFn: () => getDashboardStats(prev),
+    queryFn: () => getDashboardStats(paramsOf(prev)),
+    enabled: isValid(period),
   });
   const { data: forecast } = useQuery({ queryKey: ["forecast"], queryFn: getForecast });
 
-  const revenueSeries = forecast?.daily_revenue.map((d) => d.revenue) ?? [];
-  const firstName = user?.first_name || (user?.email?.split("@")[0] ?? "there");
+  const series = data?.series ?? [];
+  const revenueSeries = series.map((d) => d.revenue);
+  const firstName = user?.first_name || (user?.email?.split("@")[0] ?? "");
 
   // headline insight, derived from the most urgent real signal
-  const reorderHint = canManage ? "Consider a purchase order" : "Let a manager know so they can reorder";
   const risk = forecast?.stockout_risk?.[0];
   const low = data?.low_stock?.[0];
+  const fill = (key: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce((text, [k, v]) => text.replace(`{${k}}`, String(v)), t(key));
   const insight = risk
-    ? `${risk.name} is selling ~${risk.daily_consumption}/day and will run out in about ${risk.days_until_stockout} days. ${reorderHint} to avoid a stockout.`
+    ? `${fill("dash.insight.risk", { name: risk.name, perDay: risk.daily_consumption, days: risk.days_until_stockout ?? 0 })} ${t(canManage ? "dash.insight.order" : "dash.insight.tell")}`
     : low
-      ? `${low.name} is low on stock (${Number(low.quantity_in_stock)}/${Number(low.min_stock_level)}). ${reorderHint} before it runs out.`
-      : "Everything looks healthy right now — no stockouts on the horizon and stock is above minimums.";
+      ? `${fill("dash.insight.low", { name: low.name, left: Number(low.quantity_in_stock), min: Number(low.min_stock_level) })} ${t(canManage ? "dash.insight.order" : "dash.insight.tell")}`
+      : t("dash.insight.ok");
 
   return (
     <div>
       <PageHead title={`${t(greetingKey())}, ${firstName}`} sub={t("dash.sub")}>
-        <Button variant="outline" size="md" icon={<Calendar size={16} />}>{t("dash.thisMonth")}</Button>
         <Button variant="primary" size="md" icon={<Sparkles size={16} />} onClick={() => navigate("/assistant")}>
           {t("top.askAI")}
         </Button>
       </PageHead>
+
+      <div className="mb-5"><PeriodPicker value={period} onChange={setPeriod} /></div>
 
       {/* KPI row */}
       <div className="mb-5 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
@@ -102,29 +90,30 @@ export default function DashboardPage() {
               return (
                 <KpiCard
                   label={t("dash.revenue")}
-                  value={data.revenue.toLocaleString("fr-TN", { maximumFractionDigits: 3 })}
+                  value={num(data.revenue)}
                   unit="TND"
                   delta={d}
-                  spark={revenueSeries.length >= 2 ? revenueSeries : microSeries(data.revenue, d >= 0)}
+                  spark={revenueSeries}
+                  compared={compared}
                 />
               );
             })()}
             {(() => {
               const d = pctDelta(data.sales_count, prevData?.sales_count ?? 0);
               return (
-                <KpiCard label={t("dash.salesOrders")} value={data.sales_count.toLocaleString("en-US")} delta={d} spark={microSeries(data.sales_count, d >= 0)} />
+                <KpiCard label={t("dash.salesOrders")} value={num(data.sales_count)} delta={d} spark={series.map((x) => x.sales_count)} compared={compared} />
               );
             })()}
             {(() => {
               const d = pctDelta(data.purchases_count, prevData?.purchases_count ?? 0);
               return (
-                <KpiCard label={t("dash.purchaseOrders")} value={data.purchases_count.toLocaleString("en-US")} delta={d} spark={microSeries(data.purchases_count, d >= 0)} />
+                <KpiCard label={t("dash.purchaseOrders")} value={num(data.purchases_count)} delta={d} spark={series.map((x) => x.purchases_count)} compared={compared} />
               );
             })()}
             {(() => {
               const d = pctDelta(data.purchases_amount, prevData?.purchases_amount ?? 0);
               return (
-                <KpiCard label={t("dash.purchases")} value={data.purchases_amount.toLocaleString("fr-TN", { maximumFractionDigits: 3 })} unit="TND" delta={d} spark={microSeries(data.purchases_amount, d >= 0)} />
+                <KpiCard label={t("dash.purchases")} value={num(data.purchases_amount)} unit="TND" delta={d} spark={series.map((x) => x.purchases_amount)} compared={compared} />
               );
             })()}
           </>
@@ -134,33 +123,28 @@ export default function DashboardPage() {
       {data?.revenue_breakdown && (
         <p className="mb-4" style={{ marginTop: -8, fontSize: 12, color: "var(--text-muted)" }}>
           {t("dash.revenueBreakdown")
-            .replace("{sales}", data.revenue_breakdown.sales.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
-            .replace("{pos}", data.revenue_breakdown.pos.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))
-            .replace("{returns}", data.revenue_breakdown.returns.toLocaleString("fr-TN", { minimumFractionDigits: 3 }))}
+            .replace("{sales}", data.revenue_breakdown.sales.toLocaleString(localeOf(lang), { minimumFractionDigits: 3 }))
+            .replace("{pos}", data.revenue_breakdown.pos.toLocaleString(localeOf(lang), { minimumFractionDigits: 3 }))
+            .replace("{returns}", data.revenue_breakdown.returns.toLocaleString(localeOf(lang), { minimumFractionDigits: 3 }))}
         </p>
       )}
 
-      {canManage && <TreasuryCards />}
+      {canManage && <TreasuryCards period={period} />}
 
       {/* Revenue trend + AI insight */}
       <div className="mb-5 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
         <div className="erp-card" style={{ padding: 22 }}>
           <div className="mb-4 flex items-start justify-between">
             <div>
-              <span className="eyebrow">{t("dash.revenueTrend")}</span>
+              <span className="eyebrow">{t(data?.series_by === "month" ? "dash.perMonth" : "dash.perDayTitle")}</span>
+              <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--text-muted)" }}>{periodLabel(period, lang, t)}</p>
               <div className="tnum" style={{ font: "600 26px/1 var(--font-sans)", letterSpacing: "-0.03em", color: "var(--text-strong)", marginTop: 8 }}>
-                {(data?.revenue ?? 0).toLocaleString("fr-TN", { maximumFractionDigits: 3 })}{" "}
+                {num(data?.revenue ?? 0)}{" "}
                 <span style={{ font: "500 14px/1 var(--font-sans)", color: "var(--text-muted)" }}>TND</span>
               </div>
             </div>
-            {forecast && (
-              <Badge tone="emerald" dot>
-                {forecast.trend_per_day >= 0 ? "+" : ""}
-                {forecast.trend_per_day.toFixed(1)}{t("dash.perDay")}
-              </Badge>
-            )}
           </div>
-          {revenueSeries.length >= 2 ? (
+          {revenueSeries.length >= 2 && revenueSeries.some((v) => v !== 0) ? (
             <Sparkline data={revenueSeries} up fill w={640} h={150} className="w-full" />
           ) : (
             <div style={{ height: 150 }} className="grid place-items-center text-sm" >
@@ -169,7 +153,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div
+        {!dismissed && <div
           className="erp-card relative overflow-hidden"
           style={{ padding: 0, background: "linear-gradient(160deg, color-mix(in oklab, var(--emerald-500) 12%, var(--surface-card)), var(--surface-card))" }}
         >
@@ -187,10 +171,10 @@ export default function DashboardPage() {
                   {t("dash.draftPO")}
                 </Button>
               )}
-              <Button variant="ghost" size="sm">{t("dash.dismiss")}</Button>
+              <Button variant="ghost" size="sm" onClick={() => setDismissed(true)}>{t("dash.dismiss")}</Button>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Top products + Low stock */}
@@ -215,7 +199,7 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <span style={{ font: "500 14px/1 var(--font-mono)", color: "var(--emerald-400)" }}>
-                  {Number(p.revenue).toLocaleString("en-US")}
+                  {num(Number(p.revenue))}
                 </span>
               </div>
             ))

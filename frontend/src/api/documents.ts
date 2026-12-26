@@ -41,6 +41,8 @@ export function documentsApi(kind: "purchases" | "sales") {
   };
 }
 
+export const listAgents = async () => (await api.get<{ id: number; name: string }[]>("/sales/agents")).data;
+
 /** The customer's link; for a quote, sets how long it can be signed. */
 export async function shareSale(id: number, body: { valid_until?: string; reopen?: boolean }) {
   const { data } = await api.post<{ portal_url: string; sale: BusinessDoc }>(`/sales/${id}/share`, body);

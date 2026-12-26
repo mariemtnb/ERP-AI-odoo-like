@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileDown, Lock, Plus, RefreshCw, Send, Trash2, Wallet } from "lucide-react";
@@ -11,7 +12,7 @@ import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import {
-  createReturn, downloadReturnPdf, generateInstallments, getCorporateTaxYear, payInstallment, returnAction,
+  createReturn, downloadOfficialInstallment, downloadOfficialReturn, downloadReturnPdf, generateInstallments, getCorporateTaxYear, payInstallment, returnAction,
   type AdjustmentRow, type CorporateTaxData, type CorporateTaxReturn, type Installment,
 } from "@/api/corporateTax";
 import { listBankAccounts } from "@/api/tunisia";
@@ -104,7 +105,7 @@ function Installments({ year, data, onChanged, onError }: {
                   {i.is_late && <Badge tone="red" className="ms-2">{t("decl.late")}</Badge>}
                   {i.paid_at && <span className="ms-2 text-xs text-text-3">{i.paid_at}{i.receipt_number ? ` · ${i.receipt_number}` : ""}</span>}
                 </Td>
-                <Td className="text-end">{i.status !== "paid" && <Button size="sm" onClick={() => setPaying(i)}><Wallet className="h-4 w-4" /> {t("decl.pay")}</Button>}</Td>
+                <Td className="text-end">{i.status !== "paid" && <Button size="sm" onClick={() => setPaying(i)}><Wallet className="h-4 w-4" /> {t("decl.pay")}</Button>} <Button size="sm" variant="ghost" onClick={() => downloadOfficialInstallment(i)}><FileDown className="h-4 w-4" /> {t("form.official")}</Button></Td>
               </tr>
             ))}
           </TBody>
@@ -191,6 +192,7 @@ function AnnualReturn({ year, ret, preview, onChanged, onError }: {
         )}
         {!ret && !yearOver && <span className="self-center text-sm text-text-3">{t("cit.yearNotOver")}</span>}
         {ret && <Button variant="outline" onClick={() => downloadReturnPdf(ret)}><FileDown className="h-4 w-4" /> PDF</Button>}
+        {ret && <Button variant="outline" onClick={() => downloadOfficialReturn(ret)}><FileDown className="h-4 w-4" /> {t("form.official")}</Button>}
         {ret?.status === "draft" && (
           <>
             <Button variant="outline" disabled={run.isPending}
@@ -254,7 +256,7 @@ function AdjEditor({ title, hint, rows, onChange }: { title: string; hint: strin
 
 function FileForm({ onSubmit }: { onSubmit: (date: string) => void }) {
   const { t } = useI18n();
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   return (
     <form className="space-y-3" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(date); }}>
       <div className="space-y-1"><Label htmlFor="cf-date">{t("decl.filedOn")}</Label><Input id="cf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
@@ -268,7 +270,7 @@ function PayDialog({ title, withholdings, onClose, onSubmit }: {
 }) {
   const { t } = useI18n();
   const accounts = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts() });
-  const [f, setF] = useState({ paid_at: new Date().toISOString().slice(0, 10), payment_method: "bank_transfer", bank_account_id: "", receipt_number: "" });
+  const [f, setF] = useState({ paid_at: today(), payment_method: "bank_transfer", bank_account_id: "", receipt_number: "" });
   const [impute, setImpute] = useState(true);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (

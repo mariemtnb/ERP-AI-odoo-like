@@ -98,6 +98,33 @@ class HrController extends Controller
         ));
     }
 
+    /** Leave of the whole staff at a date: on screen or printed. */
+    public function leaveOverview(Request $request)
+    {
+        $d = $request->validate(['as_of' => ['nullable', 'date'], 'export' => ['nullable', 'in:pdf']]);
+        $data = HrService::leaveOverview($d['as_of'] ?? now()->toDateString());
+        if (empty($d['export'])) {
+            return response()->json($data);
+        }
+
+        return \App\Support\PrintPdf::loadView('reports.leave-overview', ['d' => $data, 'company' => \App\Models\CompanyProfile::current()])
+            ->setPaper([0, 0, 841.89, 595.28])->numbered()->download("etat-des-conges-{$data['as_of']}.pdf");
+    }
+
+    /** Titre de congé: the signed paper an employee leaves with. */
+    public function leaveSlip(LeaveRequest $leaveRequest)
+    {
+        if ($leaveRequest->status !== LeaveRequest::STATUS_APPROVED) {
+            return response()->json(['detail' => 'Only an approved leave can be printed.'], 422);
+        }
+
+        return \App\Support\PrintPdf::loadView('reports.leave-slip', [
+            'l' => $leaveRequest, 'employee' => $leaveRequest->employee, 'company' => \App\Models\CompanyProfile::current(), 'date' => \Carbon\Carbon::parse(now()->toDateString()),
+            'balance' => HrService::leaveBalance($leaveRequest->employee, $leaveRequest->end_date->toDateString()),
+            'back' => HrService::backToWork($leaveRequest->end_date),
+        ])->download("titre-de-conge-{$leaveRequest->employee?->code}-{$leaveRequest->start_date->format('Y-m-d')}.pdf");
+    }
+
     // ---------- expense claims ----------
 
     public function expenseIndex(Request $request)

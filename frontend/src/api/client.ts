@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getPrintLang, printsDocument } from "@/lib/printLang";
 
 export const BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
@@ -26,7 +27,23 @@ export const tokens = {
   },
 };
 
+/**
+ * A whole list, so that the search and criteria of a page cover all of it and
+ * not only the first page. Stops at 1000 rows, the most recent first.
+ */
+export async function getAll<P extends { count: number; results: unknown[] }>(url: string, params: Record<string, unknown> = {}): Promise<P> {
+  const size = 100;
+  const page = async (n: number) => (await api.get<P>(url, { params: { ...params, page_size: size, ...(n > 1 ? { page: n } : {}) } })).data;
+  const first = await page(1);
+  const pages = Math.min(Math.ceil((first.count ?? 0) / size), 10);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => page(i + 2)));
+  return { ...first, results: [...first.results, ...rest.flatMap((r) => r.results)] };
+}
+
 api.interceptors.request.use((config) => {
+  // The server answers in the language of the screen.
+  config.headers["Accept-Language"] = document.documentElement.lang || "en";
+  if (printsDocument(config.url, config.responseType)) config.params = { ...config.params, print_lang: getPrintLang() };
   if (tokens.access) config.headers.Authorization = `Bearer ${tokens.access}`;
   return config;
 });

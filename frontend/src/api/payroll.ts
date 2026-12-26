@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type { Paginated } from "@/types";
+import type { SocialDetail, SocialScheme } from "./workTime";
 
 /* ─────────────── types ─────────────── */
 
@@ -9,7 +10,12 @@ export interface Employee {
   first_name: string;
   last_name: string;
   full_name: string;
+  title: string;
   job_title: string;
+  qualifications: string;
+  social_fund: "cnss" | "cnrps" | "none";
+  social_scheme_id: number | null;
+  social_scheme: SocialScheme | null;
   department: string;
   base_salary: string;
   head_of_family: boolean;
@@ -47,13 +53,18 @@ export interface EmployeeAdvance {
   paid_at: string | null;
   recovered_amount: string;
   remaining: string;
+  kind: "acompte" | "avance";
+  monthly_amount: string | null;
+  planned_amount: number;
+  months_left: number | null;
+  recoveries: { month: string | null; amount: string; status: string | null }[];
   journal_entry_number: string | null;
   created_at: string;
 }
 
 export interface PayslipLine {
   id: number;
-  type: "earning" | "deduction";
+  type: "earning" | "deduction" | "reduction";
   label: string;
   amount: string;
   is_bonus: boolean;
@@ -61,6 +72,7 @@ export interface PayslipLine {
   kind?: string;
   hours?: number | null;
   rate_percent?: number | null;
+  auto?: boolean;
 }
 
 export interface Payslip {
@@ -83,6 +95,11 @@ export interface Payslip {
   leave_accrued?: number;
   leave_taken?: number;
   leave_balance?: number;
+  absence_total: string;
+  social_fund: string;
+  social_label: string;
+  social_base: string;
+  social_detail: SocialDetail[];
   lines?: PayslipLine[];
 }
 
@@ -134,6 +151,8 @@ export async function requestAdvance(input: {
   reason?: string;
   method?: string;
   bank_account_id?: number | null;
+  kind?: "acompte" | "avance";
+  monthly_amount?: number | null;
 }) {
   const { data } = await api.post<EmployeeAdvance>("/advances", input);
   return data;

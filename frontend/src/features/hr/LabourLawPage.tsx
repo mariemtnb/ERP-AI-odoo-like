@@ -18,6 +18,7 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TBody, Td, Th, THead } from "@/components/ui/table";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import { AbsencesTab, ItemsTab, SchemesTab } from "./PayRulesTabs";
 
 const errorOf = (e: any, fallback: string) => {
   const d = e?.response?.data;
@@ -36,10 +37,16 @@ export default function LabourLawPage() {
         { value: "holidays", label: t("ll.tab.holidays") },
         { value: "grids", label: t("ll.tab.grids") },
         { value: "settings", label: t("ll.tab.settings") },
+        { value: "social", label: t("sc.tab") },
+        { value: "absences", label: t("sc.absTab") },
+        { value: "items", label: t("sc.itemsTab") },
       ]} />
       {tab === "holidays" && <HolidaysTab />}
       {tab === "grids" && <GridsTab />}
       {tab === "settings" && <SettingsTab />}
+      {tab === "social" && <SchemesTab />}
+      {tab === "absences" && <AbsencesTab />}
+      {tab === "items" && <ItemsTab />}
     </div>
   );
 }
@@ -154,13 +161,14 @@ function GridsTab() {
   const grids = useQuery({ queryKey: ["salary-grids"], queryFn: listGrids });
   const steps = useQuery({ queryKey: ["steps-due"], queryFn: listStepsDue });
 
+  const [applyFrom, setApplyFrom] = useState("");
   const body = (): GridInput => ({
     convention: form.convention, category: form.category, echelon: Number(form.echelon),
     base_salary: Number(form.base_salary), step_years: form.step_years === "" ? null : Number(form.step_years), is_active: form.is_active,
   });
   const save = useMutation({
-    mutationFn: () => (editId ? updateGrid(editId, body()) : createGrid(body())),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["salary-grids"] }); qc.invalidateQueries({ queryKey: ["steps-due"] }); setOpen(false); },
+    mutationFn: () => (editId ? updateGrid(editId, { ...body(), apply_from: applyFrom || null }) : createGrid(body())),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["salary-grids"] }); qc.invalidateQueries({ queryKey: ["steps-due"] }); qc.invalidateQueries({ queryKey: ["employees"] }); qc.invalidateQueries({ queryKey: ["back-pay"] }); setOpen(false); },
     onError: (e) => setError(errorOf(e, t("pay.couldNotSave"))),
   });
   const remove = useMutation({
@@ -174,7 +182,7 @@ function GridsTab() {
   });
 
   const edit = (g: SalaryGrid) => {
-    setError(""); setEditId(g.id);
+    setError(""); setEditId(g.id); setApplyFrom("");
     setForm({ convention: g.convention, category: g.category, echelon: String(g.echelon), base_salary: g.base_salary,
       step_years: g.step_years === null ? "" : String(g.step_years), is_active: g.is_active });
     setOpen(true);
@@ -246,6 +254,11 @@ function GridsTab() {
               <Input id="g-sal" type="number" step="0.001" min="0" required value={form.base_salary} onChange={set("base_salary")} /></div>
             <div className="space-y-1.5"><Label htmlFor="g-years">{t("ll.stepYears")}</Label>
               <Input id="g-years" type="number" step="0.5" min="0" value={form.step_years} onChange={set("step_years")} placeholder={t("ll.lastEchelon")} /></div>
+            {editId && (
+              <div className="col-span-2 space-y-1.5"><Label htmlFor="g-apply">{t("bp.gridApply")}</Label>
+                <Input id="g-apply" type="date" value={applyFrom} onChange={(e) => setApplyFrom(e.target.value)} />
+                <p className="text-xs text-text-3">{t("bp.gridHint")}</p></div>
+            )}
             <label className="col-span-2 flex items-center gap-2 text-sm text-text-2">
               <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> {t("common.active")}
             </label>

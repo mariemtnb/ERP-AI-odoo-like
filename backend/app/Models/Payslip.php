@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One employee's pay for one run.
  *
- *   gross_pay = base_salary + earnings (bonuses / primes)
- *   net_pay   = gross_pay − deductions − advance_recovered
+ *   gross_pay = base_salary + earnings (primes, overtime) − time not worked
+ *   net_pay   = gross_pay − contributions − IRPP − CSS − deductions − advance_recovered
  */
 class Payslip extends Model
 {
@@ -19,6 +19,7 @@ class Payslip extends Model
         'deductions_total', 'advance_recovered', 'gross_pay',
         'cnss_employee', 'cnss_employer', 'taxable_base', 'irpp', 'css',
         'net_pay', 'status', 'notes', 'leave_accrued', 'leave_taken', 'leave_balance',
+        'absence_total', 'social_fund', 'social_label', 'social_base', 'social_detail',
     ];
 
     protected $attributes = [
@@ -26,7 +27,13 @@ class Payslip extends Model
         'advance_recovered' => 0, 'gross_pay' => 0,
         'cnss_employee' => 0, 'cnss_employer' => 0, 'taxable_base' => 0, 'irpp' => 0, 'css' => 0,
         'net_pay' => 0, 'status' => 'draft', 'notes' => '',
+        'absence_total' => 0, 'social_fund' => 'cnss', 'social_label' => '', 'social_base' => 0,
     ];
+
+    protected function casts(): array
+    {
+        return ['social_detail' => 'array'];
+    }
 
     public function run(): BelongsTo
     {
@@ -66,6 +73,11 @@ class Payslip extends Model
             'leave_accrued' => (float) $this->leave_accrued,
             'leave_taken' => (float) $this->leave_taken,
             'leave_balance' => (float) $this->leave_balance,
+            'absence_total' => (string) $this->absence_total,
+            'social_fund' => $this->social_fund,
+            'social_label' => $this->social_label,
+            'social_base' => (string) $this->social_base,
+            'social_detail' => $this->social_detail ?? [],
         ];
         if ($withLines) {
             $data['lines'] = $this->lines->map(fn (PayslipLine $l) => $l->toApi())->values()->all();

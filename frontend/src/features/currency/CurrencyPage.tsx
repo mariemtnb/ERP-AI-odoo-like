@@ -4,6 +4,7 @@ import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addCurrency, convert, listCurrencies, setRate, type Currency } from "@/api/currency";
+import { Table as DataTable, TBody, THead } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
 
 export default function CurrencyPage() {
@@ -24,18 +25,16 @@ export default function CurrencyPage() {
 
       {adding && <AddCurrency onDone={() => { setAdding(false); refresh(); }} onCancel={() => setAdding(false)} />}
 
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
+      <DataTable>
+          <THead><tr style={{ background: "var(--surface-hover)", color: "var(--text-muted)", textAlign: "left" }}>
             <Th>{t("cur.code")}</Th><Th>{t("field.name")}</Th><Th>{t("cur.symbol")}</Th><Th right>{t("cur.rateInBase")}</Th><Th>{t("cur.setNewRate")}</Th>
-          </tr></thead>
-          <tbody>
+          </tr></THead>
+          <TBody>
             {currencies.map((c) => (
               <RateRow key={c.code} currency={c} onSaved={refresh} />
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </DataTable>
     </div>
   );
 }

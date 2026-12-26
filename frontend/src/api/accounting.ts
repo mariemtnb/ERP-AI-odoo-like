@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type {
   Account,
   IncomeStatement,
@@ -13,8 +13,7 @@ export async function listAccounts() {
 }
 
 export async function listJournalEntries(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<JournalEntry>>("/accounting/entries/", { params });
-  return data;
+  return getAll<Paginated<JournalEntry>>("/accounting/entries/", params);
 }
 
 export async function getTrialBalance(params: { from?: string; to?: string } = {}) {

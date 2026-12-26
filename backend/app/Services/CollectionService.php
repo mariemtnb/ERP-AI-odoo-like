@@ -15,7 +15,8 @@ use App\Models\PaymentInstrument;
 use App\Models\User;
 use App\Support\AccountMap;
 use App\Support\Money;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintLang;
+use App\Support\PrintPdf as Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -179,23 +180,36 @@ class CollectionService
         ]);
     }
 
+    /** The message in French, for the email and the SMS. */
     public static function reminderText(CustomerReminder $r): string
     {
-        $company = CompanyProfile::current();
-        $name = $company->legal_name ?: $company->trade_name ?: 'Notre société';
-        $amount = number_format((float) $r->amount_overdue, 3, ',', ' ');
+        [$amount, $name] = self::reminderValues($r);
 
+        return strtr(self::reminderTemplate($r), ['{a}' => $amount, '{b}' => $name]);
+    }
+
+    /** @return array{string,string} what fills {a} and {b}: the amount and our name */
+    private static function reminderValues(CustomerReminder $r): array
+    {
+        $company = CompanyProfile::current();
+
+        return [number_format((float) $r->amount_overdue, 3, ',', ' '), $company->legal_name ?: $company->trade_name ?: 'Notre société'];
+    }
+
+    private static function reminderTemplate(CustomerReminder $r): string
+    {
         return match ((int) $r->level) {
-            1 => "Madame, Monsieur,\n\nSauf erreur de notre part, la somme de {$amount} TND reste impayée à ce jour. Nous vous remercions de bien vouloir procéder à son règlement dans les meilleurs délais.\n\nSi votre paiement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\n{$name}",
-            2 => "Madame, Monsieur,\n\nMalgré notre premier rappel, la somme de {$amount} TND demeure impayée. Nous vous prions de régulariser votre situation sous huit jours.\n\n{$name}",
-            default => "Madame, Monsieur,\n\nMalgré nos relances, la somme de {$amount} TND reste due. Par la présente, nous vous mettons en demeure de la régler sous huit jours à compter de la réception de ce courrier. À défaut, nous engagerons les procédures de recouvrement prévues par la loi.\n\n{$name}",
+            1 => "Madame, Monsieur,\n\nSauf erreur de notre part, la somme de {a} TND reste impayée à ce jour. Nous vous remercions de bien vouloir procéder à son règlement dans les meilleurs délais.\n\nSi votre paiement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\n{b}",
+            2 => "Madame, Monsieur,\n\nMalgré notre premier rappel, la somme de {a} TND demeure impayée. Nous vous prions de régulariser votre situation sous huit jours.\n\n{b}",
+            default => "Madame, Monsieur,\n\nMalgré nos relances, la somme de {a} TND reste due. Par la présente, nous vous mettons en demeure de la régler sous huit jours à compter de la réception de ce courrier. À défaut, nous engagerons les procédures de recouvrement prévues par la loi.\n\n{b}",
         };
     }
 
     public static function reminderPdf(CustomerReminder $r): string
     {
         return Pdf::loadView('reports.reminder-letter', [
-            'r' => $r->loadMissing('customer'), 'company' => CompanyProfile::current(), 'text' => self::reminderText($r),
+            'r' => $r->loadMissing('customer'), 'company' => CompanyProfile::current(),
+            'text' => PrintLang::paragraphs(self::reminderTemplate($r), ...self::reminderValues($r)),
         ])->output();
     }
 

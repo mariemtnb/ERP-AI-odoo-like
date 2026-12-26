@@ -150,6 +150,50 @@ class HrService
         ];
     }
 
+    /** Every active employee's leave at a date, and what the unused days are worth. */
+    public static function leaveOverview(string $asOf): array
+    {
+        $at = Carbon::parse($asOf);
+        $daysAMonth = (float) PayrollSetting::current()->monthly_days ?: 26;
+        $requests = LeaveRequest::whereYear('start_date', $at->year)->get()->groupBy('employee_id');
+        $rows = [];
+        foreach (Employee::where('is_active', true)->orderBy('first_name')->get() as $e) {
+            $mine = $requests[$e->id] ?? collect();
+            $approved = $mine->where('status', LeaveRequest::STATUS_APPROVED);
+            $before = $approved->filter(fn ($l) => $l->start_date->lte($at));
+            $next = $approved->filter(fn ($l) => $l->start_date->gt($at))->sortBy('start_date')->first();
+            $now = $before->first(fn ($l) => $l->end_date->gte($at));
+            $b = self::leaveBalance($e, $at->toDateString());
+            $rows[] = [
+                'employee' => $e->id, 'code' => $e->code, 'name' => $e->fullName(), 'department' => $e->department,
+                'since' => $b['since'], 'opening' => $b['opening'], 'accrued' => $b['accrued'], 'used' => $b['used'], 'remaining' => $b['remaining'],
+                'pending' => (float) $mine->where('status', LeaveRequest::STATUS_PENDING)->where('type', 'annual')->sum('days'),
+                'sick' => (float) $before->where('type', 'sick')->sum('days'), 'unpaid' => (float) $before->where('type', 'unpaid')->sum('days'),
+                'away_until' => $now?->end_date->format('Y-m-d'), 'next_start' => $next?->start_date->format('Y-m-d'),
+                'value' => round(max(0, $b['remaining']) * (float) $e->base_salary / $daysAMonth, 3),
+            ];
+        }
+        $totals = [];
+        foreach (['opening', 'accrued', 'used', 'remaining', 'pending', 'sick', 'unpaid', 'value'] as $k) {
+            $totals[$k] = round(array_sum(array_column($rows, $k)), 3);
+        }
+
+        return ['as_of' => $at->toDateString(), 'rate' => (float) PayrollSetting::current()->leave_days_per_month, 'rows' => $rows, 'totals' => $totals];
+    }
+
+    /** First working day after a leave. */
+    public static function backToWork(\Carbon\CarbonInterface $end): string
+    {
+        $saturday = PayrollSetting::current()->leave_count_saturday;
+        for ($d = Carbon::parse($end)->addDay(), $i = 0; $i < 30; $d->addDay(), $i++) {
+            if (HolidayService::leaveDays($d->toDateString(), $d->toDateString(), $saturday) > 0) {
+                break;
+            }
+        }
+
+        return $d->toDateString();
+    }
+
     // ---------- expense claims ----------
 
     public static function submitClaim(Employee $employee, string $date, string $category, float $amount, string $description): ExpenseClaim

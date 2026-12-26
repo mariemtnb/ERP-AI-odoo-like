@@ -58,8 +58,8 @@ class PayrollDeclarationTest extends TestCase
 
     public function test_approval_books_the_employer_charges(): void
     {
-        // Per month: gross 3 500 → CNSS employer 16.57 % = 579.95, TFP 70, FOPROLOS 35.
-        $this->assertEqualsWithDelta(3 * 579.95, $this->bal('social_charges_expense'), 0.01);
+        // Per month: gross 3 500 → CNSS employer 16.57 % + 0.5 % = 597.45, TFP 70, FOPROLOS 35.
+        $this->assertEqualsWithDelta(3 * 597.45, $this->bal('social_charges_expense'), 0.01);
         $this->assertEqualsWithDelta(-3 * 105, $this->bal('payroll_taxes_payable'), 0.01);
         $run = $this->api()->getJson('/api/v1/payroll/runs')->json('results.0') ?? $this->api()->getJson('/api/v1/payroll/runs')->json('0');
         $this->assertEqualsWithDelta(70, (float) $run['tfp_total'], 0.001);
@@ -75,7 +75,7 @@ class PayrollDeclarationTest extends TestCase
         $d = $this->api()->postJson('/api/v1/cnss-declarations', ['year' => 2026, 'quarter' => 1])->assertCreated()->json();
         $this->assertCount(2, $d['data']['rows']);
         $this->assertEqualsWithDelta(10500, $d['total_salaries'], 0.001);
-        $this->assertEqualsWithDelta(10500 * (0.0918 + 0.1657), $d['total_due'], 0.05);
+        $this->assertEqualsWithDelta(10500 * (0.0968 + 0.1707), $d['total_due'], 0.05);
         $this->assertSame('2026-04-15', $d['due_date']);
         $this->assertSame(['Sonia Trabelsi'], $d['data']['missing_cnss_number']);
 

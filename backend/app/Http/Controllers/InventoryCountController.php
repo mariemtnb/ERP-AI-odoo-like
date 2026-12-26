@@ -8,7 +8,7 @@ use App\Models\CompanyProfile;
 use App\Models\InventoryCount;
 use App\Services\InventoryBookService;
 use App\Services\InventoryCountService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 
 /** Physical inventory counts and the livre d'inventaire. */
@@ -79,7 +79,7 @@ class InventoryCountController extends Controller
             'blind' => $request->boolean('blind'),
         ]);
 
-        return self::numbered($pdf)->download("{$count->number}-comptage.pdf");
+        return $pdf->numbered()->download("{$count->number}-comptage.pdf");
     }
 
     /** Livre d'inventaire at a date (JSON, or PDF with format=pdf). */
@@ -91,20 +91,8 @@ class InventoryCountController extends Controller
             return response()->json($d);
         }
 
-        return self::numbered(Pdf::loadView('reports.inventory-book', ['d' => $d, 'company' => CompanyProfile::current()]))
-            ->download("livre-inventaire-{$d['as_of']}.pdf");
-    }
-
-    /** "Page n / N" at the bottom right of every page (the livre d'inventaire is a numbered book). */
-    private static function numbered(\Barryvdh\DomPDF\PDF $pdf): \Barryvdh\DomPDF\PDF
-    {
-        $pdf->render();
-        $dompdf = $pdf->getDomPDF();
-        $canvas = $dompdf->getCanvas();
-        $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
-        $canvas->page_text($canvas->get_width() - 90, $canvas->get_height() - 22, 'Page {PAGE_NUM} / {PAGE_COUNT}', $font, 7, [0.42, 0.45, 0.5]);
-
-        return $pdf;
+        return Pdf::loadView('reports.inventory-book', ['d' => $d, 'company' => CompanyProfile::current()])
+            ->numbered()->download("livre-inventaire-{$d['as_of']}.pdf");
     }
 
     private function run(callable $fn, int $status = 200)

@@ -1,3 +1,4 @@
+import { isoDay } from "@/lib/dates";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wallet } from "lucide-react";
@@ -136,7 +137,7 @@ function LoanDialog({ id, onClose }: { id: number; onClose: () => void }) {
 
 function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
   const { t } = useI18n();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDay(new Date());
   const accounts = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts() });
   const [f, setF] = useState({ kind: "loan", label: "", lender: "", bank_account_id: "", principal: "", annual_rate: "", periods: "12",
     frequency: "monthly", method: "annuity", deferral_periods: "0", start_date: today, first_due_date: today, residual_value: "0", vat_rate: "19" });

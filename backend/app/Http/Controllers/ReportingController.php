@@ -11,7 +11,8 @@ use App\Models\Sale;
 use App\Models\SaleLine;
 use App\Models\VendorBill;
 use App\Services\VatService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\Money;
@@ -78,6 +79,8 @@ class ReportingController extends Controller
             'sales_count' => $sales->clone()->count(),
             'purchases_count' => $purchases->clone()->count(),
             'purchases_amount' => (float) $purchases->clone()->sum('total_amount'),
+            'series_by' => self::seriesStep($from, $to),
+            'series' => self::series($from, $to),
             'top_products' => $topProducts->map(fn ($p) => [
                 'product__id' => $p->product__id,
                 'product__sku' => $p->product__sku,
@@ -93,6 +96,55 @@ class ReportingController extends Controller
                 'min_stock_level' => $p->min_stock_level,
             ])->values()->all(),
         ]);
+    }
+
+    /** Up to two months are shown day by day, longer periods month by month. */
+    private static function seriesStep(string $from, string $to): string
+    {
+        return Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 62 ? 'month' : 'day';
+    }
+
+    /**
+     * The same figures as above, one row per day or month. Months to come are left out.
+     *
+     * @return array<int, array{date: string, revenue: float, sales_count: int, purchases_count: int, purchases_amount: float}>
+     */
+    private static function series(string $from, string $to): array
+    {
+        $length = self::seriesStep($from, $to) === 'month' ? 7 : 10;
+        $end = min($to, max($from, now('Africa/Tunis')->toDateString()));
+        $rows = [];
+        for ($d = Carbon::parse($from); $d->toDateString() <= $end; $length === 7 ? $d->addMonthNoOverflow()->startOfMonth() : $d->addDay()) {
+            $rows[substr($d->toDateString(), 0, $length)] = ['revenue' => 0.0, 'sales_count' => 0, 'purchases_count' => 0, 'purchases_amount' => 0.0];
+        }
+        $add = function (string $date, string $key, float $value) use (&$rows, $length) {
+            $k = substr($date, 0, $length);
+            if (isset($rows[$k])) {
+                $rows[$k][$key] += $value;
+            }
+        };
+        $net = fn ($doc) => $doc->lines->sum(fn ($l) => $l->subtotal() - $l->vatAmount());
+
+        foreach (Sale::with('lines')->where('status', Sale::STATUS_CONFIRMED)->whereBetween('sale_date', [$from, $to])->get() as $s) {
+            $add($s->sale_date->format('Y-m-d'), 'revenue', $net($s));
+            $add($s->sale_date->format('Y-m-d'), 'sales_count', 1);
+        }
+        $moment = [$from.' 00:00:00', $to.' 23:59:59'];
+        foreach (PosOrder::with('lines')->where('status', PosOrder::STATUS_PAID)->whereBetween('created_at', $moment)->get() as $o) {
+            $add($o->created_at->format('Y-m-d'), 'revenue', $net($o));
+        }
+        foreach (CreditNote::with('lines')->whereBetween('created_at', $moment)->get() as $c) {
+            $add($c->created_at->format('Y-m-d'), 'revenue', -$net($c));
+        }
+        foreach (PurchaseOrder::where('status', '!=', PurchaseOrder::STATUS_CANCELLED)->whereBetween('order_date', [$from, $to])->get() as $p) {
+            $add($p->order_date->format('Y-m-d'), 'purchases_count', 1);
+            $add($p->order_date->format('Y-m-d'), 'purchases_amount', (float) $p->total_amount);
+        }
+
+        return collect($rows)->map(fn ($r, $k) => [
+            'date' => (string) $k, 'revenue' => round($r['revenue'], Money::SCALE), 'sales_count' => (int) $r['sales_count'],
+            'purchases_count' => (int) $r['purchases_count'], 'purchases_amount' => round($r['purchases_amount'], Money::SCALE),
+        ])->values()->all();
     }
 
     private function respond(Request $request, array $data)

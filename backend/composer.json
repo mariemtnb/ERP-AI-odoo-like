@@ -11,6 +11,7 @@
         "barryvdh/laravel-dompdf": "^3.1",
         "laravel/framework": "^13.8",
         "laravel/tinker": "^3.0",
+        "mpdf/mpdf": "^8.2",
         "php-open-source-saver/jwt-auth": "^2.9"
     },
     "require-dev": {

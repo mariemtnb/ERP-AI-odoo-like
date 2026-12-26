@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type {
   AccountMapping,
   Bank,
@@ -163,8 +163,7 @@ export async function getReconciliationReport(params: {
 /* ─────────────── instruments (cheques & effets) ─────────────── */
 
 export async function listInstruments(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<PaymentInstrument>>("/instruments", { params });
-  return data;
+  return getAll<Paginated<PaymentInstrument>>("/instruments", params);
 }
 
 export async function getInstrument(id: number) {
@@ -214,8 +213,7 @@ export async function attachToInstrument(id: number, file: File) {
 /* ─────────────── installments ─────────────── */
 
 export async function listInstallmentPlans(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<InstallmentPlan>>("/installment-plans", { params });
-  return data;
+  return getAll<Paginated<InstallmentPlan>>("/installment-plans", params);
 }
 
 export async function getInstallmentPlan(id: number) {
@@ -251,8 +249,7 @@ export async function getPlanHistory(id: number) {
 }
 
 export async function listOverdueInstallments(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<Installment>>("/installments/overdue", { params });
-  return data;
+  return getAll<Paginated<Installment>>("/installments/overdue", params);
 }
 
 export async function payInstallment(

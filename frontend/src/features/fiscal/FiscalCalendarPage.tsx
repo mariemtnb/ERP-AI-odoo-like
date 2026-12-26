@@ -1,3 +1,5 @@
+import { downloadBlankForm, listOfficialForms } from "@/api/officialForms";
+import { isoDay, today } from "@/lib/dates";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -85,14 +87,43 @@ export default function FiscalCalendarPage() {
 
       <Certificates />
 
+      <BlankForms />
+
       {marking && <MarkDoneDialog d={marking} onClose={() => setMarking(null)} onDone={() => { setMarking(null); refresh(); }} />}
     </div>
   );
 }
 
+/** The ministry's forms in Arabic, to fill in by hand. */
+function BlankForms() {
+  const { t, lang } = useI18n();
+  const q = useQuery({ queryKey: ["official-forms"], queryFn: listOfficialForms });
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold">{t("form.blankTitle")}</h2>
+        <p className="text-sm text-text-3">{t("form.blankSub")}</p>
+      </div>
+      <Table>
+        <TBody>
+          {(q.data ?? []).map((f) => (
+            <tr key={f.key}>
+              <Td>{lang === "ar" ? f.name_ar : f.name_fr}</Td>
+              {lang !== "ar" && <Td dir="rtl" lang="ar">{f.name_ar}</Td>}
+              <Td className="text-end">
+                <Button size="sm" variant="ghost" onClick={() => downloadBlankForm(f)}><FileDown className="h-4 w-4" /> {t("form.blank")}</Button>
+              </Td>
+            </tr>
+          ))}
+        </TBody>
+      </Table>
+    </section>
+  );
+}
+
 function MarkDoneDialog({ d, onClose, onDone }: { d: Deadline; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n();
-  const [f, setF] = useState({ done_at: new Date().toISOString().slice(0, 10), amount: "", penalties: "", reference: "" });
+  const [f, setF] = useState({ done_at: today(), amount: "", penalties: "", reference: "" });
   const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: () => markDeadlineDone(d.obligation, d.due_month, {
@@ -162,8 +193,8 @@ function Certificates() {
 
 function AddCertificateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n();
-  const today = new Date().toISOString().slice(0, 10);
-  const plus90 = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  const today = isoDay(new Date());
+  const plus90 = isoDay(new Date(Date.now() + 90 * 86400000));
   const [f, setF] = useState({ type: "tax_clearance", label: "", number: "", issued_at: today, expires_at: plus90, alert_days: "15" });
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");

@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Ship, Trash2 } from "lucide-react";
@@ -20,7 +21,6 @@ import { BankSelect } from "@/features/withholding/PaymentWithWithholdingDialog"
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const KINDS: ChargeKind[] = ["transport", "transit", "insurance", "other"];
 const BASES: SpreadBasis[] = ["value", "weight", "quantity"];
 

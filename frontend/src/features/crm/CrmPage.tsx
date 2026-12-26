@@ -19,6 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useCardFilter } from "@/components/ui/filter-bar";
+import { apiError } from "@/lib/apiError";
+import { dateTimeLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import type { LeadStatus } from "@/types";
 
@@ -60,7 +63,7 @@ export default function CrmPage() {
       setError("");
     },
     onError: (e: any) =>
-      setError(JSON.stringify(e?.response?.data ?? t("common.requestFailed"))),
+      setError(apiError(e, t("common.requestFailed"))),
   });
 
   const statusMutation = useMutation({
@@ -78,6 +81,10 @@ export default function CrmPage() {
   }
 
   const leads = data?.results ?? [];
+  const list = useCardFilter(leads, (l) => [l.name, l.company, l.email, l.phone, l.notes], [
+    { key: "source", label: t("crm.source"), get: (l) => l.source },
+    { key: "company", label: t("crm.company"), get: (l) => l.company },
+  ]);
 
   return (
     <div className="space-y-6">
@@ -113,9 +120,11 @@ export default function CrmPage() {
           }
         />
       ) : (
+        <div>
+        {list.bar}
         <div className="grid gap-4 lg:grid-cols-5">
           {COLUMNS.map((col) => {
-            const items = leads.filter((l) => l.status === col.status);
+            const items = list.rows.filter((l) => l.status === col.status);
             return (
               <div key={col.status} className="space-y-3">
                 <div className="flex items-center justify-between px-1">
@@ -157,6 +166,7 @@ export default function CrmPage() {
               </div>
             );
           })}
+        </div>
         </div>
       )}
 
@@ -210,7 +220,7 @@ function LeadDetail({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [activity, setActivity] = useState({ type: "call", summary: "" });
   const [error, setError] = useState("");
 
@@ -312,7 +322,7 @@ function LeadDetail({
                   <span className="text-xs uppercase text-accent-strong">{t(`crm.act.${a.type}`)}</span>{" "}
                   {a.summary}
                   <span className="ml-2 text-xs text-text-3">
-                    {new Date(a.created_at).toLocaleString()} · {a.created_by_email}
+                    {dateTimeLabel(a.created_at, lang)} · {a.created_by_email}
                   </span>
                 </li>
               ))}

@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { PrintLangSelect } from "@/components/PrintLangSelect";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   BarChart3, BookOpen, Boxes, ClipboardCheck, FileArchive, FileCheck2, Building2, CalendarClock, ClipboardList, Coffee, Coins, Contact, Factory, FileText, FolderKanban, Landmark,
-  LayoutDashboard, LifeBuoy, ListChecks, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
+  LayoutDashboard, LifeBuoy, ListChecks, MessageSquareText, Route as RouteIcon, Target, LogOut, Megaphone, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Package,
   FileSpreadsheet, Gavel, Percent, ReceiptText, RefreshCw, Repeat, Scale, Search, Settings, ShieldCheck, Ship, ShoppingBag,
-  ShoppingCart, ScanLine, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet,
+  ShoppingCart, ScanLine, Sparkles, Store, Sun, Tag, TrendingUp, Truck, Undo2, UserCog, Users, UserSquare2, Wallet, Wrench,
 } from "lucide-react";
 import { useTheme, THEME_ORDER } from "@/lib/theme";
 import { useSession } from "@/lib/session";
@@ -57,11 +59,14 @@ const NAV_SECTIONS: NavSection[] = [
     title: "section.purchasing",
     items: [
       { to: "/suppliers", label: "nav.suppliers", icon: Truck, feature: "purchasing" },
+      { to: "/purchase-requests", label: "nav.purchaseRequests", icon: ClipboardList, feature: "purchasing" },
       { to: "/purchases", label: "nav.purchases", icon: ShoppingBag, feature: "purchasing" },
       { to: "/import-files", label: "nav.imports", icon: Ship, roles: ["admin", "manager"], feature: "vendor_bills" },
       { to: "/vendor-bills", label: "nav.vendorBills", icon: ReceiptText, roles: ["admin", "manager"], feature: "vendor_bills" },
       { to: "/reordering", label: "nav.reordering", icon: RefreshCw, roles: ["admin", "manager"], feature: "reordering" },
       { to: "/rfqs", label: "nav.rfqs", icon: ClipboardList, roles: ["admin", "manager"], feature: "rfq" },
+      { to: "/supplier-returns", label: "nav.supplierReturns", icon: Undo2, roles: ["admin", "manager"], feature: "purchasing" },
+      { to: "/supply-chain", label: "nav.supplyChain", icon: RouteIcon, roles: ["admin", "manager"], feature: "purchasing" },
     ],
   },
   {
@@ -82,8 +87,10 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "section.services",
     items: [
+      { to: "/remarks", label: "nav.remarks", icon: MessageSquareText, feature: "remarks" },
       { to: "/projects", label: "nav.projects", icon: FolderKanban, feature: "projects" },
       { to: "/helpdesk", label: "nav.helpdesk", icon: LifeBuoy, feature: "helpdesk" },
+      { to: "/maintenance", label: "nav.maintenance", icon: Wrench, feature: "maintenance" },
     ],
   },
   {
@@ -122,6 +129,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "section.insights",
     items: [
       { to: "/reports", label: "nav.reports", icon: FileText, roles: ["admin", "manager"], feature: "reports" },
+      { to: "/kpi", label: "nav.kpi", icon: Target, roles: ["admin", "manager"], feature: "reports" },
       { to: "/reports/vat", label: "nav.vatReturn", icon: Scale, roles: ["admin", "manager"], feature: "reports" },
       { to: "/fiscal-calendar", label: "nav.fiscalCalendar", icon: CalendarClock, roles: ["admin", "manager"], feature: "reports" },
       { to: "/declarations", label: "nav.declarations", icon: FileSpreadsheet, roles: ["admin", "manager"], feature: "reports" },
@@ -151,7 +159,15 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const { feature, modules, restricted } = useSession();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const qc = useQueryClient();
+  // What the server wrote was in the previous language: ask again.
+  const shown = useRef(lang);
+  useEffect(() => {
+    if (shown.current === lang) return;
+    shown.current = lang;
+    qc.invalidateQueries();
+  }, [lang, qc]);
   const nextThemeLabel = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length];
   const location = useLocation();
   const navigate = useNavigate();
@@ -222,7 +238,7 @@ export default function Layout() {
         >
           {collapsed ? <BrandMark size="sm" tileOnly /> : <BrandMark size="sm" />}
           {!collapsed && (
-            <IconButton size="sm" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar">
+            <IconButton size="sm" onClick={() => setCollapsed(true)} aria-label={t("nav.collapse")}>
               <PanelLeftClose size={16} />
             </IconButton>
           )}
@@ -231,7 +247,7 @@ export default function Layout() {
           <IconButton
             size="md"
             onClick={() => setCollapsed(false)}
-            aria-label="Expand sidebar"
+            aria-label={t("nav.expand")}
             className="mx-auto mt-2.5"
           >
             <PanelLeftOpen size={16} />
@@ -393,6 +409,7 @@ export default function Layout() {
             >
               {t("top.askAI")}
             </Button>
+            <PrintLangSelect className="hidden md:inline-flex" />
             <NotificationBell />
             <LanguageSwitcher />
             <IconButton
@@ -431,7 +448,7 @@ export default function Layout() {
         </main>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette destinations={visibleSections.flatMap((s) => s.items.map((i) => ({ to: i.to, icon: i.icon, label: t(i.label), hint: t(s.title) })))} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

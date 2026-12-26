@@ -24,17 +24,17 @@ class WarehouseController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:warehouses,name'],
-            'address' => ['sometimes', 'string'],
+            'address' => ['sometimes', 'nullable', 'string'],
         ]);
 
-        return response()->json(Warehouse::create($data)->toApi(), 201);
+        return response()->json(Warehouse::create(['address' => $data['address'] ?? ''] + $data)->toApi(), 201);
     }
 
     public function update(Request $request, Warehouse $warehouse)
     {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100', \Illuminate\Validation\Rule::unique('warehouses', 'name')->ignore($warehouse->id)],
-            'address' => ['sometimes', 'string'],
+            'address' => ['sometimes', 'nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
             'reception_steps' => ['sometimes', 'integer', 'between:1,3'],
             'delivery_steps' => ['sometimes', 'integer', 'between:1,3'],
@@ -44,6 +44,9 @@ class WarehouseController extends Controller
         }
         if (($data['is_active'] ?? true) === false && $warehouse->is_default) {
             return response()->json(['detail' => 'The default warehouse cannot be deactivated.'], 400);
+        }
+        if (array_key_exists('address', $data)) {
+            $data['address'] ??= '';
         }
         $warehouse->update($data);
         if ($warehouse->wasChanged('name')) {
@@ -82,7 +85,7 @@ class WarehouseController extends Controller
             'from_warehouse' => ['required', 'integer', \App\Models\Warehouse::storage()],
             'to_warehouse' => ['required', 'integer', \App\Models\Warehouse::storage()],
             'quantity' => ['required', 'numeric', 'gt:0'],
-            'reason' => ['sometimes', 'string', 'max:255'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
         try {

@@ -4,6 +4,7 @@ import { PageHead } from "@/components/ui/page-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { apiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import * as rolesApi from "@/api/roles";
 import type { ManagedRole } from "@/api/roles";
@@ -19,7 +20,7 @@ export default function RolesPage() {
   const del = useMutation({
     mutationFn: (id: number) => rolesApi.deleteRole(id),
     onSuccess: refresh,
-    onError: (e: any) => alert(firstError(e, "Could not delete the role.")),
+    onError: (e: any) => alert(apiError(e, t("common.requestFailed"))),
   });
 
   const modules = modulesQ.data ?? [];
@@ -103,6 +104,7 @@ function RoleDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const editing = !!role;
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
@@ -122,7 +124,7 @@ function RoleDialog({
       return editing ? rolesApi.updateRole(role!.id!, payload) : rolesApi.createRole(payload);
     },
     onSuccess: onSaved,
-    onError: (e: any) => setError(firstError(e, "Could not save the role.")),
+    onError: (e: any) => setError(apiError(e, t("common.requestFailed"))),
   });
 
   const ok = name.trim().length > 0 && picked.size > 0;
@@ -131,20 +133,20 @@ function RoleDialog({
     <div role="dialog" style={overlay} onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} style={dialog}>
         <h3 style={{ margin: "0 0 4px", color: "var(--text-strong)", font: "600 18px var(--font-sans)" }}>
-          {editing ? "Edit role" : "New role"}
+          {editing ? t("rol.edit") : t("roles.new")}
         </h3>
         <p style={{ margin: "0 0 16px", color: "var(--text-muted)", fontSize: 13 }}>
-          Tick every module this role may open. Everything else stays hidden.
+          {t("rol.hint")}
         </p>
 
-        <Field label="Role name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cashier" /></Field>
-        <Field label="Description (optional)"><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label={t("rol.name")}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("rol.namePh")} /></Field>
+        <Field label={t("rol.description")}><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
 
         <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 8px", display: "flex", justifyContent: "space-between" }}>
-          <span>Modules ({picked.size} selected)</span>
+          <span>{t("rol.selected").replace("{n}", String(picked.size))}</span>
           <button type="button" onClick={() => setPicked(picked.size === modules.length ? new Set() : new Set(modules.map((m) => m.key)))}
             style={{ background: "none", border: "none", color: "var(--emerald-400)", cursor: "pointer", fontSize: 12 }}>
-            {picked.size === modules.length ? "Clear all" : "Select all"}
+            {picked.size === modules.length ? t("rol.clearAll") : t("rol.selectAll")}
           </button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 300, overflowY: "auto", padding: 2 }}>
@@ -165,22 +167,14 @@ function RoleDialog({
 
         {error && <p style={{ color: "var(--rose-400)", fontSize: 13, margin: "10px 0 0" }}>{error}</p>}
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-          <Button variant="outline" style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
+          <Button variant="outline" style={{ flex: 1 }} onClick={onClose}>{t("common.cancel")}</Button>
           <Button style={{ flex: 1 }} loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>
-            {editing ? "Save" : "Create role"}
+            {editing ? t("common.save") : t("common.create")}
           </Button>
         </div>
       </div>
     </div>
   );
-}
-
-function firstError(e: any, fallback: string): string {
-  const d = e?.response?.data;
-  if (typeof d?.detail === "string") return d.detail;
-  const k = d && Object.keys(d).find((key) => Array.isArray(d[key]));
-  if (k) return d[k][0];
-  return fallback;
 }
 
 const card: React.CSSProperties = { background: "var(--surface-card)", border: "1px solid var(--border)", borderRadius: 14, overflow: "hidden" };

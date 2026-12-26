@@ -16,12 +16,14 @@ import {
 } from "@/api/statements";
 import { listFiscalYears, setFiscalYearStatus } from "@/api/admin";
 import { formatTnd } from "@/lib/tnLabels";
+import { PeriodPicker } from "@/components/ui/period-picker";
+import { dayLabel } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
+import { endOf, thisYear } from "@/lib/period";
 import { useAuth } from "@/features/auth/AuthContext";
 
 type Tab = "bilan" | "flux" | "gl" | "journals" | "lettering" | "closing";
 const today = () => new Date().toLocaleDateString("en-CA");
-const yearStart = () => `${new Date().getFullYear()}-01-01`;
 const errText = (e: any, fb: string) => e?.response?.data?.detail ?? e?.response?.data?.message ?? fb;
 
 export default function StatementsPage() {
@@ -51,16 +53,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <div className="space-y-1"><Label>{label}</Label>{children}</div>;
 }
 
-function Period({ from, to, setFrom, setTo }: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <Field label={t("fs.from")}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-      <Field label={t("fs.to")}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-    </>
-  );
-}
-
 function Balanced({ diff }: { diff: number }) {
   const { t } = useI18n();
   return Math.abs(diff) < 0.0005
@@ -70,12 +62,13 @@ function Balanced({ diff }: { diff: number }) {
 
 // ---------------------------------------------------------------- Bilan
 function BalanceSheetTab() {
-  const { t } = useI18n();
-  const [asOf, setAsOf] = useState(today());
+  const { t, lang } = useI18n();
+  const [period, setPeriod] = useState(thisYear);
+  const asOf = endOf(period);
   const q = useQuery({ queryKey: ["fs-bilan", asOf], queryFn: () => getBalanceSheet(asOf) });
   const d = q.data;
   const side = (lines: Record<string, BsLine>, groups: [string, string[]][], total: number, totalLabel: string) => (
-    <Table>
+    <Table filter={false}>
       <THead><tr><Th>{totalLabel}</Th><Th className="text-end">{t("decl.amount")}</Th></tr></THead>
       <TBody>
         {groups.map(([g, keys]) => (
@@ -88,7 +81,8 @@ function BalanceSheetTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={t("fs.asOf")}><Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
+        <PeriodPicker value={period} onChange={setPeriod} />
+        <p className="pb-2.5 text-sm text-text-2">{t("fs.asOf")} <strong>{dayLabel(asOf, lang)}</strong></p>
         <Button variant="secondary" onClick={() => exportStatement("balance-sheet", { as_of: asOf }, "pdf", `bilan-${asOf}.pdf`)}><FileText className="h-4 w-4" /> PDF</Button>
         {d && <Balanced diff={d.difference} />}
       </div>
@@ -130,8 +124,8 @@ function GroupRows({ title, total, rows }: { title: string; total: number; rows:
 // ---------------------------------------------------------------- Flux
 function CashFlowTab() {
   const { t } = useI18n();
-  const [from, setFrom] = useState(yearStart());
-  const [to, setTo] = useState(today());
+  const [period, setPeriod] = useState(thisYear);
+  const { from, to } = period;
   const q = useQuery({ queryKey: ["fs-flux", from, to], queryFn: () => getCashFlow(from, to) });
   const d = q.data;
   const row = (label: string, v: number, strong = false) => (
@@ -140,13 +134,13 @@ function CashFlowTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Period from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <PeriodPicker value={period} onChange={setPeriod} />
         <Button variant="secondary" onClick={() => exportStatement("cash-flow", { from, to }, "pdf", `flux-${from}-${to}.pdf`)}><FileText className="h-4 w-4" /> PDF</Button>
         {d && <Balanced diff={d.difference} />}
       </div>
       {q.isLoading || !d ? <TableSkeleton rows={10} /> : (
         <div className="max-w-2xl">
-          <Table>
+          <Table filter={false}>
             <TBody>
               {row(t("fs.cf.result"), d.operating.result)}
               {row(t("fs.cf.nonCash"), d.operating.non_cash)}
@@ -175,15 +169,15 @@ function CashFlowTab() {
 // ---------------------------------------------------------------- Grand livre
 function LedgerTab() {
   const { t } = useI18n();
-  const [from, setFrom] = useState(yearStart());
-  const [to, setTo] = useState(today());
+  const [period, setPeriod] = useState(thisYear);
+  const { from, to } = period;
   const [account, setAccount] = useState("");
   const params = { from, to, account: account.trim() || undefined };
   const q = useQuery({ queryKey: ["fs-gl", params], queryFn: () => getGeneralLedger(params) });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Period from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <PeriodPicker value={period} onChange={setPeriod} />
         <Field label={t("fs.account")}><Input value={account} placeholder="411" onChange={(e) => setAccount(e.target.value)} className="w-28" /></Field>
         <Button variant="secondary" onClick={() => exportStatement("general-ledger", params, "pdf", `grand-livre-${from}-${to}.pdf`)}><FileText className="h-4 w-4" /> PDF</Button>
         <Button variant="secondary" onClick={() => exportStatement("general-ledger", params, "csv", `grand-livre-${from}-${to}.csv`)}><Download className="h-4 w-4" /> CSV</Button>
@@ -192,7 +186,7 @@ function LedgerTab() {
         q.data.accounts.map((a) => (
           <section key={a.code} className="space-y-1">
             <h3 className="font-semibold">{a.code} — {a.name}</h3>
-            <Table>
+            <Table filter={false}>
               <THead><tr><Th>{t("fs.date")}</Th><Th>{t("fs.piece")}</Th><Th>{t("fs.label")}</Th><Th className="text-end">{t("fs.debit")}</Th>
                 <Th className="text-end">{t("fs.credit")}</Th><Th className="text-end">{t("fs.balance")}</Th><Th>{t("fs.let")}</Th></tr></THead>
               <TBody>
@@ -216,15 +210,15 @@ function LedgerTab() {
 // ---------------------------------------------------------------- Journaux
 function JournalsTab() {
   const { t } = useI18n();
-  const [from, setFrom] = useState(yearStart());
-  const [to, setTo] = useState(today());
+  const [period, setPeriod] = useState(thisYear);
+  const { from, to } = period;
   const [journal, setJournal] = useState("");
   const params = { from, to, journal: journal || undefined };
   const q = useQuery({ queryKey: ["fs-journals", params], queryFn: () => getJournals(params) });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Period from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        <PeriodPicker value={period} onChange={setPeriod} />
         <Field label={t("fs.journal")}>
           <Select value={journal} onChange={(e) => setJournal(e.target.value)}>
             <option value="">{t("fs.allJournals")}</option>
@@ -238,7 +232,7 @@ function JournalsTab() {
         q.data.journals.map((j) => (
           <section key={j.code} className="space-y-1">
             <h3 className="font-semibold">{t("fs.journal")} {j.code} {j.name && `— ${j.name}`}</h3>
-            <Table>
+            <Table filter={false}>
               <THead><tr><Th>{t("fs.date")}</Th><Th>{t("fs.piece")}</Th><Th>{t("fs.account")}</Th><Th className="text-end">{t("fs.debit")}</Th><Th className="text-end">{t("fs.credit")}</Th></tr></THead>
               <TBody>
                 {j.entries.flatMap((e) => e.lines.map((l, i) => (
@@ -299,7 +293,7 @@ function LetteringTab() {
       </div>
       {msg && <p className="text-sm text-text-2">{msg}</p>}
       {sel && (lines.isLoading || !lines.data ? <TableSkeleton rows={5} /> : (
-        <Table>
+        <Table filter={false}>
           <THead><tr><Th /><Th>{t("fs.date")}</Th><Th>{t("fs.piece")}</Th><Th>{t("fs.account")}</Th><Th>{t("fs.label")}</Th>
             <Th className="text-end">{t("fs.debit")}</Th><Th className="text-end">{t("fs.credit")}</Th><Th>{t("fs.let")}</Th></tr></THead>
           <TBody>

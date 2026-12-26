@@ -45,6 +45,16 @@ class SalaryGridService
         });
     }
 
+    /**
+     * The convention raised a grid cell: give the new salary to everyone on it
+     * from that date. Months already paid give rise to back pay.
+     */
+    public static function applyRaise(SalaryGrid $grid, string $from, ?User $user): int
+    {
+        return Employee::where('salary_grid_id', $grid->id)->where('is_active', true)->get()
+            ->each(fn ($e) => PayAutomationService::changeSalary($e, (float) $grid->base_salary, $from, $user))->count();
+    }
+
     /** The date an employee reaches the next échelon, or null if none. */
     public static function nextStepDate(Employee $employee): ?Carbon
     {

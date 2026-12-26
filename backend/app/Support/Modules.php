@@ -35,6 +35,8 @@ final class Modules
         'crm'           => 'CRM',
         'projects'      => 'Projects',
         'helpdesk'      => 'Helpdesk',
+        'maintenance'   => 'Maintenance',
+        'remarks'       => 'Remarks & complaints',
         'profit'        => 'Profit',
         'accounting'    => 'Accounting',
         'assets'        => 'Fixed Assets',
@@ -61,9 +63,9 @@ final class Modules
         'products' => 'inventory', 'categories' => 'inventory', 'stock' => 'inventory',
         'warehouses' => 'inventory', 'stock-tasks' => 'inventory',
         'lots' => 'lots',
-        'boms' => 'manufacturing', 'work-orders' => 'manufacturing',
+        'boms' => 'manufacturing', 'work-orders' => 'manufacturing', 'production' => 'manufacturing',
         // purchasing
-        'suppliers' => 'purchasing', 'purchases' => 'purchasing',
+        'suppliers' => 'purchasing', 'purchases' => 'purchasing', 'purchase-requests' => 'purchasing', 'supplier-returns' => 'purchasing', 'supply-chain' => 'purchasing',
         'vendor-bills' => 'vendor_bills',
         'import-files' => 'vendor_bills',
         'scans' => 'accounting',
@@ -81,6 +83,8 @@ final class Modules
         // services
         'projects' => 'projects',
         'tickets' => 'helpdesk',
+        'equipment' => 'maintenance', 'maintenance' => 'maintenance',
+        'remarks' => 'remarks',
         // finance
         'owner' => 'profit',
         'accounting' => 'accounting',

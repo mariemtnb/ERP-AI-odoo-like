@@ -63,16 +63,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     {
       variant = "primary",
       size = "md",
-      loading = false,
+      loading: busy,
       icon = null,
       iconRight = null,
       children,
       className,
       disabled,
+      onClick,
       ...props
     },
     ref
   ) => {
+    const loading = !!busy;
+    // A button that saves something: the second click of a double click must not save it twice.
+    const saves = props.type === "submit" || busy !== undefined;
     const v: Variant = (VARIANT_ALIAS[variant] ?? variant) as Variant;
     const isIconSize = size === "icon";
     const s: Size = isIconSize ? "md" : ((SIZE_ALIAS[size] ?? size) as Size);
@@ -81,6 +85,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={disabled || loading}
+        onClick={(e) => (saves && e.detail > 1 ? e.preventDefault() : onClick?.(e))}
         className={cn(
           // .erp-btn base
           "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap",

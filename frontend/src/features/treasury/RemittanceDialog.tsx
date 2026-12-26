@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -24,7 +25,7 @@ export function RemittanceDialog({ open, onClose, kind, bankAccounts, onChanged 
   const { t } = useI18n();
   const qc = useQueryClient();
   const [chosen, setChosen] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   const [picked, setPicked] = useState<number[]>([]);
   const [error, setError] = useState("");
   const accountId = Number(chosen || (bankAccounts[0]?.id ?? 0));

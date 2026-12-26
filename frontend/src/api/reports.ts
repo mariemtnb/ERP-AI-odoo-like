@@ -9,6 +9,9 @@ export interface DashboardStats {
   sales_count: number;
   purchases_count: number;
   purchases_amount: number;
+  /** The period cut in days (up to two months) or in months. */
+  series_by?: "day" | "month";
+  series?: { date: string; revenue: number; sales_count: number; purchases_count: number; purchases_amount: number }[];
   top_products: {
     product__id: number;
     product__sku: string;

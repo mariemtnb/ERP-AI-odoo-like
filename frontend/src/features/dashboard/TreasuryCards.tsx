@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, Banknote, CalendarClock, Landmark, ReceiptText, Wallet,
@@ -8,18 +8,21 @@ import { getTreasuryDashboard } from "@/api/tunisia";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatTnd } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
+import { isValid, paramsOf, type Period } from "@/lib/period";
 
 /**
  * Treasury row on the dashboard: the six figures a Tunisian SME owner checks
  * first thing — what is out in cheques, what bounced, what is late, and what
  * actually came in.
  */
-export function TreasuryCards() {
+export function TreasuryCards({ period }: { period: Period }) {
   const navigate = useNavigate();
   const { t } = useI18n();
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["treasury"],
-    queryFn: () => getTreasuryDashboard(),
+    queryKey: ["treasury", period.from, period.to],
+    queryFn: () => getTreasuryDashboard(paramsOf(period)),
+    enabled: isValid(period),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 

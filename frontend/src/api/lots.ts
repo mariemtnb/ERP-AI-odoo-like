@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface StockLot {
@@ -25,8 +25,7 @@ export interface ReceiveLotInput {
 }
 
 export async function listLots(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<StockLot>>("/lots/", { params });
-  return data;
+  return getAll<Paginated<StockLot>>("/lots/", params);
 }
 
 export async function getLotAlerts(days = 7) {

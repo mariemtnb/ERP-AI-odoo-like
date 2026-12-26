@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, Truck, UserSquare2 } from "lucide-react";
+import { RemarkButton } from "@/features/remarks/RemarkButton";
 import { partnersApi } from "@/api/partners";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -36,14 +37,13 @@ export default function PartnersPage({
 
   const client = useMemo(() => partnersApi(kind), [kind]);
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<"create" | Partner | null>(null);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
 
   const { data, isLoading } = useQuery({
-    queryKey: [kind, search],
-    queryFn: () => client.list(search ? { search } : {}),
+    queryKey: [kind, "list"],
+    queryFn: client.all,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: [kind] });
@@ -138,22 +138,15 @@ export default function PartnersPage({
         )}
       </div>
 
-      <Input
-        placeholder={t("partners.search")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="max-w-xs"
-      />
-
       {isLoading ? (
         <TableSkeleton rows={5} />
       ) : data!.results.length === 0 ? (
         <EmptyState
           icon={kind === "customers" ? UserSquare2 : Truck}
-          title={search ? t("partners.noMatches") : t(`partners.empty.${kind}`)}
-          hint={search ? t("partners.searchHint") : t(`partners.emptyHint.${kind}`)}
+          title={t(`partners.empty.${kind}`)}
+          hint={t(`partners.emptyHint.${kind}`)}
           action={
-            canCreate && !search ? (
+            canCreate ? (
               <Button onClick={() => openDialog("create")}>
                 <Plus className="h-4 w-4" /> {t(`partners.new.${kind}`)}
               </Button>
@@ -167,8 +160,9 @@ export default function PartnersPage({
               <Th>{t("field.name")}</Th>
               <Th>{t("field.email")}</Th>
               <Th>{t("field.phone")}</Th>
+              <Th>{t("partners.taxId")}</Th>
               <Th>{t("common.status")}</Th>
-              {canModify && <Th />}
+              <Th />
             </tr>
           </THead>
           <TBody>
@@ -177,19 +171,20 @@ export default function PartnersPage({
                 <Td>{p.name}</Td>
                 <Td className="text-text-2">{p.email || "—"}</Td>
                 <Td className="text-text-2">{p.phone || "—"}</Td>
+                <Td className="font-mono text-xs text-text-2">{p.tax_id || "—"}</Td>
                 <Td>
                   <Badge tone={p.is_active ? "green" : "red"}>
                     {p.is_active ? t("common.active") : t("common.inactive")}
                   </Badge>
                 </Td>
-                {canModify && (
-                  <Td className="text-right">
-                    <Tooltip label={t("partners.editDetails")}>
+                  <Td className="whitespace-nowrap text-right">
+                    <RemarkButton compact type={kind === "customers" ? "customer" : "supplier"} id={p.id} name={p.name} />
+                    {canModify && <Tooltip label={t("partners.editDetails")}>
                       <Button variant="ghost" size="icon" aria-label={t("common.edit")} onClick={() => openDialog(p)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                    </Tooltip>
-                    {p.is_active && (
+                    </Tooltip>}
+                    {canModify && p.is_active && (
                       <Tooltip label={t("partners.hideContact")}>
                         <Button
                           variant="ghost"
@@ -202,7 +197,6 @@ export default function PartnersPage({
                       </Tooltip>
                     )}
                   </Td>
-                )}
               </tr>
             ))}
           </TBody>

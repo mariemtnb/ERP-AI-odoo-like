@@ -11,8 +11,8 @@ export interface SavedReport {
   created_by_email: string | null;
 }
 
-export async function runReport(group_by: string, measure: string) {
-  const { data } = await api.post<ReportResult>("/bi/run/", { group_by, measure });
+export async function runReport(group_by: string, measure: string, dates: { from?: string; to?: string } = {}) {
+  const { data } = await api.post<ReportResult>("/bi/run/", { group_by, measure, ...dates });
   return data;
 }
 export async function listReports() {
@@ -23,8 +23,8 @@ export async function saveReport(input: { name: string; group_by: string; measur
   const { data } = await api.post<SavedReport>("/bi/reports/", input);
   return data;
 }
-export async function runSavedReport(id: number) {
-  const { data } = await api.get<SavedReport & { rows: ReportRow[]; total: number }>(`/bi/reports/${id}/run/`);
+export async function runSavedReport(id: number, dates: { from?: string; to?: string } = {}) {
+  const { data } = await api.get<SavedReport & { rows: ReportRow[]; total: number }>(`/bi/reports/${id}/run/`, { params: dates });
   return data;
 }
 export async function deleteReport(id: number) {

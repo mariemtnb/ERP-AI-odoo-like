@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface Ticket {
@@ -24,8 +24,7 @@ export interface TicketMessage {
 }
 
 export async function listTickets(params: Record<string, unknown> = {}) {
-  const { data } = await api.get<Paginated<Ticket>>("/tickets/", { params: { page_size: 100, ...params } });
-  return data.results;
+  return (await getAll<Paginated<Ticket>>("/tickets/", params)).results;
 }
 export async function getTicket(id: number) {
   const { data } = await api.get<Ticket & { messages: TicketMessage[] }>(`/tickets/${id}/`);

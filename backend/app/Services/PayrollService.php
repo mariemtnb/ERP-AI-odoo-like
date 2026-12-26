@@ -7,10 +7,12 @@ use App\Models\BankAccount;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
 use App\Models\Journal;
+use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PayrollSetting;
 use App\Models\PayslipLine;
+use App\Models\SocialScheme;
 use App\Models\User;
 use App\Services\TunisianPayrollTax;
 use App\Support\AccountMap;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  * The money maths in one place, and every step that moves money posts a
  * balanced accounting entry through the configurable mapping — the same
  * discipline as sales, purchases and treasury. No tax or social-charge rate is
- * hardcoded: those are ordinary deduction lines whose amounts the company sets.
+ * hardcoded: they come from the payroll settings and the social schemes.
  */
 class PayrollService
 {
@@ -41,12 +43,21 @@ class PayrollService
         string $reason = '',
         string $method = 'cash',
         ?int $bankAccountId = null,
+        string $kind = EmployeeAdvance::KIND_ACOMPTE,
+        ?float $monthlyAmount = null,
     ): EmployeeAdvance {
         if ($amount <= 0) {
             throw new InvalidTransition('The advance amount must be greater than zero.');
         }
 
+        $cap = PayAutomationService::monthlyCap((float) $employee->base_salary);
+        if ($kind === EmployeeAdvance::KIND_ADVANCE && $monthlyAmount > $cap) {
+            throw new InvalidTransition('An advance is taken back by one tenth of the pay at most: '.number_format($cap, 3, '.', '').' a month (Labour Code, art. 150).');
+        }
+
         return EmployeeAdvance::create([
+            'kind' => $kind,
+            'monthly_amount' => $monthlyAmount > 0 ? round($monthlyAmount, 3) : null,
             'number' => DocumentService::nextNumber('ADV', EmployeeAdvance::class),
             'employee_id' => $employee->id,
             'amount' => round($amount, 3),
@@ -138,28 +149,11 @@ class PayrollService
                 $slip = Payslip::create([
                     'payroll_run_id' => $run->id,
                     'employee_id' => $employee->id,
-                    'base_salary' => $employee->base_salary,
+                    'base_salary' => PayAutomationService::salaryFor($employee, $month->copy()),
                 ]);
 
-                // Start recovering outstanding advances, but never more than the
-                // base salary — the payslip must not go negative on its own.
-                $outstanding = $employee->outstandingAdvance();
-                if ($outstanding > 0) {
-                    $recover = min($outstanding, (float) $employee->base_salary);
-                    $advance = $employee->advances()
-                        ->where('status', EmployeeAdvance::STATUS_PAID)
-                        ->orderBy('id')->first();
-                    if ($advance && $recover > 0) {
-                        PayslipLine::create([
-                            'payslip_id' => $slip->id,
-                            'type' => PayslipLine::DEDUCTION,
-                            'label' => "Advance recovery {$advance->number}",
-                            'amount' => min($recover, $advance->remaining()),
-                            'employee_advance_id' => $advance->id,
-                        ]);
-                    }
-                }
-
+                PayAutomationService::recoverAdvances($slip);
+                WorkTimeService::sync($slip);
                 self::recomputePayslip($slip);
             }
 
@@ -175,6 +169,8 @@ class PayrollService
         float $amount,
         bool $isBonus = false,
         ?int $advanceId = null,
+        ?PayrollItem $item = null,
+        array $extra = [],
     ): Payslip {
         if ($payslip->run->status !== PayrollRun::STATUS_DRAFT) {
             throw new InvalidTransition('Lines can only be changed while the run is a draft.');
@@ -186,7 +182,7 @@ class PayrollService
             throw new InvalidTransition('The line amount must be greater than zero.');
         }
 
-        return DB::transaction(function () use ($payslip, $type, $label, $amount, $isBonus, $advanceId) {
+        return DB::transaction(function () use ($payslip, $type, $label, $amount, $isBonus, $advanceId, $item, $extra) {
             PayslipLine::create([
                 'payslip_id' => $payslip->id,
                 'type' => $type,
@@ -194,12 +190,38 @@ class PayrollService
                 'amount' => round($amount, 3),
                 'is_bonus' => $isBonus,
                 'employee_advance_id' => $advanceId,
-            ]);
+            ] + $extra + ($item ? ['item_code' => $item->code, 'social' => $item->social, 'permanent' => $item->permanent, 'taxable' => $item->taxable, 'one_off' => $item->one_off] : []));
             self::recomputePayslip($payslip);
             self::recomputeRun($payslip->run);
 
             return $payslip->refresh();
         });
+    }
+
+    /**
+     * Add a pay item (rubrique) from the catalogue. `value` is an amount or a
+     * percentage of the base salary, `score` the performance score in %.
+     */
+    public static function addItem(Payslip $payslip, PayrollItem $item, ?float $value = null, float $score = 100): Payslip
+    {
+        $value ??= (float) $item->default_value;
+        $label = self::itemLabel($item, $value, $score);
+        $extra = $item->calc === 'fixed' ? [] : ['rate_percent' => $value];
+
+        return self::addLine($payslip, $item->type, $label, $item->amountFor((float) $payslip->base_salary, $value, $score),
+            $item->type === PayslipLine::EARNING, null, $item, $extra + ($item->calc === 'score' ? ['score_percent' => $score] : []));
+    }
+
+    /** "Prime de rendement — 10 % × note 80 %". */
+    public static function itemLabel(PayrollItem $item, float $value, float $score): string
+    {
+        $num = fn (float $n) => rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
+
+        return $item->name.match ($item->calc) {
+            'percent' => ' — '.$num($value).' %',
+            'score' => ' — '.$num($value).' % × note '.$num($score).' %',
+            default => '',
+        };
     }
 
     /**
@@ -249,6 +271,9 @@ class PayrollService
         if ($payslip->run->status !== PayrollRun::STATUS_DRAFT) {
             throw new InvalidTransition('Lines can only be changed while the run is a draft.');
         }
+        if ($line->auto) {
+            throw new InvalidTransition('This line is worked out by itself: change the hours, the absence or the repeating bonus it comes from.');
+        }
 
         return DB::transaction(function () use ($line, $payslip) {
             $line->delete();
@@ -262,7 +287,7 @@ class PayrollService
     /**
      * Approve a run: post the whole payroll to the ledger in one entry.
      *
-     *   Dr Salary expense       = Σ gross (base + bonuses)
+     *   Dr Salary expense       = Σ gross (base + bonuses − time not worked)
      *   Cr Salaries payable     = Σ net
      *   Cr Employee advances    = Σ advance recovered   (relieves the asset)
      *   Cr Payroll deductions   = Σ other deductions
@@ -272,7 +297,8 @@ class PayrollService
         if ($run->status !== PayrollRun::STATUS_DRAFT) {
             throw new InvalidTransition("Only a draft run can be approved (status: {$run->status}).");
         }
-        $run->load('payslips.lines');
+        self::syncTime($run);
+        $run->refresh()->load('payslips.lines');
         if ($run->payslips->isEmpty()) {
             throw new InvalidTransition('This run has no payslips.');
         }
@@ -282,7 +308,9 @@ class PayrollService
             $net = round((float) $run->payslips->sum('net_pay'), 3);
             $advance = round((float) $run->payslips->sum('advance_recovered'), 3);
             $deductions = round((float) $run->payslips->sum('deductions_total'), 3);
-            $cnss = round((float) $run->payslips->sum('cnss_employee'), 3);
+            // Owed to the CNSS and to the CNRPS separately, employee and employer shares.
+            $social = $run->payslips->groupBy(fn ($p) => $p->social_fund === 'cnrps' ? 'cnrps' : 'cnss')
+                ->map(fn ($g) => [round((float) $g->sum('cnss_employee'), 3), round((float) $g->sum('cnss_employer'), 3)]);
             $tax = round((float) $run->payslips->sum('irpp') + (float) $run->payslips->sum('css'), 3);
             // Employer charges on top of gross: CNSS employer share, TFP, FOPROLOS.
             $profile = \App\Models\CompanyProfile::current();
@@ -303,15 +331,20 @@ class PayrollService
             if ($deductions > 0) {
                 $lines[] = ['account' => AccountMap::code('payroll_deductions'), 'credit' => $deductions, 'label' => "Deductions {$run->number}"];
             }
-            if ($cnss > 0) {
-                $lines[] = ['account' => AccountMap::code('cnss_payable'), 'credit' => $cnss, 'label' => "CNSS withheld {$run->number}"];
+            foreach ($social as $fund => [$withheld]) {
+                if ($withheld > 0) {
+                    $lines[] = ['account' => AccountMap::code("{$fund}_payable"), 'credit' => $withheld, 'label' => strtoupper($fund)." withheld {$run->number}"];
+                }
             }
             if ($tax > 0) {
                 $lines[] = ['account' => AccountMap::code('income_tax_payable'), 'credit' => $tax, 'label' => "IRPP & CSS withheld {$run->number}"];
             }
-            if ($cnssEmployer > 0) {
-                $lines[] = ['account' => AccountMap::code('social_charges_expense'), 'debit' => $cnssEmployer, 'label' => "CNSS employer {$run->number}"];
-                $lines[] = ['account' => AccountMap::code('cnss_payable'), 'credit' => $cnssEmployer, 'label' => "CNSS employer {$run->number}"];
+            foreach ($social as $fund => [, $share]) {
+                if ($share > 0) {
+                    $label = strtoupper($fund)." employer {$run->number}";
+                    $lines[] = ['account' => AccountMap::code('social_charges_expense'), 'debit' => $share, 'label' => $label];
+                    $lines[] = ['account' => AccountMap::code("{$fund}_payable"), 'credit' => $share, 'label' => $label];
+                }
             }
             if ($tfp + $foprolos > 0) {
                 $lines[] = ['account' => AccountMap::code('taxes_expense'), 'debit' => round($tfp + $foprolos, 3), 'label' => "TFP & FOPROLOS {$run->number}"];
@@ -416,15 +449,12 @@ class PayrollService
             ->where('type', PayslipLine::DEDUCTION)
             ->whereNull('employee_advance_id')->sum('amount'), 3);
 
-        $gross = round((float) $slip->base_salary + $earnings, 3);
+        $lost = round((float) $slip->lines->where('type', PayslipLine::REDUCTION)->sum('amount'), 3);
+        $gross = round(max(0.0, (float) $slip->base_salary + $earnings - $lost), 3);
 
         // Statutory Tunisian charges withheld from the gross: social security
-        // (CNSS employee share), income tax (IRPP) and the solidarity levy (CSS).
-        $tax = TunisianPayrollTax::compute(
-            $gross,
-            (bool) ($slip->employee?->head_of_family ?? false),
-            (int) ($slip->employee?->dependent_children ?? 0),
-        );
+        // (employee share, CNSS or CNRPS), income tax (IRPP) and the solidarity levy (CSS).
+        [$scheme, $tax] = self::charges($slip->employee, (float) $slip->base_salary, $gross, $slip->lines);
 
         $net = round($gross
             - $tax['cnss_employee'] - $tax['irpp'] - $tax['css']
@@ -441,20 +471,82 @@ class PayrollService
             'irpp' => $tax['irpp'],
             'css' => $tax['css'],
             'net_pay' => $net,
+            'absence_total' => $lost,
+            'social_fund' => $scheme?->fund ?? 'none',
+            'social_label' => $scheme ? mb_substr($scheme->name, 0, 160) : '',
+            'social_base' => $tax['social_base'],
+            'social_detail' => $tax['detail'],
         ] + self::leaveSnapshot($slip));
 
         return $slip->refresh();
     }
 
-    /** Bring a draft run's leave balances up to date (leave approved since it was opened). */
-    public static function refreshLeave(PayrollRun $run): void
+    /**
+     * Contributions and tax of a month from its lines.
+     *
+     * @param  \Illuminate\Support\Collection<int, PayslipLine>  $lines
+     * @return array{0: ?SocialScheme, 1: array}
+     */
+    public static function charges(?Employee $employee, float $base, float $gross, \Illuminate\Support\Collection $lines): array
+    {
+        $added = $lines->where('type', PayslipLine::EARNING);
+        $once = $added->where('one_off', true);
+        $sum = fn ($set, string $flag, bool $is) => (float) $set->where($flag, $is)->sum('amount');
+        $scheme = $employee ? SocialScheme::resolve($employee->social_fund, $employee->social_scheme_id) : SocialScheme::resolve('cnss', null);
+
+        return [$scheme, TunisianPayrollTax::computeFor(
+            $scheme,
+            $gross - $sum($added, 'social', false),
+            $base + $sum($added, 'permanent', true),
+            $gross - $sum($added, 'taxable', false),
+            (bool) ($employee?->head_of_family ?? false),
+            (int) ($employee?->dependent_children ?? 0),
+            ['social' => $sum($once, 'social', true), 'permanent' => $sum($once, 'permanent', true), 'taxable' => $sum($once, 'taxable', true)],
+        )];
+    }
+
+    /**
+     * Bring a draft run up to date with what changed since it was opened: hours
+     * and absences, the salary, the repeating bonuses, the back pay, and the
+     * employee's scheme and family situation.
+     */
+    public static function syncTime(PayrollRun $run): void
     {
         if ($run->status !== PayrollRun::STATUS_DRAFT) {
             return;
         }
         foreach ($run->payslips()->with('employee', 'run')->get() as $slip) {
-            $slip->update(self::leaveSnapshot($slip));
+            if ($slip->employee) {
+                $slip->update(['base_salary' => PayAutomationService::salaryFor($slip->employee, Carbon::parse($slip->run->period_month))]);
+            }
+            WorkTimeService::sync($slip);
+            self::recomputePayslip($slip);
         }
+        self::recomputeRun($run);
+    }
+
+    /**
+     * A payslip on paper, nothing saved: every step from the base salary to
+     * the net and to what the employer really pays.
+     */
+    public static function simulate(array $d): array
+    {
+        $base = (float) $d['base_salary'];
+        $bonus = (float) ($d['bonus'] ?? 0);
+        $lost = min($base, (float) ($d['absence'] ?? 0));
+        $gross = round($base + $bonus - $lost, 3);
+        $scheme = SocialScheme::resolve($d['social_fund'] ?? 'cnss', $d['social_scheme_id'] ?? null);
+        $tax = TunisianPayrollTax::computeFor($scheme, $gross, $base, $gross, (bool) ($d['head_of_family'] ?? false), (int) ($d['dependent_children'] ?? 0));
+        $profile = \App\Models\CompanyProfile::current();
+        $tfp = round($gross * (float) $profile->tfp_rate / 100, 3);
+        $foprolos = round($gross * (float) $profile->foprolos_rate / 100, 3);
+
+        return $tax + [
+            'base_salary' => $base, 'bonus' => $bonus, 'absence' => $lost, 'gross' => $gross,
+            'net' => round($gross - $tax['cnss_employee'] - $tax['irpp'] - $tax['css'], 3),
+            'tfp' => $tfp, 'foprolos' => $foprolos, 'employer_cost' => round($gross + $tax['cnss_employer'] + $tfp + $foprolos, 3),
+            'scheme' => $scheme?->toApi(),
+        ];
     }
 
     /** Leave balance at the end of the payslip's month, printed on the payslip. */

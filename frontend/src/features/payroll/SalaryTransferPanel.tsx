@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileDown, FileText } from "lucide-react";
@@ -14,7 +15,7 @@ import { useI18n } from "@/lib/i18n";
 export function SalaryTransferPanel({ runId, period }: { runId: number; period: string }) {
   const { t } = useI18n();
   const [chosen, setChosen] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   const [label, setLabel] = useState(`SALAIRE ${period.slice(5, 7)}/${period.slice(0, 4)}`);
   const [error, setError] = useState("");
   const { data: accounts } = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts({ active_only: true }) });

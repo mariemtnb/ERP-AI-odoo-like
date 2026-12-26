@@ -1,3 +1,4 @@
+import { today } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, CheckCircle2, ClipboardCheck, Plus, Printer, Save, XCircle } from "lucide-react";
@@ -23,7 +24,6 @@ import type { Product } from "@/types";
 
 const TONE: Record<string, string> = { counting: "amber", validated: "green", cancelled: "neutral" };
 const errText = (e: any, fb: string) => e?.response?.data?.detail ?? e?.response?.data?.message ?? fb;
-const today = () => new Date().toISOString().slice(0, 10);
 const yearEnd = () => `${new Date().getFullYear()}-12-31`;
 const qty = (v: string | number | null) => (v === null || v === "" ? "" : String(Number(v)));
 

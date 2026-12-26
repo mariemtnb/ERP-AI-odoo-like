@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated, Partner } from "@/types";
 
 export function partnersApi(kind: "customers" | "suppliers") {
@@ -7,6 +7,8 @@ export function partnersApi(kind: "customers" | "suppliers") {
       const { data } = await api.get<Paginated<Partner>>(`/${kind}/`, { params });
       return data;
     },
+    /** The whole list, for the page that shows it. */
+    all: () => getAll<Paginated<Partner>>(`/${kind}/`),
     async create(payload: Partial<Partner>) {
       const { data } = await api.post<Partner>(`/${kind}/`, payload);
       return data;

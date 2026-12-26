@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Layout from "@/components/Layout";
 import { ThemeProvider } from "@/lib/theme";
+import { HelpLayer } from "@/components/HelpLayer";
 import { I18nProvider } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 import { AuthProvider } from "@/features/auth/AuthContext";
@@ -32,6 +33,11 @@ import ReorderPage from "@/features/reorder/ReorderPage";
 import CurrencyPage from "@/features/currency/CurrencyPage";
 import HrPage from "@/features/hr/HrPage";
 import AssetsPage from "@/features/assets/AssetsPage";
+import RemarksPage from "@/features/remarks/RemarksPage";
+import PurchaseRequestsPage from "@/features/purchaserequests/PurchaseRequestsPage";
+import SupplierReturnsPage from "@/features/supplierreturns/SupplierReturnsPage";
+import SupplyChainPage from "@/features/supplychain/SupplyChainPage";
+import KpiPage from "@/features/activity/KpiPage";
 import ManufacturingPage from "@/features/manufacturing/ManufacturingPage";
 import ProjectsPage from "@/features/projects/ProjectsPage";
 import RfqPage from "@/features/procurement/RfqPage";
@@ -68,6 +74,7 @@ import EInvoicesPage from "@/features/einvoices/EInvoicesPage";
 import TejPage from "@/features/tej/TejPage";
 import CashPaymentsPage from "@/features/cash/CashPaymentsPage";
 import StockCountPage from "@/features/inventory/StockCountPage";
+import MaintenancePage from "@/features/maintenance/MaintenancePage";
 import StockTasksPage from "@/features/inventory/StockTasksPage";
 import PortalSalePage from "@/features/portal/PortalSalePage";
 import PortalPayPage from "@/features/portal/PortalPayPage";
@@ -92,6 +99,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
       <I18nProvider>
+      <HelpLayer />
       <AuthProvider>
         {/* Effective permissions + enabled modules, so the shell can hide
             what this user cannot reach. The backend still enforces both. */}
@@ -146,9 +154,15 @@ export default function App() {
                   <Route path="stock-counts" element={<StockCountPage />} />
                   <Route path="reordering" element={<ReorderPage />} />
                   <Route path="rfqs" element={<RfqPage />} />
+                  <Route path="supplier-returns" element={<SupplierReturnsPage />} />
+                  <Route path="supply-chain" element={<SupplyChainPage />} />
+                  <Route path="kpi" element={<KpiPage />} />
                 </Route>
                 <Route path="products" element={<ProductsPage />} />
+                <Route path="remarks" element={<RemarksPage />} />
+                <Route path="purchase-requests" element={<PurchaseRequestsPage />} />
                 <Route path="inventory" element={<InventoryPage />} />
+                <Route path="maintenance" element={<MaintenancePage />} />
                 <Route path="stock-tasks" element={<StockTasksPage />} />
                 <Route
                   path="customers"

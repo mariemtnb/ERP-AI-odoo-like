@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, getAll } from "./client";
 import type { Paginated } from "@/types";
 
 export interface Subscription {
@@ -17,8 +17,7 @@ export interface Subscription {
 }
 
 export async function listSubscriptions() {
-  const { data } = await api.get<Paginated<Subscription>>("/subscriptions/", { params: { page_size: 100 } });
-  return data.results;
+  return (await getAll<Paginated<Subscription>>("/subscriptions/")).results;
 }
 export async function createSubscription(input: {
   customer: number; description: string; amount: number; interval: string; start_date: string;

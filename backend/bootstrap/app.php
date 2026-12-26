@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SpeakUserLanguage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Security headers on every response.
         $middleware->append(SecurityHeaders::class);
+        // Messages in the language of the screen.
+        $middleware->append(SpeakUserLanguage::class);
         // In production the API sits behind nginx and Caddy (HTTPS). Only the
         // scheme and port are taken from them: client IPs are not, because a
         // client-supplied X-Forwarded-For would let it dodge the login lockout.

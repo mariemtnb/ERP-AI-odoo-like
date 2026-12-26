@@ -59,13 +59,19 @@ class UserController extends Controller
         )));
     }
 
+    /** An empty box arrives as null; the column keeps empty text. */
+    private static function noNulls(array $data): array
+    {
+        return array_key_exists('last_name', $data) ? ['last_name' => $data['last_name'] ?? ''] + $data : $data;
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'first_name' => ['sometimes', 'string', 'max:150'],
-            'last_name' => ['sometimes', 'string', 'max:150'],
+            'last_name' => ['sometimes', 'nullable', 'string', 'max:150'],
             'role' => ['sometimes', Rule::in($this->assignableRoles())],
             'is_active' => ['sometimes', 'boolean'],
         ]);
@@ -74,7 +80,7 @@ class UserController extends Controller
             return response()->json(['detail' => 'Only a super admin can grant admin roles.'], 403);
         }
 
-        $user = User::create($data);
+        $user = User::create(self::noNulls($data));
 
         return response()->json($user->toApi(), 201);
     }
@@ -84,7 +90,7 @@ class UserController extends Controller
         $data = $request->validate([
             'email' => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'first_name' => ['sometimes', 'string', 'max:150'],
-            'last_name' => ['sometimes', 'string', 'max:150'],
+            'last_name' => ['sometimes', 'nullable', 'string', 'max:150'],
             'role' => ['sometimes', Rule::in($this->assignableRoles())],
             'is_active' => ['sometimes', 'boolean'],
         ]);
@@ -97,7 +103,7 @@ class UserController extends Controller
             return response()->json(['detail' => 'Only a super admin can manage admin accounts.'], 403);
         }
 
-        $user->update($data);
+        $user->update(self::noNulls($data));
 
         return response()->json($user->toApi());
     }

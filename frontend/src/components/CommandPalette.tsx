@@ -1,49 +1,33 @@
+import { useI18n } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  BookOpen, Boxes, Contact, FileText, LayoutDashboard, MessageSquare, Package,
-  Search, ShoppingBag, ShoppingCart, Truck, Users, UserSquare2,
-} from "lucide-react";
-import { useAuth } from "@/features/auth/AuthContext";
+import { Search, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const DESTINATIONS = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, hint: "KPIs, forecast, alerts" },
-  { to: "/products", label: "Products", icon: Package, hint: "Catalog & categories" },
-  { to: "/inventory", label: "Inventory", icon: Boxes, hint: "Movements, transfers, warehouses" },
-  { to: "/customers", label: "Customers", icon: UserSquare2, hint: "Client base" },
-  { to: "/suppliers", label: "Suppliers", icon: Truck, hint: "Vendor contacts" },
-  { to: "/purchases", label: "Purchases", icon: ShoppingBag, hint: "Orders, receiving, approvals" },
-  { to: "/sales", label: "Sales", icon: ShoppingCart, hint: "Sales & invoices" },
-  { to: "/crm", label: "CRM", icon: Contact, hint: "Lead pipeline" },
-  { to: "/accounting", label: "Accounting", icon: BookOpen, hint: "Journal, trial balance, P&L", roles: ["admin", "manager"] },
-  { to: "/reports", label: "Reports", icon: FileText, hint: "Analytics & PDF export", roles: ["admin", "manager"] },
-  { to: "/assistant", label: "AI Assistant", icon: MessageSquare, hint: "Ask anything, act on data" },
-  { to: "/users", label: "Users", icon: Users, hint: "Accounts & roles", roles: ["admin"] },
-];
+export type Destination = { to: string; label: string; hint: string; icon: LucideIcon };
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function CommandPalette({
+  destinations,
   open,
   onClose,
 }: {
+  /** The pages this person can open, as in the menu. */
+  destinations: Destination[];
   open: boolean;
   onClose: () => void;
 }) {
-  const { user } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo(
-    () =>
-      DESTINATIONS.filter(
-        (d) =>
-          (!d.roles || d.roles.includes(user?.role ?? "")) &&
-          (d.label + " " + d.hint).toLowerCase().includes(query.toLowerCase())
-      ),
-    [query, user]
+    () => destinations.filter((d) => plain(`${d.label} ${d.hint}`).includes(plain(query.trim()))),
+    [query, destinations]
   );
 
   useEffect(() => {
@@ -93,7 +77,7 @@ export function CommandPalette({
                   if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
                   if (e.key === "Enter" && items[active]) go(items[active].to);
                 }}
-                placeholder="Where to? Type to search…"
+                placeholder={t("nav.palettePh")}
                 className="h-13 w-full bg-transparent py-4 text-[15px] text-text placeholder:text-text-3 focus:outline-none"
               />
               <kbd className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium text-text-3">
@@ -103,7 +87,7 @@ export function CommandPalette({
             <ul className="max-h-80 overflow-y-auto p-2">
               {items.length === 0 && (
                 <li className="px-3 py-8 text-center text-sm text-text-3">
-                  Nothing matches “{query}”
+                  {t("nav.paletteEmpty").replace("{q}", query)}
                 </li>
               )}
               {items.map((d, i) => (

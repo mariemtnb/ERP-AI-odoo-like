@@ -9,13 +9,13 @@ use App\Models\SaleLine;
 use App\Services\DocumentService;
 use App\Services\QuoteService;
 use App\Support\DrfPagination;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SaleController extends Controller
 {
-    private const WITH = ['customer', 'creator', 'lines.product', 'quoteResponse'];
+    private const WITH = ['customer', 'creator', 'agent', 'lines.product', 'quoteResponse'];
 
     public function index(Request $request)
     {
@@ -26,6 +26,15 @@ class SaleController extends Controller
         }
         if ($customer = $request->query('customer')) {
             $query->where('customer_id', $customer);
+        }
+        if ($agent = $request->query('agent')) {
+            $query->whereRaw('COALESCE(agent_id, created_by) = ?', [(int) $agent]);
+        }
+        if ($from = $request->date('from')) {
+            $query->whereDate('sale_date', '>=', $from->toDateString());
+        }
+        if ($to = $request->date('to')) {
+            $query->whereDate('sale_date', '<=', $to->toDateString());
         }
         if ($search = $request->query('search')) {
             $query->where(fn ($q) => $q
@@ -43,6 +52,8 @@ class SaleController extends Controller
         return $request->validate([
             'customer' => ['required', 'integer', 'exists:customers,id'],
             'sale_date' => ['required', 'date'],
+            'sold_at' => ['sometimes', 'nullable', 'date'],
+            'agent' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product' => ['required', 'integer', 'exists:products,id'],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
@@ -57,11 +68,19 @@ class SaleController extends Controller
     {
         $data = $this->validated($request);
 
-        $sale = DB::transaction(function () use ($data, $request) {
+        $user = $request->user();
+        $agent = $data['agent'] ?? $user->id;
+        if ($agent !== $user->id && $user->role === 'employee') {
+            return response()->json(['detail' => 'Only a manager can record a sale for someone else.'], 403);
+        }
+
+        $sale = DB::transaction(function () use ($data, $request, $agent) {
             $sale = Sale::create([
                 'number' => DocumentService::nextNumber('SO', Sale::class),
                 'customer_id' => $data['customer'],
                 'sale_date' => $data['sale_date'],
+                'sold_at' => isset($data['sold_at']) ? \Illuminate\Support\Carbon::parse($data['sold_at'])->utc() : now(),
+                'agent_id' => $agent,
                 'created_by' => $request->user()->id,
             ]);
             $customer = \App\Models\Customer::find($data['customer']);
@@ -89,6 +108,13 @@ class SaleController extends Controller
         });
 
         return response()->json($sale->load(self::WITH)->toApi(), 201);
+    }
+
+    /** People a sale can be recorded for, and the criteria of the sales list. */
+    public function agents()
+    {
+        return response()->json(\App\Models\User::where('is_active', true)->orderBy('first_name')->orderBy('id')->get()
+            ->map(fn ($u) => ['id' => $u->id, 'name' => $u->displayName()])->all());
     }
 
     public function show(Sale $sale)

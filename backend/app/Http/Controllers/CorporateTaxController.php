@@ -9,7 +9,7 @@ use App\Models\CorporateTaxReturn;
 use App\Models\Payment;
 use App\Models\ProvisionalInstallment;
 use App\Services\CorporateTaxService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PrintPdf as Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 

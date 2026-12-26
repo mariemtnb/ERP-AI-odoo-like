@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { bookScan, deleteScan, getScan, readScanAgain, scanFile, scanLinks, scanOptions, undoScan, type Scan, type ScanData } from "@/api/scans";
-import { formatTnd } from "@/lib/tnLabels";
+import { formatTnd, amount } from "@/lib/tnLabels";
 import { useI18n } from "@/lib/i18n";
 
 const KINDS = ["invoice", "utility_bill", "receipt", "till_ticket", "tax_receipt", "bank_document", "credit_note", "quote", "delivery_note", "other"];
@@ -101,7 +101,7 @@ function Booked({ scan }: { scan: Scan }) {
             {e.lines.map((l, i) => (
               <tr key={i} className="border-t border-[color:var(--border)]">
                 <td className="py-1 pe-2 font-medium">{l.account}</td><td className="py-1">{l.name}</td>
-                <td className="py-1 text-end">{Number(l.debit) ? Number(l.debit).toFixed(3) : ""}</td><td className="py-1 ps-3 text-end">{Number(l.credit) ? Number(l.credit).toFixed(3) : ""}</td>
+                <td className="py-1 text-end">{Number(l.debit) ? amount(l.debit) : ""}</td><td className="py-1 ps-3 text-end">{Number(l.credit) ? amount(l.credit) : ""}</td>
               </tr>
             ))}
           </tbody>

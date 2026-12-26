@@ -88,6 +88,11 @@ Once you are in, the screen has three parts:
   **theme switch** (light/dark/crème), and **sign out**.
 - **The main area** — where the screen you picked appears.
 
+- **Help on hover** — rest the mouse on any field, button, column title or menu
+  item (or reach it with the Tab key): a small box says what it is for.
+- **Search and filters** — above every list, type a few letters or pick a value
+  (status, category, customer, dates…). Accents and capitals do not matter.
+
 At the **bottom-left** is your name and role; click it to open **My Account**.
 
 > **Tip:** the search box (`Ctrl/⌘ + K`) is the fastest way to move around —
@@ -163,18 +168,36 @@ see all of them — that depends on your role and which modules are switched on.
 - **Products** — your list of items (goods or services). Each has a name, a
   code, a price and a category. This is the foundation everything else builds
   on.
-- **Inventory** — how many of each product you have, in each **warehouse**.
+  - **Picture** (optional) — shown in the lists; click it to see it large.
+  - **Specifications** — each **category** has its own list (washing machines:
+    capacity in kg, colour, brand…; wood: MDF, stratifié, colour…). Set it with
+    the **Categories** button. You can also add one to a single product.
+  - One product = one exact version. A white 7 kg machine and a black 8 kg one
+    are two products, each with its own stock. Use **Duplicate** to go fast.
+  - **Price help** — type the cost and the margin you want; the app proposes the
+    price with VAT, rounded. You can always type another price.
+- **Inventory** — how many of each product you have, in each **warehouse**. The
+  tab **Stock by product** shows the picture, the specifications, the pieces left
+  and where they are; filter by any specification.
   Every increase or decrease is recorded as a **movement**, so stock can never
   silently go wrong. You can transfer stock between warehouses.
 - **Lots & Expiry** — for products sold in batches with expiry dates (food,
   medicine). Track each lot and be warned before things expire.
-- **Manufacturing** — if you build products from parts: define a **bill of
-  materials** (the recipe) and create **work orders** to produce them, which
-  consumes the parts and adds the finished product to stock.
+- **Manufacturing** — for factories and workshops, in five tabs:
+  - **Work orders** — what to make, how many, when, in which workshop, on which
+    machine and by whom. Open an order to tick its steps and **record
+    production**: good units enter the stock, scrapped units only use materials.
+  - **Planning** — the week, with each order on its days.
+  - **Materials needed** — what open orders still need and what is missing; tick
+    lines to create a purchase request.
+  - **Bills of materials** — the recipe: parts, steps, labour and overheads.
+  - **Costs & report** — real cost beside planned cost, scrap and delays.
 
 ### Purchasing
 
 - **Suppliers** — the businesses you buy from.
+- **Purchase requests** — anyone asks for goods, a manager approves or refuses,
+  then turns the request into an order or a request for prices.
 - **Purchases** — purchase orders you send to suppliers. Confirm them, then
   **receive** the goods. You can receive the **whole order at once, or part of
   it** — enter the quantity that arrived for each line; the order stays
@@ -189,6 +212,12 @@ see all of them — that depends on your role and which modules are switched on.
   quantity, price or receipt all agree it's *matched* (ready to pay); if
   something is off (billed for more than arrived, a price that changed, or no
   order at all) it's flagged as an *exception* a manager must approve first.
+- **Supplier returns** — send received goods back. Before the bill, the order is
+  corrected (or waits for replacements); after it, you owe less on the bill.
+  Stock and VAT follow, and a return slip can be printed.
+- **Supply chain** — **demand planning** (what to buy or make for the coming
+  months), **order tracking** (what is expected, late or to deliver) and
+  **supplier performance** (on time, returns, complaints).
 
 ### Sales
 
@@ -215,6 +244,12 @@ see all of them — that depends on your role and which modules are switched on.
 
 ### Services
 
+- **Remarks & complaints** — remarks, complaints, suggestions, compliments and
+  work reports about customers, suppliers, purchases, products, employees and
+  work orders. Give one to a person with a date, then write what was done to
+  close it. The speech-bubble button on each record opens its own remarks.
+  Employees do not see remarks about staff, except their own; they can send
+  **reports on their own work** once their account is linked to a staff file.
 - **Projects** — organize work into projects with **tasks** and **timesheets**
   (hours logged against the project).
 - **Helpdesk** — a support inbox: customers' **tickets**, replies, assignment
@@ -238,8 +273,31 @@ see all of them — that depends on your role and which modules are switched on.
   office are all computed for you. The rates and tax brackets are **settings** —
   update them when the finance law changes. Also handles bonuses and **salary
   advances**.
+  - **Hours & absences** — record overtime, lateness and absences. They go into
+    the next payroll by themselves.
+  - **Insurance** — for each employee choose CNSS (and its category), CNRPS or not
+    insured; the app shows what the employee and the company pay each month.
+  - **Bonuses & back pay** — give one or more employees a bonus or allowance that
+    comes back by itself, every month or only in some (December for the 13th
+    month). **Raise salaries** changes pay from any date: if that month is already
+    paid, the difference (*rappel*) is added to the next payroll, once.
+  - **Advances** — an **acompte** pays work already done and is taken back in full
+    on the next payslip; an **avance** is on future pay and is taken back over
+    several months, at most one tenth of each pay. The list shows what is
+    recovered, what is left and the history.
+  - **Tax & CNSS** — contributions and income tax of each employee for a month, a
+    quarter or a year. **How?** shows the calculation step by step. For a
+    full year the app also compares the tax due with the tax withheld.
+  - **Documents** — payslips, payroll journal (PDF or spreadsheet), individual
+    record of the year, tax certificate, attestations and employer declaration, in
+    French, Arabic or both.
+  - **How it works** — a tab that explains the calculation with a simulator.
+  - The rates, absence types and bonuses are in **Labour law**. Have them checked
+    by your accountant.
 - **Human Resources (HR)** — attendance (clock in/out), **leave** requests, and
-  **expense claims**, with manager approval.
+  **expense claims**, with manager approval. **Leave of the staff** shows days
+  earned, taken and left for everyone at any date, what they are worth and who is
+  away; an approved leave has a **leave slip** to print and sign.
 
 ### Treasury (Tunisia)
 
@@ -254,7 +312,10 @@ see all of them — that depends on your role and which modules are switched on.
 
 ### Insights
 
-- **Reports** — ready-made reports on sales, stock, money and more.
+- **Reports** — sales, purchases, stock, customers, suppliers, staff,
+  production, maintenance, spare parts and remarks, as PDF (French, Arabic or
+  both) and most of them for Excel.
+- **Key figures** — the main figures beside those of the period before.
 - **VAT Return** — the periodic tax declaration for a month: the VAT you
   collected on sales, minus the VAT you paid on purchases, giving the amount to
   pay (or a credit to carry forward). VAT is worked out **line by line at each
@@ -262,7 +323,28 @@ see all of them — that depends on your role and which modules are switched on.
   shows a breakdown per rate. Pick a month and read off the figure.
 - **Report Builder** — build your own report by choosing what to measure and
   how to group it.
+- **Choosing the dates** — the dashboard, profit, reports, accounting, statements,
+  VAT return, payroll, till journal and Report Builder let you pick **one month**, **one
+  quarter**, **one year** or **dates of your choice**. The arrows go to the
+  period before or after.
 - **AI Assistant** — the assistant described in [section 5](#5-the-ai-assistant).
+
+### Official tax forms (in Arabic)
+
+The Ministry of Finance's own Arabic forms are in the app. **Official form
+(Arabic)** downloads one filled in with your figures:
+
+| Form | Where |
+|---|---|
+| Monthly tax declaration (التصريح الشهري بالأداءات) | Monthly declaration |
+| Provisional instalment (القسط الاحتياطي) | Corporate tax, beside each instalment |
+| Annual company tax (الضريبة على الشركات) | Corporate tax |
+| Employer declaration (تصريح المؤجر) | Payroll declarations |
+| Salary tax certificate | Payroll declarations, beside each employee |
+| Withholding certificate (شهادة خصم من المورد) | Withholding tax |
+
+Lines the app has no figures for stay blank. **Read the form before you file
+it.** The same forms, empty, are at the bottom of the **Fiscal calendar** page.
 
 ### Admin (admins & super admins)
 
@@ -305,8 +387,10 @@ To sign out, use the **exit icon** at the top-right.
 ### Make a sale
 
 1. Sidebar → **Sales** → **New**.
-2. Choose the **customer** (or add one on the fly).
-3. Add **products** and quantities. The total is worked out for you.
+2. Choose the **customer**. The date, the time and the **agent** (seller) are
+   already filled; change them if needed.
+3. Add **products** and quantities. You see the price before tax, the VAT, the
+   price with VAT, and how many pieces are left in stock.
 4. **Save**, then **Confirm** the order (this updates stock).
 5. Open the order and choose **Invoice** to bill the customer.
 
@@ -385,6 +469,14 @@ To sign out, use the **exit icon** at the top-right.
 
 - **Language** — the app speaks **English, French and Arabic**. Arabic switches
   the layout to right-to-left automatically. Change it from the settings/menu.
+  Messages from the server are also in French when French is selected (in Arabic
+  they stay in English for now).
+- **Printed documents** — invoices, quotes, delivery notes, receipts, reports and
+  certificates print in **French**, in **Arabic**, or in **both on the same
+  page**. Choose with the printer list in the top bar (also beside the
+  invoice button). It does not change the language of the screen, and the
+  computer remembers it. A quote the customer has signed keeps the language it
+  was signed in.
 - **Theme** — click the sun/moon/coffee icon in the top bar to switch between
   **light**, **dark** and **crème** looks. Pick whatever is easiest on your
   eyes.

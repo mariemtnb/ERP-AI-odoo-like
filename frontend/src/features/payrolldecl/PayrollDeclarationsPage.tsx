@@ -1,3 +1,5 @@
+import { downloadOfficialEmployer, downloadOfficialSalary } from "@/api/officialForms";
+import { today } from "@/lib/dates";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileDown, Plus, RefreshCw, Send, Wallet } from "lucide-react";
@@ -91,7 +93,7 @@ function CnssTab({ year }: { year: number }) {
             {open === qq.quarter && data && (
               <div className="mt-3 space-y-3">
                 <Table>
-                  <THead><tr><Th>{t("field.name")}</Th><Th>{t("pay.cnssNumber")}</Th><Th className="text-end">M1</Th><Th className="text-end">M2</Th><Th className="text-end">M3</Th>
+                  <THead><tr><Th>{t("field.name")}</Th><Th>{t("pay.cnssNumber")}</Th><Th className="text-end">{t("pd.m1")}</Th><Th className="text-end">{t("pd.m2")}</Th><Th className="text-end">{t("pd.m3")}</Th>
                     <Th className="text-end">{t("pd.quarterSalary")}</Th><Th className="text-end">{t("pd.employeeShare")}</Th><Th className="text-end">{t("pd.employerShare")}</Th></tr></THead>
                   <TBody>
                     {data.rows.map((r) => (
@@ -114,7 +116,7 @@ function CnssTab({ year }: { year: number }) {
                   {d?.status === "draft" && (
                     <>
                       <Button variant="outline" onClick={() => run.mutate(() => cnssAction(d.id, "refresh"))}><RefreshCw className="h-4 w-4" /> {t("decl.recompute")}</Button>
-                      <Button onClick={() => run.mutate(() => cnssAction(d.id, "file", { filed_at: new Date().toISOString().slice(0, 10) }))}><Send className="h-4 w-4" /> {t("decl.file")}</Button>
+                      <Button onClick={() => run.mutate(() => cnssAction(d.id, "file", { filed_at: today() }))}><Send className="h-4 w-4" /> {t("decl.file")}</Button>
                     </>
                   )}
                   {d?.status === "filed" && <Button onClick={() => setPaying(d)}><Wallet className="h-4 w-4" /> {t("decl.pay")}</Button>}
@@ -134,7 +136,7 @@ function CnssTab({ year }: { year: number }) {
 function PayDialog({ title, onClose, onSubmit }: { title: string; onClose: () => void; onSubmit: (b: Record<string, unknown>) => void }) {
   const { t } = useI18n();
   const accounts = useQuery({ queryKey: ["bank-accounts"], queryFn: () => listBankAccounts() });
-  const [f, setF] = useState({ paid_at: new Date().toISOString().slice(0, 10), payment_method: "bank_transfer", bank_account_id: "", receipt_number: "" });
+  const [f, setF] = useState({ paid_at: today(), payment_method: "bank_transfer", bank_account_id: "", receipt_number: "" });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <Dialog open onClose={onClose} title={title} className="max-w-md">
@@ -170,7 +172,10 @@ function EmployerTab({ year }: { year: number }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl text-sm text-text-3">{t("pd.employerSub")}</p>
-        <Button onClick={() => safe(downloadEmployerFiles(year))}><Download className="h-4 w-4" /> {t("pd.files")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => safe(downloadOfficialEmployer(year))}><FileDown className="h-4 w-4" /> {t("form.official")}</Button>
+          <Button onClick={() => safe(downloadEmployerFiles(year))}><Download className="h-4 w-4" /> {t("pd.files")}</Button>
+        </div>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       {d.warnings.length > 0 && (
@@ -191,7 +196,7 @@ function EmployerTab({ year }: { year: number }) {
                 <Td className="whitespace-nowrap text-xs">{r.start} → {r.end}</Td>
                 <Td className="text-end">{formatTnd(r.gross)}</Td><Td className="text-end">{formatTnd(r.taxable)}</Td>
                 <Td className="text-end">{formatTnd(r.irpp)}</Td><Td className="text-end">{formatTnd(r.css)}</Td><Td className="text-end">{formatTnd(r.net)}</Td>
-                <Td><Button size="sm" variant="ghost" title={t("pd.certificate")} onClick={() => safe(downloadSalaryCertificate(year, r.employee_id))}><FileDown className="h-4 w-4" /></Button></Td>
+                <Td><Button size="sm" variant="ghost" title={t("pd.certificate")} onClick={() => safe(downloadSalaryCertificate(year, r.employee_id))}><FileDown className="h-4 w-4" /></Button> <Button size="sm" variant="ghost" onClick={() => safe(downloadOfficialSalary(year, r.employee_id))}><FileDown className="h-4 w-4" /> {t("form.official")}</Button></Td>
               </tr>
             ))}
             {d.annex1.length === 0 && <tr><Td colSpan={9} className="text-text-3">{t("pd.noPayroll")}</Td></tr>}
